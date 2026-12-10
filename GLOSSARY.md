@@ -1,0 +1,144 @@
+# CarDealer
+
+An online marketplace where people sell cars to the highest bidder through timed auctions.
+
+## Auctions
+
+**Auction**:
+A timed sale of exactly one Vehicle by a Seller, open for Bids between its start and end time.
+_Avoid_: Listing, product, item, lot
+
+**Vehicle**:
+The car being sold in an Auction, described by its make, model, year, mileage, transmission, fuel type, body type, engine size, colour, condition and photos.
+_Avoid_: Car (in code), product, item
+
+**Seller**:
+The user who created an Auction. A role relative to one Auction, not a kind of account.
+_Avoid_: Owner, auctioneer, vendor
+
+**Scheduled**:
+The state of an Auction whose start time has not yet arrived: visible, but not accepting Bids.
+
+**Active**:
+The state of an Auction between its start and end time, while it accepts Bids.
+_Avoid_: Open, live
+
+**Closed**:
+The state of an Auction that no longer accepts Bids, because its end time passed, it was bought with Buy Now, or the Seller closed it before any Bid.
+_Avoid_: Ended, finished, expired
+
+**Removed**:
+The state of an Auction taken down by an Admin; it has no Winner and no Sale, whatever Bids it had.
+_Avoid_: Deleted, banned
+
+**Location**:
+Where a Vehicle can be inspected, given as one of Ghana's regions plus a city or town.
+
+**Unsold**:
+A Closed Auction that received no Bids and therefore has no Winner.
+
+## Bidding
+
+**Bid**:
+A binding offer by a Bidder to buy the Vehicle at a stated amount.
+_Avoid_: Offer
+
+**Bidder**:
+A user who has placed at least one Bid on an Auction. A Seller can never be a Bidder on their own Auction.
+_Avoid_: Buyer (until they win)
+
+**Starting Bid**:
+The lowest amount the first Bid on an Auction may be.
+_Avoid_: Minimum price, reserve
+
+**Current Bid**:
+The amount of the highest Bid on an Auction so far.
+_Avoid_: Highest price, current price
+
+**Minimum Increment**:
+The platform-wide amount by which every Bid after the first must exceed the Current Bid.
+
+**Buy Now Price**:
+An optional fixed price at which a user can end an Auction immediately and become its Winner, available only while the Current Bid is below it.
+
+**Buy Now**:
+The act of purchasing a Vehicle at its Buy Now Price, which closes the Auction at once.
+_Avoid_: Instant buy
+
+**Voided Bid**:
+A Bid cancelled because its Bidder was suspended; it no longer counts toward the Current Bid. Bids cannot otherwise be withdrawn.
+_Avoid_: Retracted bid, cancelled bid
+
+**Winner**:
+The Bidder holding the highest Bid when an Auction closes, or the user who used Buy Now.
+_Avoid_: Buyer, highest bidder
+
+**Extension**:
+A push-back of an Auction's end time, triggered when a Bid arrives in its final minutes, so that last-second Bids can be answered.
+_Avoid_: Overtime, sniping protection
+
+## After the Auction
+
+**Sale**:
+The agreement between a Winner and a Seller to complete the purchase of a Vehicle at the winning amount, settled off-platform.
+_Avoid_: Order, transaction, deal
+
+**Completed**:
+The state of a Sale that both parties confirm went through.
+
+**Fell Through**:
+The state of a Sale that did not go through after the Auction closed.
+_Avoid_: Cancelled, failed
+
+**Rating**:
+A 1–5 score with a comment that the Winner and Seller of a Completed Sale give each other.
+_Avoid_: Review, feedback
+
+**Reputation**:
+A user's standing as shown to others: their average Rating and their Completion Rate.
+
+**Completion Rate**:
+The share of a user's Sales that reached Completed rather than Fell Through.
+
+## Selling Plans
+
+**Plan**:
+The tier a Seller is on, setting how many Auctions they may have Active at once: Free, Standard or Premium.
+_Avoid_: Subscription tier, package
+
+**Subscription**:
+A Seller's paid period on a Plan other than Free, starting from a verified payment.
+
+**Featured**:
+An Active Auction by a Premium Seller, eligible for prominent placement on the home page.
+_Avoid_: Promoted, sponsored
+
+## Users and Trust
+
+**Verified User**:
+A user whose email address has been confirmed; only Verified Users can bid or sell.
+
+**Conversation**:
+A private message thread about one Auction between its Seller and one other user.
+_Avoid_: Chat, thread, DM
+
+**Watchlist**:
+The set of Auctions a user has chosen to follow, so they are notified as each one nears its end and closes.
+_Avoid_: Favourites, saved
+
+**Report**:
+A user's complaint that an Auction breaks the rules, waiting for an Admin to review it.
+_Avoid_: Flag, complaint
+
+**Admin**:
+A platform operator who can suspend users and remove Auctions.
+_Avoid_: Moderator, staff
+
+**Suggestion**:
+AI-generated content (Vehicle details, description, prices, search filters) shown to a user, which takes effect only once that user accepts it.
+_Avoid_: Auto-fill, prediction
+
+## Money
+
+**Platform Currency**:
+The single currency in which all prices, Bids and payments on the platform are expressed.

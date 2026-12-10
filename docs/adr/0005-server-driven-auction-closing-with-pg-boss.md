@@ -1,0 +1,3 @@
+# The server closes Auctions, scheduled with pg-boss
+
+In the old system the browser closed Auctions: when its countdown reached zero it called an unauthenticated endpoint, and the server had no scheduler. Now the server owns the lifecycle. Creating an Auction schedules a pg-boss job for its start time (Scheduled → Active) and one for its end time (→ Closed, record the Winner or mark it Unsold, notify, open the Sale). An Extension reschedules the close job. pg-boss keeps its queue in the Postgres database we already run, so we need no Redis. The job is not what keeps a late Bid out: Bid placement itself rejects any Bid after the end time, so a delayed or retried job can never let one through, and the close job is safe to run more than once.

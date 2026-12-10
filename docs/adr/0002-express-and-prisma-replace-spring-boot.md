@@ -1,0 +1,3 @@
+# Express and Prisma replace Spring Boot
+
+The API is rewritten in TypeScript on Node.js with Express and Prisma over Postgres, replacing a working (if buggy) Spring Boot service. The motive is one language across the stack: zod schemas shared between API and web, a generated typed client, and a single toolchain in the monorepo. Express was chosen over NestJS (whose structure would map most directly onto the old Spring code) to keep the framework thin and the architecture explicit in our own modules. Prisma was chosen over Drizzle for its schema-first migrations and developer experience. That choice has a cost: row locks need raw SQL in Prisma, so bid concurrency is handled differently (see ADR-0004).
