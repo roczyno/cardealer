@@ -1,6 +1,7 @@
 import { AuctionErrorCode, CommonErrorCode, type CreateAuctionInput } from "@cardealer/contracts";
 import type { Dependencies } from "../../container.ts";
 import { AppError } from "../../http/errors.ts";
+import { assertCanAddAuction } from "../plans/plans.ts";
 import { auctionViewInclude, toAuctionView } from "./auction-view.ts";
 
 const MINUTE = 60 * 1000;
@@ -73,34 +74,37 @@ export function auctionService(deps: Dependencies) {
       }
 
       const { vehicle, location } = input;
-      const row = await db.auction.create({
-        data: {
-          sellerId,
-          title: input.title,
-          make: vehicle.make,
-          model: vehicle.model,
-          year: vehicle.year,
-          mileageKm: vehicle.mileageKm,
-          engineSizeCc: vehicle.engineSizeCc ?? null,
-          colour: vehicle.colour,
-          transmission: vehicle.transmission,
-          fuelType: vehicle.fuelType,
-          bodyType: vehicle.bodyType,
-          conditionIssues: vehicle.conditionIssues,
-          conditionNotes: vehicle.conditionNotes,
-          description: vehicle.description,
-          vin: vehicle.vin,
-          region: location.region,
-          city: location.city,
-          startingBid: input.startingBid,
-          buyNowPrice: input.buyNowPrice,
-          status: startsAt > now ? "SCHEDULED" : "ACTIVE",
-          startsAt,
-          endsAt,
-          createdAt: now,
-          updatedAt: now,
-        },
-        include: auctionViewInclude,
+      const row = await db.$transaction(async (tx) => {
+        await assertCanAddAuction(tx, sellerId, now);
+        return tx.auction.create({
+          data: {
+            sellerId,
+            title: input.title,
+            make: vehicle.make,
+            model: vehicle.model,
+            year: vehicle.year,
+            mileageKm: vehicle.mileageKm,
+            engineSizeCc: vehicle.engineSizeCc ?? null,
+            colour: vehicle.colour,
+            transmission: vehicle.transmission,
+            fuelType: vehicle.fuelType,
+            bodyType: vehicle.bodyType,
+            conditionIssues: vehicle.conditionIssues,
+            conditionNotes: vehicle.conditionNotes,
+            description: vehicle.description,
+            vin: vehicle.vin,
+            region: location.region,
+            city: location.city,
+            startingBid: input.startingBid,
+            buyNowPrice: input.buyNowPrice,
+            status: startsAt > now ? "SCHEDULED" : "ACTIVE",
+            startsAt,
+            endsAt,
+            createdAt: now,
+            updatedAt: now,
+          },
+          include: auctionViewInclude,
+        });
       });
       return toAuctionView(row, now);
     },

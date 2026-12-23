@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { auctionInput, createAuction, givenBidRecorded, reachEndTime, startAuction } from "./support/auctions.ts";
+import { givenSubscription } from "./support/plans.ts";
 import { logInAs, signIn } from "./support/sessions.ts";
 import { createTestApp } from "./support/test-app.ts";
 
@@ -223,6 +224,7 @@ describe("Auction validation", () => {
   it("stores the optional fields normalised: no VIN, no notes, an upper-cased VIN, no duplicate issues", async () => {
     const app = createTestApp();
     const ama = await signIn(app);
+    await givenSubscription(app, ama.user, "PREMIUM"); // lists two Auctions
     const base = auctionInput(app);
 
     const withoutOptional = await app.http
@@ -295,6 +297,7 @@ describe("Auction validation", () => {
   it("keeps the duration between 1 hour and 30 days by default", async () => {
     const app = createTestApp();
     const ama = await signIn(app);
+    await givenSubscription(app, ama.user, "PREMIUM"); // lists three Auctions
     const create = (startsAt: string | undefined, endsAt: string) =>
       app.http.post("/api/v1/auctions").set(ama.auth).send(auctionInput(app, { startsAt, endsAt }));
 
@@ -395,7 +398,9 @@ describe("the Seller closing or deleting an Auction before its first Bid", () =>
 
   it("refuses to close an Auction that is already Closed, including one past its end time", async () => {
     const app = createTestApp();
-    const { auction, seller } = await createAuction(app);
+    const seller = await signIn(app);
+    await givenSubscription(app, seller.user, "STANDARD"); // lists two Auctions
+    const { auction } = await createAuction(app, { seller });
     const { auction: closed } = await createAuction(app, { seller });
     await close(app, closed.id, seller.auth).expect(200);
 
