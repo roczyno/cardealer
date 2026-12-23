@@ -8,5 +8,6 @@ export * from "./sessions.ts";
 export * from "./auctions.ts";
 export * from "./bids.ts";
 export * from "./locations.ts";
+export * from "./photos.ts";
 export * from "./browse.ts";
 export * from "./plans.ts";

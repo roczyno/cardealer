@@ -50,6 +50,7 @@ describe("browsing Auctions", () => {
 
     const page = await browse(app);
 
+    const [cover] = (await app.http.get(`/api/v1/auctions/${auction.id}`).expect(200)).body.photos;
     expect(titles(page)).toEqual(["Ends in two hours", "Ends in two days"]);
     expect(page).toMatchObject({ page: 1, pageSize: 20, total: 2, totalPages: 1, serverTime: app.clock.now().toISOString() });
     expect(page.items[0]).toEqual({
@@ -66,6 +67,7 @@ describe("browsing Auctions", () => {
         bodyType: "SEDAN",
       },
       location: { region: "GREATER_ACCRA", city: "Accra" },
+      coverPhoto: cover,
       startingBid: 5_000_000,
       buyNowPrice: 9_000_000,
       currentBid: null,

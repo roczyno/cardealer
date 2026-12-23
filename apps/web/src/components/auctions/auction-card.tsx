@@ -24,9 +24,19 @@ export function AuctionCard({ auction, clockOffset }: { auction: AuctionSummary;
   const hasBids = auction.currentBid !== null;
   return (
     <article className="group relative flex h-full flex-col overflow-hidden rounded-xl border bg-card transition-shadow hover:shadow-md">
-      <div className="flex aspect-[4/3] items-center justify-center bg-secondary text-muted-foreground" aria-hidden>
-        <CarFront className="size-12" />
-      </div>
+      {auction.coverPhoto ? (
+        <img
+          src={auction.coverPhoto.url}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          className="aspect-[4/3] w-full bg-secondary object-cover"
+        />
+      ) : (
+        <div className="flex aspect-[4/3] items-center justify-center bg-secondary text-muted-foreground" aria-hidden>
+          <CarFront className="size-12" />
+        </div>
+      )}
       <div className="flex flex-1 flex-col gap-3 p-4">
         <div>
           <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
