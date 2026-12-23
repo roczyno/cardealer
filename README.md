@@ -43,7 +43,8 @@ The web app runs on `WEB_PORT` and forwards `/api` to the API on `API_PORT`.
 | `pnpm dev` | Postgres, then API + web with hot reload. The API applies pending migrations before starting. |
 | `pnpm db:up` | Start the shared Postgres (no-op if running). |
 | `pnpm lint` / `pnpm typecheck` | Lint and type-check every workspace. |
-| `pnpm test` | API tests: vitest + supertest against real Postgres. |
+| `pnpm test` | API tests: vitest + supertest against real Postgres, then the AI eval harness's own tests. |
+| `pnpm evals` | AI evaluation suites against Claude (needs `ANTHROPIC_API_KEY`); `--dry-run oracle` checks the harness offline. See [`apps/api/evals/README.md`](apps/api/evals/README.md). |
 | `pnpm e2e` | Playwright journeys. Starts its own API and web servers (`API_PORT+2`, `WEB_PORT+2`, database `<DATABASE_URL name>_e2e`). Run `pnpm --filter @cardealer/web exec playwright install chromium` once. |
 | `pnpm generate` | Regenerate `packages/contracts/openapi.json` and the web client types. |
 | `pnpm generate:check` | Fail if the generated files are out of date (CI runs this). |
@@ -121,4 +122,4 @@ All settings come from the environment, loaded from the untracked repo-root `.en
 
 ## CI
 
-GitHub Actions on every push and pull request: lint, typecheck, generated-files freshness and web build; API tests against a Postgres service; Playwright.
+GitHub Actions on every push and pull request: lint, typecheck, generated-files freshness and web build; API tests against a Postgres service; Playwright. When a prompt or AI code changes, the AI evals workflow runs the evaluation suites and fails below their thresholds (skipped, with a notice, when the `ANTHROPIC_API_KEY` secret isn't set).
