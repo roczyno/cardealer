@@ -285,3 +285,51 @@ describe("Sale outcome", () => {
     expect((await app.http.get(`/api/v1/sales/${sale.id}`)).status).toBe(401);
   });
 });
+
+describe("phone numbers", () => {
+  const setPhone = (app: TestApp, party: Party, phone: string) =>
+    app.http.patch("/api/v1/me").set(party.auth).send({ phone }).expect(200);
+
+  it("are revealed to the counterpart of a Sale, and only there", async () => {
+    const app = createTestApp();
+    const { auction, seller } = await createAuction(app, { input: { startingBid: 5_000_000 } });
+    const esi = await signIn(app);
+    await setPhone(app, seller, "024 123 4567");
+    await setPhone(app, esi, "0201234567");
+    await placeBid(app, auction, esi, 5_000_000).expect(201);
+
+    // Before the Sale exists, nothing shows either number.
+    const beforeClose = [
+      await app.http.get(`/api/v1/auctions/${auction.id}`),
+      await app.http.get(`/api/v1/auctions/${auction.id}/bids`),
+      await app.http.get("/api/v1/sales").set(esi.auth),
+    ];
+    for (const response of beforeClose) expect(JSON.stringify(response.body)).not.toMatch(/\+233/);
+
+    reachEndTime(app, auction);
+    await app.jobs.runDue();
+    const [winner, sellerAgain, stranger] = [await logInAs(app, esi.user), await logInAs(app, seller.user), await signIn(app)];
+
+    const [asWinner] = await mySales(app, winner);
+    expect(asWinner).toMatchObject({ seller: { phone: "+233241234567", name: "Ama Mensah" }, winner: { phone: "+233201234567" } });
+    const asSeller = (await app.http.get(`/api/v1/sales/${asWinner?.id as string}`).set(sellerAgain.auth).expect(200)).body;
+    expect(asSeller).toMatchObject({ winner: { phone: "+233201234567" } });
+
+    const elsewhere = [
+      await app.http.get(`/api/v1/auctions/${auction.id}`),
+      await app.http.get(`/api/v1/auctions/${auction.id}/bids`),
+      await app.http.get(`/api/v1/sales/${asWinner?.id as string}`).set(stranger.auth),
+      await app.http.get("/api/v1/sales").set(stranger.auth),
+    ];
+    for (const response of elsewhere) expect(JSON.stringify(response.body)).not.toMatch(/\+233/);
+  });
+
+  it("are null when a party has not given one", async () => {
+    const app = createTestApp();
+    const { sale, winner } = await givenSale(app);
+
+    const view = (await app.http.get(`/api/v1/sales/${sale.id}`).set(winner.auth).expect(200)).body;
+    expect(view.seller.phone).toBeNull();
+    expect(view.winner.phone).toBeNull();
+  });
+});
