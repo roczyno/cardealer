@@ -1,18 +1,34 @@
 import { createBrowserRouter } from "react-router";
+import { GuestOnly, RequireAuth } from "@/auth/route-guards";
 import { RootLayout } from "@/components/layout/root-layout";
+import { AccountPage } from "@/pages/account-page";
 import { CheckInboxPage } from "@/pages/check-inbox-page";
 import { HomePage } from "@/pages/home-page";
+import { LoginPage } from "@/pages/login-page";
 import { NotFoundPage } from "@/pages/not-found-page";
 import { SignUpPage } from "@/pages/sign-up-page";
 import { VerifyEmailPage } from "@/pages/verify-email-page";
 
-/** Every page is a child of the root layout. Add new routes above the catch-all. */
+/**
+ * Every page is a child of the root layout. Add new routes above the catch-all: pages that need a
+ * signed-in user go under RequireAuth; log in and sign up go under GuestOnly.
+ */
 export const router = createBrowserRouter([
   {
     element: <RootLayout />,
     children: [
       { index: true, element: <HomePage /> },
-      { path: "signup", element: <SignUpPage /> },
+      {
+        element: <GuestOnly />,
+        children: [
+          { path: "login", element: <LoginPage /> },
+          { path: "signup", element: <SignUpPage /> },
+        ],
+      },
+      {
+        element: <RequireAuth />,
+        children: [{ path: "account", element: <AccountPage /> }],
+      },
       { path: "signup/check-inbox", element: <CheckInboxPage /> },
       { path: "verify-email", element: <VerifyEmailPage /> },
       { path: "*", element: <NotFoundPage /> },

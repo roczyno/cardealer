@@ -1,5 +1,6 @@
-import type { RegisterRequest } from "@cardealer/contracts";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import type { LoginRequest, RegisterRequest } from "@cardealer/contracts";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { clearSession, setSession } from "@/auth/session";
 import { api, ApiError, unwrap } from "./client";
 
 export const authKeys = {
@@ -32,6 +33,34 @@ export function useVerifyEmail(token: string) {
     gcTime: Infinity,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
+  });
+}
+
+/** Logs in. On success the session is stored, cached data is refetched as the user, and guards redirect. */
+export function useLogin() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: LoginRequest) => unwrap(api.POST("/api/v1/auth/login", { body })),
+    onSuccess: (session) => {
+      setSession(session);
+      void queryClient.resetQueries();
+    },
+  });
+}
+
+/**
+ * Logs out this device (`everywhere: false`) or every device. The local session ends even if the
+ * request fails, so the user is never stuck signed in.
+ */
+export function useLogout() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ everywhere }: { everywhere: boolean }) =>
+      unwrap(api.POST(everywhere ? "/api/v1/auth/logout-everywhere" : "/api/v1/auth/logout")).catch(() => undefined),
+    onSettled: () => {
+      clearSession();
+      void queryClient.resetQueries();
+    },
   });
 }
 

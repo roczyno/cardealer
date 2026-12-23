@@ -1,6 +1,8 @@
-import { Menu, X } from "lucide-react";
+import { Menu, UserRound, X } from "lucide-react";
 import { useState } from "react";
-import { NavLink, useLocation } from "react-router";
+import { NavLink, useLocation, useNavigate } from "react-router";
+import { useLogout } from "@/api/auth";
+import { useSession } from "@/auth/session";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Logo } from "./logo";
@@ -15,6 +17,43 @@ const navLinkClass = ({ isActive }: { isActive: boolean }) =>
     "rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground",
     isActive && "text-brand-ink",
   );
+
+/** Log in / sign up for visitors; the account link and log out for signed-in users. Nothing while restoring. */
+function SessionActions({ mobile = false }: { mobile?: boolean }) {
+  const session = useSession();
+  const logout = useLogout();
+  const navigate = useNavigate();
+  if (session.status === "loading") return null;
+  if (session.status === "signed-out") {
+    return (
+      <>
+        <Button variant={mobile ? "outline" : "ghost"} asChild>
+          <NavLink to="/login">Log in</NavLink>
+        </Button>
+        <Button variant="accent" asChild>
+          <NavLink to="/signup">Sign up</NavLink>
+        </Button>
+      </>
+    );
+  }
+  return (
+    <>
+      <Button variant={mobile ? "outline" : "ghost"} asChild>
+        <NavLink to="/account">
+          <UserRound aria-hidden />
+          {session.user.firstName}
+        </NavLink>
+      </Button>
+      <Button
+        variant="outline"
+        disabled={logout.isPending}
+        onClick={() => logout.mutate({ everywhere: false }, { onSettled: () => void navigate("/") })}
+      >
+        Log out
+      </Button>
+    </>
+  );
+}
 
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
@@ -40,12 +79,7 @@ export function SiteHeader() {
         </nav>
 
         <div className="hidden items-center gap-2 md:flex">
-          <Button variant="ghost" asChild>
-            <NavLink to="/login">Log in</NavLink>
-          </Button>
-          <Button variant="accent" asChild>
-            <NavLink to="/signup">Sign up</NavLink>
-          </Button>
+          <SessionActions />
         </div>
 
         <Button
@@ -73,12 +107,7 @@ export function SiteHeader() {
             ))}
           </ul>
           <div className="mt-3 grid grid-cols-2 gap-2">
-            <Button variant="outline" asChild>
-              <NavLink to="/login">Log in</NavLink>
-            </Button>
-            <Button variant="accent" asChild>
-              <NavLink to="/signup">Sign up</NavLink>
-            </Button>
+            <SessionActions mobile />
           </div>
         </nav>
       )}
