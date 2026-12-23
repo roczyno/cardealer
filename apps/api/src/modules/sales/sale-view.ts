@@ -2,6 +2,7 @@ import type { Sale } from "@cardealer/contracts";
 import type { Sale as SaleRow, User } from "../../generated/prisma/client.ts";
 import type { ObjectStorage } from "../../ports/object-storage.ts";
 import { publicUser } from "../auctions/auction-view.ts";
+import { raterSelect, toSaleRatingsView, type RatingWithRater } from "../ratings/rating-view.ts";
 import type { SalePartyRole, SaleSnapshot } from "./sale-events.ts";
 
 const partySelect = { id: true, firstName: true, lastName: true, phone: true } as const;
@@ -24,6 +25,7 @@ export const saleViewInclude = {
       photos: { select: { id: true, key: true }, orderBy: { position: "asc" }, take: 1 },
     },
   },
+  ratings: { include: { rater: raterSelect } },
 } as const;
 
 type Party = Pick<User, "id" | "firstName" | "lastName" | "phone">;
@@ -43,6 +45,7 @@ export type SaleWithParties = SaleRow & {
     bodyType: Sale["auction"]["vehicle"]["bodyType"];
     photos: Array<{ id: string; key: string }>;
   };
+  ratings: RatingWithRater[];
 };
 
 /** Which side of the Sale `userId` is on, or null when they are not a party to it. */
@@ -62,8 +65,13 @@ function toParty(user: Party, confirmedAt: Date | null) {
   };
 }
 
-/** The Sale as one of its two parties (`role`) sees it. Never build it for anyone else. */
-export function toSaleView(row: SaleWithParties, role: SalePartyRole, storage: Pick<ObjectStorage, "publicUrl">): Sale {
+/** The Sale as one of its two parties (`role`) sees it at `now`. Never build it for anyone else. */
+export function toSaleView(
+  row: SaleWithParties,
+  role: SalePartyRole,
+  storage: Pick<ObjectStorage, "publicUrl">,
+  now: Date,
+): Sale {
   const { auction } = row;
   const cover = auction.photos[0];
   return {
@@ -93,6 +101,7 @@ export function toSaleView(row: SaleWithParties, role: SalePartyRole, storage: P
         : null,
     createdAt: row.createdAt.toISOString(),
     resolvedAt: row.resolvedAt?.toISOString() ?? null,
+    ratings: toSaleRatingsView(row, role, now),
   };
 }
 

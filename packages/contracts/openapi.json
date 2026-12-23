@@ -1795,6 +1795,168 @@
             ],
             "format": "date-time",
             "description": "When it became Completed or Fell Through"
+          },
+          "ratings": {
+            "type": "object",
+            "properties": {
+              "mine": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "score": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5,
+                    "description": "1 to 5",
+                    "example": 5
+                  },
+                  "comment": {
+                    "type": "string",
+                    "example": "Honest seller, the car was exactly as described."
+                  },
+                  "rater": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "displayName": {
+                        "type": "string",
+                        "description": "First name and last initial",
+                        "example": "Ama M."
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "displayName"
+                    ],
+                    "description": "Who gave it"
+                  },
+                  "raterRole": {
+                    "type": "string",
+                    "enum": [
+                      "SELLER",
+                      "WINNER"
+                    ],
+                    "description": "The rater's side of the Sale"
+                  },
+                  "createdAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "editableUntil": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "24 hours after it was given"
+                  }
+                },
+                "required": [
+                  "id",
+                  "score",
+                  "comment",
+                  "rater",
+                  "raterRole",
+                  "createdAt",
+                  "editableUntil"
+                ],
+                "description": "The Rating the caller gave the other party"
+              },
+              "theirs": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "score": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5,
+                    "description": "1 to 5",
+                    "example": 5
+                  },
+                  "comment": {
+                    "type": "string",
+                    "example": "Honest seller, the car was exactly as described."
+                  },
+                  "rater": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "displayName": {
+                        "type": "string",
+                        "description": "First name and last initial",
+                        "example": "Ama M."
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "displayName"
+                    ],
+                    "description": "Who gave it"
+                  },
+                  "raterRole": {
+                    "type": "string",
+                    "enum": [
+                      "SELLER",
+                      "WINNER"
+                    ],
+                    "description": "The rater's side of the Sale"
+                  },
+                  "createdAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "editableUntil": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "24 hours after it was given"
+                  }
+                },
+                "required": [
+                  "id",
+                  "score",
+                  "comment",
+                  "rater",
+                  "raterRole",
+                  "createdAt",
+                  "editableUntil"
+                ],
+                "description": "The Rating the other party gave the caller"
+              },
+              "closesAt": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time",
+                "description": "Until when a Rating can be given: 30 days after completion. Null unless Completed"
+              },
+              "canRate": {
+                "type": "boolean",
+                "description": "Whether the caller can give (or still edit) their Rating now"
+              }
+            },
+            "required": [
+              "mine",
+              "theirs",
+              "closesAt",
+              "canRate"
+            ],
+            "description": "The two parties' Ratings of each other, once Completed"
           }
         },
         "required": [
@@ -1807,7 +1969,8 @@
           "winner",
           "fellThrough",
           "createdAt",
-          "resolvedAt"
+          "resolvedAt",
+          "ratings"
         ]
       },
       "SaleAuction": {
@@ -2653,6 +2816,191 @@
         },
         "required": [
           "query"
+        ]
+      },
+      "RateSaleRequest": {
+        "type": "object",
+        "properties": {
+          "score": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "description": "1 to 5",
+            "example": 5
+          },
+          "comment": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "example": "Honest seller, the car was exactly as described."
+          }
+        },
+        "required": [
+          "score",
+          "comment"
+        ],
+        "additionalProperties": false
+      },
+      "PublicProfile": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "$ref": "#/components/schemas/PublicUser"
+          },
+          "memberSince": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reputation": {
+            "$ref": "#/components/schemas/Reputation"
+          },
+          "recentRatings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProfileRating"
+            },
+            "description": "The 10 latest Ratings received, newest first"
+          },
+          "activeAuctions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuctionSummary"
+            },
+            "description": "Up to 24 of their Active Auctions, ending soonest first"
+          }
+        },
+        "required": [
+          "user",
+          "memberSince",
+          "reputation",
+          "recentRatings",
+          "activeAuctions"
+        ]
+      },
+      "Reputation": {
+        "type": "object",
+        "properties": {
+          "averageRating": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 5,
+            "description": "Average score of the Ratings received, to 2 decimal places; null with no Ratings",
+            "example": 4.67
+          },
+          "ratingCount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How many Ratings they received",
+            "example": 3
+          },
+          "completionRate": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Completed Sales as a whole percentage of resolved (Completed or Fell Through) Sales; null with none",
+            "example": 75
+          },
+          "completedSales": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 3
+          },
+          "resolvedSales": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Completed plus Fell Through",
+            "example": 4
+          }
+        },
+        "required": [
+          "averageRating",
+          "ratingCount",
+          "completionRate",
+          "completedSales",
+          "resolvedSales"
+        ]
+      },
+      "ProfileRating": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "score": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "description": "1 to 5",
+            "example": 5
+          },
+          "comment": {
+            "type": "string",
+            "example": "Honest seller, the car was exactly as described."
+          },
+          "rater": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "displayName": {
+                "type": "string",
+                "description": "First name and last initial",
+                "example": "Ama M."
+              }
+            },
+            "required": [
+              "id",
+              "displayName"
+            ],
+            "description": "Who gave it"
+          },
+          "raterRole": {
+            "type": "string",
+            "enum": [
+              "SELLER",
+              "WINNER"
+            ],
+            "description": "The rater's side of the Sale"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "auction": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "title"
+            ],
+            "description": "The Auction the Sale was for"
+          }
+        },
+        "required": [
+          "id",
+          "score",
+          "comment",
+          "rater",
+          "raterRole",
+          "createdAt",
+          "auction"
         ]
       }
     },
@@ -5422,6 +5770,150 @@
           },
           "503": {
             "description": "AI_FEATURE_DISABLED or AI_UNAVAILABLE: hide the feature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sales/{id}/rating": {
+      "put": {
+        "operationId": "rateSale",
+        "tags": [
+          "Sales"
+        ],
+        "summary": "Rate the other party of a Completed Sale",
+        "description": "Gives (201) or edits (200) the caller's Rating of the other party. A Rating can be given within 30 days of the Sale being Completed, one per party, and edited for 24 hours after it was given.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Sale id"
+            },
+            "required": true,
+            "description": "Sale id",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RateSaleRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The Sale, with the edited Rating",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sale"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "The Sale, with the new Rating",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sale"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "SALE_NOT_FOUND: no such Sale, or the caller is not a party to it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SALE_NOT_COMPLETED, RATING_WINDOW_CLOSED (new Rating) or RATING_LOCKED (edit)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/{id}/profile": {
+      "get": {
+        "operationId": "getPublicProfile",
+        "tags": [
+          "Users"
+        ],
+        "summary": "A user's public profile",
+        "description": "Open to everyone: Reputation, recent Ratings received and Active Auctions.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "User id"
+            },
+            "required": true,
+            "description": "User id",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The public profile",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicProfile"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "USER_NOT_FOUND: no such user",
             "content": {
               "application/json": {
                 "schema": {

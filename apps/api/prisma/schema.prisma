@@ -49,6 +49,8 @@ model User {
   conversationsAsSeller Conversation[]  @relation("ConversationSeller")
   conversationsAsBuyer  Conversation[]  @relation("ConversationBuyer")
   messagesSent          Message[]
+  ratingsGiven          Rating[]        @relation("RatingRater")
+  ratingsReceived       Rating[]        @relation("RatingRatee")
 
   @@map("users")
 }
@@ -409,6 +411,7 @@ model Sale {
   winner  User    @relation("SaleWinner", fields: [winnerId], references: [id], onDelete: Restrict)
 
   systemMessages Message[]
+  ratings        Rating[]
 
   @@index([sellerId, createdAt(sort: Desc)])
   @@index([winnerId, createdAt(sort: Desc)])
@@ -420,6 +423,33 @@ model Sale {
 // Conversations (#27): private messages about one Auction between its Seller and one other user (the
 // buyer: someone who asked, or the Winner). One per Auction per buyer. Check (migration): seller <> buyer.
 // ---------------------------------------------------------------------------
+
+/// One party of a Completed Sale rating the other (3.5): 1-5 with a comment. One per party per Sale,
+/// given within 30 days of completion, editable for 24 hours after it was given.
+model Rating {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  saleId    String    @map("sale_id") @db.Uuid
+  raterId   String    @map("rater_id") @db.Uuid
+  /// The other party of the Sale.
+  rateeId   String    @map("ratee_id") @db.Uuid
+  /// The rater's side of the Sale.
+  raterRole SaleParty @map("rater_role")
+  /// 1 to 5 (check constraint).
+  score     Int
+  comment   String
+
+  /// From the app clock: the 24-hour edit window runs from here.
+  createdAt DateTime @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @map("updated_at") @db.Timestamptz(3)
+
+  sale  Sale @relation(fields: [saleId], references: [id], onDelete: Restrict)
+  rater User @relation("RatingRater", fields: [raterId], references: [id], onDelete: Restrict)
+  ratee User @relation("RatingRatee", fields: [rateeId], references: [id], onDelete: Restrict)
+
+  @@unique([saleId, raterId])
+  @@index([rateeId, createdAt(sort: Desc)])
+  @@map("ratings")
+}
 
 model Conversation {
   id        String @id @default(uuid(7)) @db.Uuid
