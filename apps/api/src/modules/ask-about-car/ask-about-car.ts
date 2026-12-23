@@ -208,9 +208,10 @@ export function resolveAuctionAnswer(
   const empty = emptyFields(auction);
   const fields = [...new Set(reply.fields)].filter((field) => !empty.has(field));
   const sent = new Set(context.photos.map((photo) => photo.number));
-  const photos = [...new Set(reply.photos)]
-    .filter((number) => sent.has(number) && auction.photos[number - 1] !== undefined)
-    .map((number) => ({ ...auction.photos[number - 1]!, number }));
+  const photos = [...new Set(reply.photos)].flatMap((number) => {
+    const photo = sent.has(number) ? auction.photos[number - 1] : undefined;
+    return photo ? [{ ...photo, number }] : [];
+  });
   if ((fields.length === 0 && photos.length === 0) || !reply.answer.trim()) return notInAuction;
 
   return {
@@ -261,12 +262,16 @@ export async function askAboutAuction(
     throw new AppError(403, AskAboutAuctionErrorCode.OwnAuction, "You can't ask about your own Auction.");
   }
   const now = deps.clock.now();
-  const photos = await questionPhotos(deps, row.photos.slice(0, MAX_PHOTOS_PER_QUESTION));
+  const platform = aiPlatform(deps);
+  // Photos are only fetched when the call can be made; otherwise `run` refuses at once (503).
+  const photos = platform.isAvailable("ASK_ABOUT_CAR")
+    ? await questionPhotos(deps, row.photos.slice(0, MAX_PHOTOS_PER_QUESTION))
+    : [];
   const context: AuctionQuestionContext = { auction: toAuctionView(row, now, deps), photos, now };
 
   let reply: AuctionQuestionReply;
   try {
-    reply = await aiPlatform(deps).run(userId, auctionQuestionRequest(context, question));
+    reply = await platform.run(userId, auctionQuestionRequest(context, question));
   } catch (error) {
     if (error instanceof AppError && error.code === AiErrorCode.Declined) {
       reply = { outcome: "NOT_IN_AUCTION", answer: NOT_IN_AUCTION_ANSWER, fields: [], photos: [] };

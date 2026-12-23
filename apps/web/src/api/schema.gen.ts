@@ -789,6 +789,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auctions/{id}/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask about this car
+         * @description AI feature ASK_ABOUT_CAR (counts against the daily AI quota). Answers a question using only this Auction's data and photos, and names the fields and photos it used. When they don't answer it, `askSeller` is true: offer "Ask the Seller" with the question pre-filled. Nothing is stored.
+         */
+        post: operations["askAboutAuction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1764,6 +1784,41 @@ export interface components {
         InterpretSearchRequest: {
             /** @example automatic SUV under 80k near Accra ending this week */
             query: string;
+        };
+        AuctionAnswer: {
+            /** Format: uuid */
+            auctionId: string;
+            /** @description The question as it was answered (trimmed) */
+            question: string;
+            outcome: components["schemas"]["AuctionAnswerOutcome"];
+            /**
+             * @description The answer, or what the Auction doesn't say. A Suggestion: only the Seller can confirm it.
+             * @example The description says it has a full service history, but not whether the timing belt was replaced.
+             */
+            answer: string;
+            /** @description Where the answer comes from. Empty unless it answered (at least partly). */
+            sources: {
+                /** @description The Auction's fields the answer used */
+                fields: components["schemas"]["AuctionField"][];
+                /** @description The photos the answer used */
+                photos: {
+                    /** Format: uuid */
+                    id: string;
+                    url: string;
+                    /** @description Its position in the Auction's photos, from 1 */
+                    number: number;
+                }[];
+            };
+            /** @description Offer "Ask the Seller" with the question pre-filled: the Auction doesn't (fully) answer it. Open the Conversation with `POST /auctions/{id}/conversation`. */
+            askSeller: boolean;
+        };
+        /** @enum {string} */
+        AuctionAnswerOutcome: "ANSWERED" | "PARTLY_ANSWERED" | "NOT_IN_AUCTION" | "OFF_TOPIC";
+        /** @enum {string} */
+        AuctionField: "TITLE" | "MAKE" | "MODEL" | "YEAR" | "MILEAGE" | "ENGINE_SIZE" | "COLOUR" | "TRANSMISSION" | "FUEL_TYPE" | "BODY_TYPE" | "CONDITION_ISSUES" | "CONDITION_NOTES" | "DESCRIPTION" | "VIN" | "LOCATION" | "STATUS" | "STARTING_BID" | "BUY_NOW_PRICE" | "CURRENT_BID" | "BID_COUNT" | "STARTS_AT" | "ENDS_AT";
+        AskAboutAuctionRequest: {
+            /** @example Has the timing belt been replaced? */
+            question: string;
         };
     };
     responses: never;
@@ -3664,6 +3719,105 @@ export interface operations {
             };
             /** @description EMAIL_NOT_VERIFIED: only Verified Users can do this */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description AI_DECLINED: the model declined the request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description AI_QUOTA_EXCEEDED: daily AI quota used; see Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiQuotaExceededError"];
+                };
+            };
+            /** @description AI_INVALID_OUTPUT: the model's reply was unusable */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description AI_FEATURE_DISABLED or AI_UNAVAILABLE: hide the feature */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    askAboutAuction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Auction id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AskAboutAuctionRequest"];
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuctionAnswer"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description EMAIL_NOT_VERIFIED, or OWN_AUCTION: the caller is the Seller */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description AUCTION_NOT_FOUND */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -236,8 +236,8 @@ describe("ask about this car", () => {
     const seller = await signIn(app);
     const photoIds = await uploadPhotos(app, seller, 3, { size: 64 });
     const { auction } = await createAuction(app, { seller, input: { photoIds } });
-    const [, lost] = [...app.storage.objects.keys()];
-    app.storage.objects.delete(lost!);
+    const [, lost = ""] = [...app.storage.objects.keys()];
+    app.storage.objects.delete(lost);
     const kofi = await signIn(app);
     app.ai.replyWith(reply({ fields: [], photos: [2, 3] }));
 
@@ -249,5 +249,66 @@ describe("ask about this car", () => {
     expect(content.find((block) => block.type === "text" && block.text.includes("MILEAGE:"))).toMatchObject({
       text: expect.stringContaining("the Auction has 3. The images above are, in order: Photo 1, Photo 3."),
     });
+  });
+
+  it("hands an unanswered question to the Seller through the buyer's Conversation", async () => {
+    const app = createTestApp();
+    const { auction, seller } = await givenAuction(app);
+    const kofi = await signIn(app);
+    app.ai.replyWith(reply({ outcome: "NOT_IN_AUCTION", answer: "The Auction doesn't say. You can ask the Seller.", fields: [] }));
+
+    const answer = await ask(app, kofi, auction.id, "Can I inspect it on Saturday?");
+    expect(answer.body).toMatchObject({ askSeller: true, question: "Can I inspect it on Saturday?" });
+
+    // "Ask the Seller" opens the Conversation with the question pre-filled; sending it reaches the Seller.
+    const conversation = await app.http.post(`/api/v1/auctions/${auction.id}/conversation`).set(kofi.auth).expect(201);
+    await app.http
+      .post(`/api/v1/conversations/${conversation.body.id}/messages`)
+      .set(kofi.auth)
+      .send({ body: answer.body.question })
+      .expect(201);
+    const messages = await app.http.get(`/api/v1/conversations/${conversation.body.id}/messages`).set(seller.auth).expect(200);
+    expect(messages.body.items.map((message: { body: string }) => message.body)).toEqual(["Can I inspect it on Saturday?"]);
+  });
+
+  it("is for other users: the Seller can't ask about their own Auction", async () => {
+    const app = createTestApp();
+    const { auction, seller } = await givenAuction(app);
+
+    const response = await ask(app, seller, auction.id, "How many km?");
+
+    expect(response.status).toBe(403);
+    expect(response.body.code).toBe("OWN_AUCTION");
+    expect(app.ai.requests).toHaveLength(0);
+  });
+
+  it("needs a Verified User, an Auction that exists and a question", async () => {
+    const app = createTestApp();
+    const { auction } = await givenAuction(app);
+    const kofi = await signIn(app);
+    const unverified = await signIn(app, { verified: false });
+
+    await app.http.post(`/api/v1/auctions/${auction.id}/questions`).send({ question: "Mileage?" }).expect(401);
+    expect((await ask(app, unverified, auction.id, "Mileage?")).body.code).toBe("EMAIL_NOT_VERIFIED");
+    expect((await ask(app, kofi, "6f1c0a52-58a4-4c55-9d27-6f0d8f1e2b3a", "Mileage?")).status).toBe(404);
+    expect((await ask(app, kofi, "not-an-id", "Mileage?")).body.code).toBe("AUCTION_NOT_FOUND");
+    expect((await ask(app, kofi, auction.id, "   ")).status).toBe(400);
+    expect((await ask(app, kofi, auction.id, "x".repeat(501))).status).toBe(400);
+    expect(app.ai.requests).toHaveLength(0);
+  });
+
+  it("is hidden when switched off or when AI is down", async () => {
+    const off = createTestApp({ env: { AI_FEATURE_ASK_ABOUT_CAR: "off" } });
+    const { auction } = await givenAuction(off);
+    const kofi = await signIn(off);
+    expect((await ask(off, kofi, auction.id, "Mileage?")).body.code).toBe("AI_FEATURE_DISABLED");
+
+    const down = createTestApp();
+    const { auction: other } = await givenAuction(down);
+    const ama = await signIn(down);
+    down.ai.fail();
+    const response = await ask(down, ama, other.id, "Mileage?");
+    expect(response.status).toBe(503);
+    expect(response.body.code).toBe("AI_UNAVAILABLE");
   });
 });
