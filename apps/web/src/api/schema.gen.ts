@@ -889,6 +889,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/listing-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suggest a Vehicle's details from its photos
+         * @description AI feature LISTING_ASSISTANT (counts against the daily AI quota). Looks at photos the Seller uploaded for a new Auction and suggests the make, model, likely year range, body type, colour, notes on visible condition and a drafted description. Each field has a confidence, and says so when the photos don't settle it. Nothing is saved: the Seller accepts or dismisses each Suggestion in the wizard, and a field they already filled in is never replaced.
+         */
+        post: operations["suggestListing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2177,6 +2197,124 @@ export interface components {
         AskAboutAuctionRequest: {
             /** @example Has the timing belt been replaced? */
             question: string;
+        };
+        ListingSuggestions: {
+            /** @description How many of the photos the assistant looked at */
+            photosUsed: number;
+            suggestions: {
+                make: components["schemas"]["TextSuggestion"];
+                model: components["schemas"]["TextSuggestion"];
+                year: components["schemas"]["YearSuggestion"];
+                bodyType: components["schemas"]["BodyTypeSuggestion"];
+                colour: components["schemas"]["TextSuggestion"];
+                /** @description Notes on visible condition */
+                conditionNotes: {
+                    /**
+                     * @description The suggested value; null when the photos don't show it
+                     * @example Toyota
+                     */
+                    value: string | null;
+                    /**
+                     * @description Null when there is no value
+                     * @enum {string|null}
+                     */
+                    confidence: "HIGH" | "MEDIUM" | "LOW" | null;
+                    /**
+                     * @description What the assistant isn't sure about, in plain words. Always set when `value` is null or confidence is LOW.
+                     * @example Can't determine the year from the photos.
+                     */
+                    uncertainty: string | null;
+                };
+                /** @description A drafted description */
+                description: {
+                    /**
+                     * @description The suggested value; null when the photos don't show it
+                     * @example Toyota
+                     */
+                    value: string | null;
+                    /**
+                     * @description Null when there is no value
+                     * @enum {string|null}
+                     */
+                    confidence: "HIGH" | "MEDIUM" | "LOW" | null;
+                    /**
+                     * @description What the assistant isn't sure about, in plain words. Always set when `value` is null or confidence is LOW.
+                     * @example Can't determine the year from the photos.
+                     */
+                    uncertainty: string | null;
+                };
+            };
+        };
+        TextSuggestion: {
+            /**
+             * @description The suggested value; null when the photos don't show it
+             * @example Toyota
+             */
+            value: string | null;
+            /**
+             * @description Null when there is no value
+             * @enum {string|null}
+             */
+            confidence: "HIGH" | "MEDIUM" | "LOW" | null;
+            /**
+             * @description What the assistant isn't sure about, in plain words. Always set when `value` is null or confidence is LOW.
+             * @example Can't determine the year from the photos.
+             */
+            uncertainty: string | null;
+        };
+        YearSuggestion: {
+            /**
+             * @description The suggested value; null when the photos don't show it
+             * @example {
+             *       "from": 2014,
+             *       "to": 2016
+             *     }
+             */
+            value: {
+                from: number;
+                to: number;
+            } | null;
+            /**
+             * @description Null when there is no value
+             * @enum {string|null}
+             */
+            confidence: "HIGH" | "MEDIUM" | "LOW" | null;
+            /**
+             * @description What the assistant isn't sure about, in plain words. Always set when `value` is null or confidence is LOW.
+             * @example Can't determine the year from the photos.
+             */
+            uncertainty: string | null;
+        };
+        BodyTypeSuggestion: {
+            /**
+             * @description The suggested value; null when the photos don't show it
+             * @example SEDAN
+             * @enum {string|null}
+             */
+            value: "SEDAN" | "HATCHBACK" | "SUV" | "PICKUP" | "VAN" | "MINIBUS" | "COUPE" | "CONVERTIBLE" | "WAGON" | "TRUCK" | null;
+            /**
+             * @description Null when there is no value
+             * @enum {string|null}
+             */
+            confidence: "HIGH" | "MEDIUM" | "LOW" | null;
+            /**
+             * @description What the assistant isn't sure about, in plain words. Always set when `value` is null or confidence is LOW.
+             * @example Can't determine the year from the photos.
+             */
+            uncertainty: string | null;
+        };
+        ListingSuggestionsRequest: {
+            /** @description Your own uploads from POST /photo-uploads that aren't in an Auction yet, in display order. The assistant looks at the first 8. */
+            photoIds: string[];
+            /** @description Details the Seller already entered, so the drafted description agrees with them. Optional; they are never changed by the Suggestions. */
+            known?: {
+                make?: string;
+                model?: string;
+                year?: number;
+                mileageKm?: number;
+                transmission?: components["schemas"]["Transmission"];
+                fuelType?: components["schemas"]["FuelType"];
+            };
         };
     };
     responses: never;
@@ -4364,6 +4502,93 @@ export interface operations {
             };
             /** @description AUCTION_NOT_FOUND */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description AI_DECLINED: the model declined the request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description AI_QUOTA_EXCEEDED: daily AI quota used; see Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiQuotaExceededError"];
+                };
+            };
+            /** @description AI_INVALID_OUTPUT: the model's reply was unusable */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description AI_FEATURE_DISABLED or AI_UNAVAILABLE: hide the feature */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    suggestListing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ListingSuggestionsRequest"];
+            };
+        };
+        responses: {
+            /** @description The Suggestions, one per field */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListingSuggestions"];
+                };
+            };
+            /** @description VALIDATION_FAILED; a photo that isn't the caller's usable upload is reported at `photoIds.<i>` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description EMAIL_NOT_VERIFIED: only Verified Users can do this */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

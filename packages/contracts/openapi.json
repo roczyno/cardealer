@@ -3449,6 +3449,322 @@
         "required": [
           "question"
         ]
+      },
+      "ListingSuggestions": {
+        "type": "object",
+        "properties": {
+          "photosUsed": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "How many of the photos the assistant looked at"
+          },
+          "suggestions": {
+            "type": "object",
+            "properties": {
+              "make": {
+                "$ref": "#/components/schemas/TextSuggestion"
+              },
+              "model": {
+                "$ref": "#/components/schemas/TextSuggestion"
+              },
+              "year": {
+                "$ref": "#/components/schemas/YearSuggestion"
+              },
+              "bodyType": {
+                "$ref": "#/components/schemas/BodyTypeSuggestion"
+              },
+              "colour": {
+                "$ref": "#/components/schemas/TextSuggestion"
+              },
+              "conditionNotes": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "The suggested value; null when the photos don't show it",
+                    "example": "Toyota"
+                  },
+                  "confidence": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "HIGH",
+                      "MEDIUM",
+                      "LOW",
+                      null
+                    ],
+                    "description": "Null when there is no value"
+                  },
+                  "uncertainty": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "What the assistant isn't sure about, in plain words. Always set when `value` is null or confidence is LOW.",
+                    "example": "Can't determine the year from the photos."
+                  }
+                },
+                "required": [
+                  "value",
+                  "confidence",
+                  "uncertainty"
+                ],
+                "description": "Notes on visible condition"
+              },
+              "description": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "The suggested value; null when the photos don't show it",
+                    "example": "Toyota"
+                  },
+                  "confidence": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "HIGH",
+                      "MEDIUM",
+                      "LOW",
+                      null
+                    ],
+                    "description": "Null when there is no value"
+                  },
+                  "uncertainty": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "What the assistant isn't sure about, in plain words. Always set when `value` is null or confidence is LOW.",
+                    "example": "Can't determine the year from the photos."
+                  }
+                },
+                "required": [
+                  "value",
+                  "confidence",
+                  "uncertainty"
+                ],
+                "description": "A drafted description"
+              }
+            },
+            "required": [
+              "make",
+              "model",
+              "year",
+              "bodyType",
+              "colour",
+              "conditionNotes",
+              "description"
+            ]
+          }
+        },
+        "required": [
+          "photosUsed",
+          "suggestions"
+        ]
+      },
+      "TextSuggestion": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The suggested value; null when the photos don't show it",
+            "example": "Toyota"
+          },
+          "confidence": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "HIGH",
+              "MEDIUM",
+              "LOW",
+              null
+            ],
+            "description": "Null when there is no value"
+          },
+          "uncertainty": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What the assistant isn't sure about, in plain words. Always set when `value` is null or confidence is LOW.",
+            "example": "Can't determine the year from the photos."
+          }
+        },
+        "required": [
+          "value",
+          "confidence",
+          "uncertainty"
+        ]
+      },
+      "YearSuggestion": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "from": {
+                "type": "integer"
+              },
+              "to": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "from",
+              "to"
+            ],
+            "description": "The suggested value; null when the photos don't show it",
+            "example": {
+              "from": 2014,
+              "to": 2016
+            }
+          },
+          "confidence": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "HIGH",
+              "MEDIUM",
+              "LOW",
+              null
+            ],
+            "description": "Null when there is no value"
+          },
+          "uncertainty": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What the assistant isn't sure about, in plain words. Always set when `value` is null or confidence is LOW.",
+            "example": "Can't determine the year from the photos."
+          }
+        },
+        "required": [
+          "value",
+          "confidence",
+          "uncertainty"
+        ]
+      },
+      "BodyTypeSuggestion": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "SEDAN",
+              "HATCHBACK",
+              "SUV",
+              "PICKUP",
+              "VAN",
+              "MINIBUS",
+              "COUPE",
+              "CONVERTIBLE",
+              "WAGON",
+              "TRUCK",
+              null
+            ],
+            "description": "The suggested value; null when the photos don't show it",
+            "example": "SEDAN"
+          },
+          "confidence": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "HIGH",
+              "MEDIUM",
+              "LOW",
+              null
+            ],
+            "description": "Null when there is no value"
+          },
+          "uncertainty": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What the assistant isn't sure about, in plain words. Always set when `value` is null or confidence is LOW.",
+            "example": "Can't determine the year from the photos."
+          }
+        },
+        "required": [
+          "value",
+          "confidence",
+          "uncertainty"
+        ]
+      },
+      "ListingSuggestionsRequest": {
+        "type": "object",
+        "properties": {
+          "photoIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "minItems": 1,
+            "maxItems": 20,
+            "description": "Your own uploads from POST /photo-uploads that aren't in an Auction yet, in display order. The assistant looks at the first 8."
+          },
+          "known": {
+            "type": "object",
+            "properties": {
+              "make": {
+                "type": "string",
+                "maxLength": 60
+              },
+              "model": {
+                "type": "string",
+                "maxLength": 60
+              },
+              "year": {
+                "type": "integer",
+                "minimum": 1950,
+                "maximum": 2100
+              },
+              "mileageKm": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2000000
+              },
+              "transmission": {
+                "$ref": "#/components/schemas/Transmission"
+              },
+              "fuelType": {
+                "$ref": "#/components/schemas/FuelType"
+              }
+            },
+            "description": "Details the Seller already entered, so the drafted description agrees with them. Optional; they are never changed by the Suggestions."
+          }
+        },
+        "required": [
+          "photoIds"
+        ]
       }
     },
     "parameters": {}
@@ -6595,6 +6911,113 @@
           },
           "404": {
             "description": "AUCTION_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AI_DECLINED: the model declined the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "AI_QUOTA_EXCEEDED: daily AI quota used; see Retry-After",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiQuotaExceededError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "AI_INVALID_OUTPUT: the model's reply was unusable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AI_FEATURE_DISABLED or AI_UNAVAILABLE: hide the feature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/listing-suggestions": {
+      "post": {
+        "operationId": "suggestListing",
+        "tags": [
+          "Auctions",
+          "AI"
+        ],
+        "summary": "Suggest a Vehicle's details from its photos",
+        "description": "AI feature LISTING_ASSISTANT (counts against the daily AI quota). Looks at photos the Seller uploaded for a new Auction and suggests the make, model, likely year range, body type, colour, notes on visible condition and a drafted description. Each field has a confidence, and says so when the photos don't settle it. Nothing is saved: the Seller accepts or dismisses each Suggestion in the wizard, and a field they already filled in is never replaced.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ListingSuggestionsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The Suggestions, one per field",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingSuggestions"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED; a photo that isn't the caller's usable upload is reported at `photoIds.<i>`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "EMAIL_NOT_VERIFIED: only Verified Users can do this",
             "content": {
               "application/json": {
                 "schema": {
