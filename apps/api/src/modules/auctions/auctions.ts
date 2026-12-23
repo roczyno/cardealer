@@ -1,5 +1,6 @@
 import { AuctionErrorCode, CommonErrorCode, type CreateAuctionInput } from "@cardealer/contracts";
 import type { Dependencies } from "../../container.ts";
+import { isForeignKeyViolation } from "../../db/client.ts";
 import { AppError } from "../../http/errors.ts";
 import { lockUnlessSuspended } from "../moderation/suspension.ts";
 import { assertCanAddAuction } from "../plans/plans.ts";
@@ -25,6 +26,12 @@ const hasBids = () =>
 export const removed = () =>
   new AppError(409, AuctionErrorCode.Removed, "CarDealer removed this Auction, so it can't be changed.");
 const alreadyClosed = () => new AppError(409, AuctionErrorCode.Closed, "This Auction is already Closed.");
+const notDeletable = () =>
+  new AppError(
+    409,
+    AuctionErrorCode.NotDeletable,
+    "Other users have messaged you about or reported this Auction, so it can't be deleted. Close it instead.",
+  );
 
 function formatDuration(ms: number): string {
   if (ms % DAY === 0) return `${ms / DAY} day${ms === DAY ? "" : "s"}`;
@@ -165,13 +172,32 @@ export function auctionService(deps: Dependencies) {
       return view(row, now);
     },
 
-    /** The Seller deletes their Auction: only while it has no Bids and no Winner. */
+    /**
+     * The Seller deletes their Auction: only while it has no Bids and no Winner, and nothing of other users'
+     * hangs off it (a Conversation, or a Report still waiting for an Admin). Otherwise they close it (ADR-0010).
+     */
     async deleteBySeller(id: string, userId: string) {
       // A Removed Auction stays, as the record of the moderation.
-      const { count } = await db.auction.deleteMany({
-        where: { id, sellerId: userId, ...noBidsYet, status: { not: "REMOVED" } },
-      });
-      if (count === 0) throw whyRefused(await load(id), userId);
+      const deletable = {
+        ...noBidsYet,
+        status: { not: "REMOVED" },
+        conversations: { none: {} },
+        reports: { none: { status: "OPEN" } },
+      } as const;
+      let count: number;
+      try {
+        ({ count } = await db.auction.deleteMany({ where: { id, sellerId: userId, ...deletable } }));
+      } catch (error) {
+        // A Conversation started in the same instant still holds the Auction (ON DELETE RESTRICT).
+        if (isForeignKeyViolation(error)) throw notDeletable();
+        throw error;
+      }
+      if (count > 0) return;
+      const row = await load(id);
+      if (row.sellerId === userId && row.status !== "REMOVED" && row.bidCount === 0 && row.winnerId === null) {
+        throw notDeletable();
+      }
+      throw whyRefused(row, userId);
     },
   };
 }

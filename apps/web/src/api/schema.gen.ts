@@ -423,7 +423,7 @@ export interface paths {
         post?: never;
         /**
          * Delete an Auction
-         * @description Only the Seller, and only while it has no Bids and no Winner.
+         * @description Only the Seller, and only while it has no Bids and no Winner. An Auction someone has a Conversation about, or with a Report waiting for an Admin, can't be deleted (AUCTION_NOT_DELETABLE): close it instead.
          */
         delete: operations["deleteAuction"];
         options?: never;
@@ -4459,7 +4459,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description AUCTION_HAS_BIDS */
+            /** @description AUCTION_HAS_BIDS, AUCTION_REMOVED or AUCTION_NOT_DELETABLE */
             409: {
                 headers: {
                     [name: string]: unknown;

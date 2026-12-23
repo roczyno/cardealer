@@ -430,6 +430,63 @@ describe("the Seller closing or deleting an Auction before its first Bid", () =>
     await remove(app, auction.id, seller.auth).expect(204);
   });
 
+  it("refuses to delete an Auction someone asked the Seller about, keeping their messages; closing still works", async () => {
+    const app = createTestApp();
+    const { auction, seller } = await createAuction(app);
+    const kofi = await signIn(app);
+    const { body: conversation } = await app.http
+      .post(`/api/v1/auctions/${auction.id}/conversation`)
+      .set(kofi.auth)
+      .expect(201);
+    await app.http
+      .post(`/api/v1/conversations/${conversation.id}/messages`)
+      .set(kofi.auth)
+      .send({ body: "Is the price negotiable?" })
+      .expect(201);
+
+    const response = await remove(app, auction.id, seller.auth);
+
+    expect(response.status).toBe(409);
+    expect(response.body.code).toBe("AUCTION_NOT_DELETABLE");
+    const messages = await app.http.get(`/api/v1/conversations/${conversation.id}/messages`).set(kofi.auth).expect(200);
+    expect(messages.body.items).toEqual([expect.objectContaining({ body: "Is the price negotiable?" })]);
+    await close(app, auction.id, seller.auth).expect(200);
+  });
+
+  it("refuses to delete an Auction with an open Report, so it stays in the Admin queue", async () => {
+    const app = createTestApp();
+    const { auction, seller } = await createAuction(app);
+    const kofi = await signIn(app);
+    const admin = await signIn(app, { role: "ADMIN" });
+    await app.http
+      .post(`/api/v1/auctions/${auction.id}/reports`)
+      .set(kofi.auth)
+      .send({ category: "MISLEADING_DESCRIPTION", details: "The mileage in the photos is much higher." })
+      .expect(201);
+
+    const response = await remove(app, auction.id, seller.auth);
+
+    expect(response.status).toBe(409);
+    expect(response.body.code).toBe("AUCTION_NOT_DELETABLE");
+    const queue = await app.http.get("/api/v1/admin/reports").set(admin.auth).expect(200);
+    expect(queue.body.items).toEqual([expect.objectContaining({ auction: expect.objectContaining({ id: auction.id }) })]);
+  });
+
+  it("deletes an Auction whose only Report an Admin dismissed", async () => {
+    const app = createTestApp();
+    const { auction, seller } = await createAuction(app);
+    const kofi = await signIn(app);
+    const admin = await signIn(app, { role: "ADMIN" });
+    const { body: filed } = await app.http
+      .post(`/api/v1/auctions/${auction.id}/reports`)
+      .set(kofi.auth)
+      .send({ category: "MISLEADING_DESCRIPTION", details: "The mileage in the photos is much higher." })
+      .expect(201);
+    await app.http.post(`/api/v1/admin/reports/${filed.id}/dismiss`).set(admin.auth).send({}).expect(200);
+
+    await remove(app, auction.id, seller.auth).expect(204);
+  });
+
   it("refuses to close or delete once the Auction has a Bid: it runs to its end time", async () => {
     const app = createTestApp();
     const { auction, seller } = await createAuction(app);

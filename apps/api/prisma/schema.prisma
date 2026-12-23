@@ -784,7 +784,7 @@ model Report {
   /// From the app clock.
   createdAt      DateTime       @map("created_at") @db.Timestamptz(3)
 
-  /// A Seller may delete an Auction before its first Bid; its Reports go with it.
+  /// A Seller may delete an Auction only with no open Report (ADR-0010); dismissed ones go with it.
   auction    Auction @relation(fields: [auctionId], references: [id], onDelete: Cascade)
   reporter   User    @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Restrict)
   resolvedBy User?   @relation("ReportResolver", fields: [resolvedById], references: [id], onDelete: Restrict)

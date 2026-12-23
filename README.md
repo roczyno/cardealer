@@ -81,6 +81,7 @@ flowchart LR
 | [0006](docs/adr/0006-platform-never-handles-the-car-payment.md) | The platform never handles the car payment |
 | [0007](docs/adr/0007-moderation-never-rewinds-an-auction.md) | Moderation never rewinds an Auction |
 | [0008](docs/adr/0008-account-deletion-anonymises.md) | Account deletion anonymises the user instead of erasing them |
+| [0010](docs/adr/0010-deleting-an-auction-never-erases-other-users-records.md) | Deleting an Auction never erases other users' records |
 
 The domain language (Auction, Current Bid, Extension, Sale, Featured, ...) is defined in [GLOSSARY.md](GLOSSARY.md).
 

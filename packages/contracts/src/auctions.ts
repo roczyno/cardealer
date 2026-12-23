@@ -250,6 +250,8 @@ export const AuctionErrorCode = {
   Closed: "AUCTION_CLOSED",
   /** CarDealer removed it: nothing more can be done with it. */
   Removed: "AUCTION_REMOVED",
+  /** Other users have a Conversation or an open Report about it, so it can only be closed, not deleted. */
+  NotDeletable: "AUCTION_NOT_DELETABLE",
 } as const;
 export type AuctionErrorCode = (typeof AuctionErrorCode)[keyof typeof AuctionErrorCode];
 
@@ -324,7 +326,9 @@ export function registerAuctionPaths(registry: OpenAPIRegistry) {
     operationId: "deleteAuction",
     tags: ["Auctions"],
     summary: "Delete an Auction",
-    description: "Only the Seller, and only while it has no Bids and no Winner.",
+    description:
+      "Only the Seller, and only while it has no Bids and no Winner. An Auction someone has a Conversation about, " +
+      "or with a Report waiting for an Admin, can't be deleted (AUCTION_NOT_DELETABLE): close it instead.",
     security: bearerSecurity,
     request: { params: AuctionIdParamsSchema },
     responses: {
@@ -332,7 +336,10 @@ export function registerAuctionPaths(registry: OpenAPIRegistry) {
       ...protectedResponses,
       403: jsonContent(ErrorResponseSchema, AuctionErrorCode.NotSeller),
       404: jsonContent(ErrorResponseSchema, AuctionErrorCode.NotFound),
-      409: jsonContent(ErrorResponseSchema, AuctionErrorCode.HasBids),
+      409: jsonContent(
+        ErrorResponseSchema,
+        `${AuctionErrorCode.HasBids}, ${AuctionErrorCode.Removed} or ${AuctionErrorCode.NotDeletable}`,
+      ),
     },
   });
 }
