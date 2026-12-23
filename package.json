@@ -1,0 +1,22 @@
+{
+  "name": "cardealer",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.34.10",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "dev": "pnpm db:up && turbo run dev",
+    "db:up": "docker compose up -d --wait postgres",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "e2e": "pnpm --filter @cardealer/web e2e",
+    "generate": "turbo run generate"
+  },
+  "devDependencies": {
+    "turbo": "2.11.17"
+  }
+}
