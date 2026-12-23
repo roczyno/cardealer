@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { auctionInput, createAuction, reachEndTime } from "./support/auctions.ts";
+import { uploadPhotos } from "./support/photos.ts";
 import { givenSubscription } from "./support/plans.ts";
 import { logInAs, signIn } from "./support/sessions.ts";
 import { createTestApp } from "./support/test-app.ts";
@@ -15,8 +16,11 @@ const DAY = 24 * HOUR;
 const fromNow = (app: App, ms: number) => new Date(app.clock.now().getTime() + ms).toISOString();
 
 /** POST /auctions for the Seller; Active now unless `startsAt` is given. */
-const create = (app: App, seller: Seller, timing: { startsAt?: string; endsAt?: string } = {}) =>
-  app.http.post("/api/v1/auctions").set(seller.auth).send(auctionInput(app, timing));
+const create = async (app: App, seller: Seller, timing: { startsAt?: string; endsAt?: string } = {}) =>
+  app.http
+    .post("/api/v1/auctions")
+    .set(seller.auth)
+    .send(auctionInput(app, { ...timing, photoIds: await uploadPhotos(app, seller, 1) }));
 
 /** Creates `count` Auctions for the Seller, each of which must succeed. */
 async function createMany(app: App, seller: Seller, count: number) {
@@ -29,7 +33,7 @@ describe("Free Plan Auction limit", () => {
     const ama = await signIn(app);
     await createAuction(app, { seller: ama });
 
-    const second = await app.http.post("/api/v1/auctions").set(ama.auth).send(auctionInput(app));
+    const second = await create(app, ama);
 
     expect(second.status).toBe(403);
     expect(second.body).toEqual({

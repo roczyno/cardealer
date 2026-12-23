@@ -262,6 +262,44 @@
           "password"
         ]
       },
+      "AvailableSignInMethods": {
+        "type": "object",
+        "properties": {
+          "google": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "clientId": {
+                "type": "string",
+                "description": "OAuth client id to initialise Google Identity Services with"
+              }
+            },
+            "required": [
+              "clientId"
+            ],
+            "description": "Null when Google sign-in is off: hide the button"
+          }
+        },
+        "required": [
+          "google"
+        ]
+      },
+      "GoogleSignInRequest": {
+        "type": "object",
+        "properties": {
+          "credential": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192,
+            "description": "The Google ID token Google Identity Services gives the browser (`credential` in its callback)"
+          }
+        },
+        "required": [
+          "credential"
+        ]
+      },
       "Profile": {
         "type": "object",
         "properties": {
@@ -411,6 +449,387 @@
           "newPassword"
         ]
       },
+      "SetPasswordRequest": {
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 128,
+            "description": "10–128 characters, no composition rules"
+          }
+        },
+        "required": [
+          "password"
+        ]
+      },
+      "PhotoUpload": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Pass this in `photoIds` when creating the Auction"
+          },
+          "uploadUrl": {
+            "type": "string",
+            "description": "Presigned URL: PUT the file's bytes here, before `expiresAt`"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "PUT"
+            ]
+          },
+          "headers": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Headers to send with the PUT (Content-Type). The body must be exactly `size` bytes."
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When `uploadUrl` stops working"
+          },
+          "url": {
+            "type": "string",
+            "description": "Where the photo can be viewed once uploaded"
+          }
+        },
+        "required": [
+          "id",
+          "uploadUrl",
+          "method",
+          "headers",
+          "expiresAt",
+          "url"
+        ]
+      },
+      "CreatePhotoUploadRequest": {
+        "type": "object",
+        "properties": {
+          "contentType": {
+            "$ref": "#/components/schemas/PhotoContentType"
+          },
+          "size": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 5242880,
+            "description": "Exact size in bytes of the file that will be uploaded",
+            "example": 412000
+          }
+        },
+        "required": [
+          "contentType",
+          "size"
+        ]
+      },
+      "PhotoContentType": {
+        "type": "string",
+        "enum": [
+          "image/jpeg",
+          "image/png",
+          "image/webp"
+        ]
+      },
+      "AuctionPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuctionSummary"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Matching Auctions across every page"
+          },
+          "totalPages": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "serverTime": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The server's clock when this was read, to correct countdowns"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total",
+          "totalPages",
+          "serverTime"
+        ]
+      },
+      "AuctionSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SCHEDULED",
+              "ACTIVE",
+              "CLOSED"
+            ],
+            "description": "Computed at read time from the clock: Active from `startsAt`, Closed from `endsAt` or once closed early"
+          },
+          "location": {
+            "$ref": "#/components/schemas/Location"
+          },
+          "startingBid": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 1000000000,
+            "description": "Amount in pesewas (GHS 1 = 100 pesewas)",
+            "example": 5000000
+          },
+          "buyNowPrice": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "maximum": 1000000000,
+            "description": "Amount in pesewas (GHS 1 = 100 pesewas)",
+            "example": 5000000
+          },
+          "currentBid": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "maximum": 1000000000,
+            "description": "The highest Bid so far; null before the first Bid",
+            "example": 5000000
+          },
+          "bidCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Can move later through Extensions"
+          },
+          "timeLeft": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Milliseconds until `endsAt` at `serverTime`; 0 once Closed",
+            "example": 86400000
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "vehicle": {
+            "type": "object",
+            "properties": {
+              "make": {
+                "type": "string"
+              },
+              "model": {
+                "type": "string"
+              },
+              "year": {
+                "type": "integer"
+              },
+              "mileageKm": {
+                "type": "integer"
+              },
+              "transmission": {
+                "$ref": "#/components/schemas/Transmission"
+              },
+              "fuelType": {
+                "$ref": "#/components/schemas/FuelType"
+              },
+              "bodyType": {
+                "$ref": "#/components/schemas/BodyType"
+              }
+            },
+            "required": [
+              "make",
+              "model",
+              "year",
+              "mileageKm",
+              "transmission",
+              "fuelType",
+              "bodyType"
+            ]
+          },
+          "coverPhoto": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "url": {
+                "type": "string",
+                "description": "Public URL of the image"
+              }
+            },
+            "required": [
+              "id",
+              "url"
+            ],
+            "description": "The Auction's first photo, its Cover Photo"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "status",
+          "location",
+          "startingBid",
+          "buyNowPrice",
+          "currentBid",
+          "bidCount",
+          "startsAt",
+          "endsAt",
+          "timeLeft",
+          "createdAt",
+          "vehicle",
+          "coverPhoto"
+        ]
+      },
+      "Location": {
+        "type": "object",
+        "properties": {
+          "region": {
+            "$ref": "#/components/schemas/GhanaRegion"
+          },
+          "city": {
+            "type": "string",
+            "minLength": 1,
+            "example": "Accra"
+          }
+        },
+        "required": [
+          "region",
+          "city"
+        ]
+      },
+      "GhanaRegion": {
+        "type": "string",
+        "enum": [
+          "AHAFO",
+          "ASHANTI",
+          "BONO",
+          "BONO_EAST",
+          "CENTRAL",
+          "EASTERN",
+          "GREATER_ACCRA",
+          "NORTHERN",
+          "NORTH_EAST",
+          "OTI",
+          "SAVANNAH",
+          "UPPER_EAST",
+          "UPPER_WEST",
+          "VOLTA",
+          "WESTERN",
+          "WESTERN_NORTH"
+        ],
+        "description": "One of Ghana's 16 regions"
+      },
+      "Transmission": {
+        "type": "string",
+        "enum": [
+          "AUTOMATIC",
+          "MANUAL",
+          "CVT"
+        ]
+      },
+      "FuelType": {
+        "type": "string",
+        "enum": [
+          "PETROL",
+          "DIESEL",
+          "HYBRID",
+          "ELECTRIC",
+          "LPG"
+        ]
+      },
+      "BodyType": {
+        "type": "string",
+        "enum": [
+          "SEDAN",
+          "HATCHBACK",
+          "SUV",
+          "PICKUP",
+          "VAN",
+          "MINIBUS",
+          "COUPE",
+          "CONVERTIBLE",
+          "WAGON",
+          "TRUCK"
+        ]
+      },
+      "AuctionStatus": {
+        "type": "string",
+        "enum": [
+          "SCHEDULED",
+          "ACTIVE",
+          "CLOSED"
+        ]
+      },
+      "AuctionSort": {
+        "type": "string",
+        "enum": [
+          "ENDING_SOONEST",
+          "NEWEST",
+          "PRICE_ASC",
+          "PRICE_DESC"
+        ],
+        "default": "ENDING_SOONEST"
+      },
+      "SimilarAuctions": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuctionSummary"
+            }
+          },
+          "serverTime": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "items",
+          "serverTime"
+        ]
+      },
       "Auction": {
         "type": "object",
         "properties": {
@@ -435,6 +854,13 @@
           },
           "location": {
             "$ref": "#/components/schemas/Location"
+          },
+          "photos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Photo"
+            },
+            "description": "In display order; the first is the Cover Photo"
           },
           "startingBid": {
             "type": "integer",
@@ -535,6 +961,7 @@
           "status",
           "vehicle",
           "location",
+          "photos",
           "startingBid",
           "buyNowPrice",
           "currentBid",
@@ -623,39 +1050,6 @@
           "vin"
         ]
       },
-      "Transmission": {
-        "type": "string",
-        "enum": [
-          "AUTOMATIC",
-          "MANUAL",
-          "CVT"
-        ]
-      },
-      "FuelType": {
-        "type": "string",
-        "enum": [
-          "PETROL",
-          "DIESEL",
-          "HYBRID",
-          "ELECTRIC",
-          "LPG"
-        ]
-      },
-      "BodyType": {
-        "type": "string",
-        "enum": [
-          "SEDAN",
-          "HATCHBACK",
-          "SUV",
-          "PICKUP",
-          "VAN",
-          "MINIBUS",
-          "COUPE",
-          "CONVERTIBLE",
-          "WAGON",
-          "TRUCK"
-        ]
-      },
       "ConditionIssue": {
         "type": "string",
         "enum": [
@@ -674,44 +1068,22 @@
           "TYRES_WORN"
         ]
       },
-      "Location": {
+      "Photo": {
         "type": "object",
         "properties": {
-          "region": {
-            "$ref": "#/components/schemas/GhanaRegion"
-          },
-          "city": {
+          "id": {
             "type": "string",
-            "minLength": 1,
-            "example": "Accra"
+            "format": "uuid"
+          },
+          "url": {
+            "type": "string",
+            "description": "Public URL of the image"
           }
         },
         "required": [
-          "region",
-          "city"
+          "id",
+          "url"
         ]
-      },
-      "GhanaRegion": {
-        "type": "string",
-        "enum": [
-          "AHAFO",
-          "ASHANTI",
-          "BONO",
-          "BONO_EAST",
-          "CENTRAL",
-          "EASTERN",
-          "GREATER_ACCRA",
-          "NORTHERN",
-          "NORTH_EAST",
-          "OTI",
-          "SAVANNAH",
-          "UPPER_EAST",
-          "UPPER_WEST",
-          "VOLTA",
-          "WESTERN",
-          "WESTERN_NORTH"
-        ],
-        "description": "One of Ghana's 16 regions"
       },
       "PublicUser": {
         "type": "object",
@@ -825,6 +1197,16 @@
           "location": {
             "$ref": "#/components/schemas/Location"
           },
+          "photoIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "minItems": 1,
+            "maxItems": 20,
+            "description": "Ids from POST /photo-uploads, in display order; the first is the Cover Photo. 1 to 20."
+          },
           "startingBid": {
             "type": "integer",
             "exclusiveMinimum": 0,
@@ -860,6 +1242,7 @@
           "title",
           "vehicle",
           "location",
+          "photoIds",
           "startingBid",
           "endsAt"
         ]
@@ -998,6 +1381,13 @@
               "location": {
                 "$ref": "#/components/schemas/Location"
               },
+              "photos": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Photo"
+                },
+                "description": "In display order; the first is the Cover Photo"
+              },
               "startingBid": {
                 "type": "integer",
                 "exclusiveMinimum": 0,
@@ -1097,6 +1487,7 @@
               "status",
               "vehicle",
               "location",
+              "photos",
               "startingBid",
               "buyNowPrice",
               "currentBid",
@@ -1724,6 +2115,119 @@
         }
       }
     },
+    "/api/v1/auth/sign-in-methods": {
+      "get": {
+        "operationId": "getAvailableSignInMethods",
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Sign-in options besides email and password",
+        "description": "Tells the web app whether to show the Google button, and the client id to use.",
+        "responses": {
+          "200": {
+            "description": "The available sign-in methods",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvailableSignInMethods"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/google": {
+      "post": {
+        "operationId": "signInWithGoogle",
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Sign in with Google",
+        "description": "Starts a session from a Google ID token, like log in. Finds the user by their linked Google account; else links the account with the same email, only if Google reports the email as verified; else creates a new account (a Verified User if Google's email is verified).",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoogleSignInRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Signed in",
+            "headers": {
+              "Set-Cookie": {
+                "schema": {
+                  "type": "string",
+                  "description": "Sets the refresh cookie, as log in does"
+                },
+                "required": true,
+                "description": "Sets the refresh cookie, as log in does"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "GOOGLE_TOKEN_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "GOOGLE_SIGN_IN_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The Google account can't be linked to the existing account with its email: GOOGLE_EMAIL_NOT_VERIFIED or GOOGLE_ACCOUNT_LINKED_ELSEWHERE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/me": {
       "get": {
         "operationId": "getProfile",
@@ -1996,14 +2500,389 @@
         }
       }
     },
+    "/api/v1/me/set-password": {
+      "post": {
+        "operationId": "setPassword",
+        "tags": [
+          "Account"
+        ],
+        "summary": "Add a password to an account that has none",
+        "description": "For Google-only users: adds email-and-password sign-in. Accounts that already have a password get 409; changing a password needs the current one.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPasswordRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Your profile, now listing PASSWORD among your sign-in methods",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: the password breaks the password policy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PASSWORD_ALREADY_SET",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/photo-uploads": {
+      "post": {
+        "operationId": "createPhotoUpload",
+        "tags": [
+          "Photos"
+        ],
+        "summary": "Get a presigned URL to upload one photo",
+        "description": "The browser resizes the photo, asks for an upload with its type and exact size, then PUTs the bytes straight to storage at `uploadUrl` (the API never handles them). Pass the returned `id` in `photoIds` when creating the Auction, within 24 hours; uploads never used are removed.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePhotoUploadRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Upload URL issued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoUpload"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: unsupported type or too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "EMAIL_NOT_VERIFIED: only Verified Users can do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auctions": {
+      "get": {
+        "operationId": "browseAuctions",
+        "tags": [
+          "Auctions"
+        ],
+        "summary": "Browse and search Auctions",
+        "description": "Public. Filters (`AuctionFilters`), full-text search over make, model, title and description, sorting and pagination. List filters accept repeated parameters (`bodyType=SUV&bodyType=PICKUP`) or commas (`bodyType=SUV,PICKUP`); empty parameters are ignored.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "Words to search for in the make, model, title and description (Postgres full-text search)",
+              "example": "corolla one owner"
+            },
+            "required": false,
+            "description": "Words to search for in the make, model, title and description (Postgres full-text search)",
+            "name": "q",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60,
+              "description": "Exact make, ignoring case",
+              "example": "Toyota"
+            },
+            "required": false,
+            "description": "Exact make, ignoring case",
+            "name": "make",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60,
+              "description": "Exact model, ignoring case",
+              "example": "Corolla"
+            },
+            "required": false,
+            "description": "Exact model, ignoring case",
+            "name": "model",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "description": "Model year from (inclusive)",
+              "example": 2015
+            },
+            "required": false,
+            "description": "Model year from (inclusive)",
+            "name": "yearMin",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "description": "Model year up to (inclusive)",
+              "example": 2020
+            },
+            "required": false,
+            "description": "Model year up to (inclusive)",
+            "name": "yearMax",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Price from, in pesewas (inclusive)",
+              "example": 3000000
+            },
+            "required": false,
+            "description": "Price from, in pesewas (inclusive)",
+            "name": "priceMin",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Price up to, in pesewas (inclusive)",
+              "example": 8000000
+            },
+            "required": false,
+            "description": "Price up to, in pesewas (inclusive)",
+            "name": "priceMax",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Mileage from, in km (inclusive)"
+            },
+            "required": false,
+            "description": "Mileage from, in km (inclusive)",
+            "name": "mileageMin",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Mileage up to, in km (inclusive)",
+              "example": 100000
+            },
+            "required": false,
+            "description": "Mileage up to, in km (inclusive)",
+            "name": "mileageMax",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Transmission"
+              },
+              "minItems": 1
+            },
+            "required": false,
+            "name": "transmission",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/FuelType"
+              },
+              "minItems": 1
+            },
+            "required": false,
+            "name": "fuelType",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/BodyType"
+              },
+              "minItems": 1
+            },
+            "required": false,
+            "name": "bodyType",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/GhanaRegion"
+              },
+              "minItems": 1
+            },
+            "required": false,
+            "name": "region",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/AuctionStatus"
+              },
+              "minItems": 1,
+              "description": "Status at the time of the request. Omit for every status."
+            },
+            "required": false,
+            "description": "Status at the time of the request. Omit for every status.",
+            "name": "status",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/AuctionSort"
+            },
+            "required": false,
+            "name": "sort",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "description": "1-based page number"
+            },
+            "required": false,
+            "description": "1-based page number",
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 48,
+              "default": 20
+            },
+            "required": false,
+            "name": "pageSize",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of matching Auctions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuctionPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
       "post": {
         "operationId": "createAuction",
         "tags": [
           "Auctions"
         ],
         "summary": "Create an Auction for one Vehicle",
-        "description": "Only Verified Users can sell. With no `startsAt` the Auction is Active at once; a future `startsAt` makes it Scheduled. Timing problems (start in the past, end not after start, duration outside the limits, year in the future) are VALIDATION_FAILED with details naming the field. The Seller's Plan limits how many of their Auctions can be Scheduled or Active at once (Free 1, Standard 5, Premium unlimited): PLAN_LIMIT_REACHED.",
+        "description": "Only Verified Users can sell. With no `startsAt` the Auction is Active at once; a future `startsAt` makes it Scheduled. Timing problems (start in the past, end not after start, duration outside the limits, year in the future) are VALIDATION_FAILED with details naming the field, as are photos that are not the Seller's own finished, unused uploads from the last 24 hours (`photoIds.<index>`). The Seller's Plan limits how many of their Auctions can be Scheduled or Active at once (Free 1, Standard 5, Premium unlimited): PLAN_LIMIT_REACHED.",
         "security": [
           {
             "bearerAuth": []
@@ -2072,6 +2951,51 @@
                       "$ref": "#/components/schemas/PlanLimitReachedError"
                     }
                   ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auctions/{id}/similar": {
+      "get": {
+        "operationId": "similarAuctions",
+        "tags": [
+          "Auctions"
+        ],
+        "summary": "Similar Auctions",
+        "description": "Public. Up to 6 Scheduled or Active Auctions of the same make and model, year within 2, and price within 30% of this one's (Current Bid, or Starting Bid), closest price first.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Auction id"
+            },
+            "required": true,
+            "description": "Auction id",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Similar Auctions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimilarAuctions"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AUCTION_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { fakeGoogleIdToken } from "../src/adapters/google/fake-google-verifier.ts";
 import { verifyPassword } from "../src/modules/auth/password.ts";
 import { runCli } from "./support/cli.ts";
 import { createTestApp } from "./support/test-app.ts";
@@ -34,6 +35,30 @@ describe("sample-user seed", () => {
     }
     expect(run.stdout).toContain(SAMPLE_PASSWORD);
     expect(run.stdout).toContain("verified@example.com");
+  });
+
+  it("links the Google-only sample user to a Google account, so it can sign in with Google", async () => {
+    const { http } = createTestApp();
+    expect((await runCli("seed")).code).toBe(0);
+
+    // email_verified false: only an already linked identity can sign in; an unlinked one would be refused.
+    const google = await http
+      .post("/api/v1/auth/google")
+      .send({ credential: fakeGoogleIdToken({ sub: "sample-google-only", email: "google-only@example.com", email_verified: false }) })
+      .expect(200);
+
+    expect(google.body.user).toMatchObject({ email: "google-only@example.com", firstName: "Efua", verified: true });
+    const profile = await http.get("/api/v1/me").set({ Authorization: `Bearer ${google.body.accessToken}` }).expect(200);
+    expect(profile.body.signInMethods).toEqual(["GOOGLE"]);
+    expect(await allUsers()).toHaveLength(4);
+
+    // Re-running restores the link rather than adding another.
+    expect((await runCli("seed")).code).toBe(0);
+    const again = await http
+      .post("/api/v1/auth/google")
+      .send({ credential: fakeGoogleIdToken({ sub: "sample-google-only", email: "google-only@example.com", email_verified: false }) })
+      .expect(200);
+    expect(again.body.user.id).toBe(google.body.user.id);
   });
 
   it("can be re-run: restores the sample users and leaves everyone else alone", async () => {

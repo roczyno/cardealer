@@ -1,6 +1,7 @@
-import type { Auction, PublicUser } from "@cardealer/contracts";
+import type { Auction, AuctionSummary, PublicUser } from "@cardealer/contracts";
 import type { Config } from "../../config.ts";
-import type { Auction as AuctionRow, User } from "../../generated/prisma/client.ts";
+import type { Auction as AuctionRow, Photo, User } from "../../generated/prisma/client.ts";
+import type { ObjectStorage } from "../../ports/object-storage.ts";
 import { auctionStatusAt, timeLeftAt } from "./auction-status.ts";
 
 /** How other users see someone: first name and last initial ("Ama M."). Never the email or full surname. */
@@ -12,12 +13,25 @@ export function publicUser(user: Pick<User, "id" | "firstName" | "lastName">): P
 /** Include this when loading an Auction for `toAuctionView`. */
 export const auctionViewInclude = {
   seller: { select: { id: true, firstName: true, lastName: true } },
+  photos: { select: { id: true, key: true }, orderBy: { position: "asc" } },
 } as const;
 
-export type AuctionWithSeller = AuctionRow & { seller: Pick<User, "id" | "firstName" | "lastName"> };
+export type AuctionWithSeller = AuctionRow & {
+  seller: Pick<User, "id" | "firstName" | "lastName">;
+  photos: Array<Pick<Photo, "id" | "key">>;
+};
 
 /** The settings the view needs (pass `deps.config`). */
 export type AuctionViewConfig = Pick<Config, "MINIMUM_INCREMENT_PESEWAS">;
+
+/**
+ * What the views need from the app: settings, and storage for photo URLs (the database keeps only
+ * object keys). Pass `deps`.
+ */
+export interface AuctionViewDeps {
+  config: AuctionViewConfig;
+  storage: Pick<ObjectStorage, "publicUrl">;
+}
 
 type BidState = Pick<AuctionRow, "startingBid" | "currentBid">;
 
@@ -39,7 +53,7 @@ export function buyNowAvailableAt(
 }
 
 /** The API representation of an Auction, with `status`, `timeLeft` and the bidding fields computed at `now`. */
-export function toAuctionView(row: AuctionWithSeller, now: Date, config: AuctionViewConfig): Auction {
+export function toAuctionView(row: AuctionWithSeller, now: Date, { config, storage }: AuctionViewDeps): Auction {
   const status = auctionStatusAt(row, now);
   const finalised = row.status === "CLOSED";
   return {
@@ -62,6 +76,7 @@ export function toAuctionView(row: AuctionWithSeller, now: Date, config: Auction
       vin: row.vin,
     },
     location: { region: row.region, city: row.city },
+    photos: row.photos.map((photo) => ({ id: photo.id, url: storage.publicUrl(photo.key) })),
     startingBid: row.startingBid,
     buyNowPrice: row.buyNowPrice,
     currentBid: row.currentBid,
@@ -77,5 +92,27 @@ export function toAuctionView(row: AuctionWithSeller, now: Date, config: Auction
     timeLeft: timeLeftAt(row, now),
     serverTime: now.toISOString(),
     createdAt: row.createdAt.toISOString(),
+  };
+}
+
+/** An Auction as a result card (browse, home page, Similar Auctions): the fields of `toAuctionView` a card shows. */
+export function toAuctionSummary(row: AuctionWithSeller, now: Date, deps: AuctionViewDeps): AuctionSummary {
+  const view = toAuctionView(row, now, deps);
+  const { make, model, year, mileageKm, transmission, fuelType, bodyType } = view.vehicle;
+  return {
+    id: view.id,
+    title: view.title,
+    status: view.status,
+    vehicle: { make, model, year, mileageKm, transmission, fuelType, bodyType },
+    location: view.location,
+    coverPhoto: view.photos[0] ?? null,
+    startingBid: view.startingBid,
+    buyNowPrice: view.buyNowPrice,
+    currentBid: view.currentBid,
+    bidCount: view.bidCount,
+    startsAt: view.startsAt,
+    endsAt: view.endsAt,
+    timeLeft: view.timeLeft,
+    createdAt: view.createdAt,
   };
 }

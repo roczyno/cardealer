@@ -1,5 +1,6 @@
 import type { Dependencies } from "./container.ts";
 import { auctionJobs } from "./modules/auctions/auction-jobs.ts";
+import { removeOrphanedPhotosJob } from "./modules/photos/orphaned-photos.ts";
 import type { JobDefinition } from "./ports/job-queue.ts";
 
 /**
@@ -7,5 +8,15 @@ import type { JobDefinition } from "./ports/job-queue.ts";
  * composition root defines them on `deps.jobs`, and `main.ts` starts the queue. See notes/jobs.md.
  */
 export function jobDefinitions(deps: Dependencies): JobDefinition[] {
-  return [...auctionJobs(deps)];
+  return [
+    ...auctionJobs(deps),
+    {
+      name: removeOrphanedPhotosJob.name,
+      cron: removeOrphanedPhotosJob.cron,
+      handler: async () => {
+        const { removed } = await removeOrphanedPhotosJob.run(deps);
+        if (removed > 0) deps.logger.info({ removed }, "Removed orphaned photo uploads");
+      },
+    },
+  ];
 }

@@ -50,6 +50,17 @@ describe("startup", () => {
     expect(output).not.toContain("hunter2-secret");
   });
 
+  it("refuses to start with only some of the R2 storage settings", async () => {
+    const api = startApi({
+      API_PORT: "0",
+      DATABASE_URL: "postgresql://cardealer:cardealer@localhost:5432/cardealer",
+      R2_BUCKET: "cardealer-photos",
+    });
+
+    expect(await api.exited).toBe(1);
+    expect(api.output()).toMatch(/R2_ACCESS_KEY_ID.*set every R2 setting, or none/);
+  });
+
   it("refuses to start when a required variable is missing", async () => {
     const api = startApi({ API_PORT: "0" });
 
@@ -57,7 +68,7 @@ describe("startup", () => {
     expect(api.output()).toMatch(/DATABASE_URL.*is required/);
   });
 
-  it("refuses to start in production without email, web app and token-signing settings", async () => {
+  it("refuses to start in production without email, web app, token-signing and photo storage settings", async () => {
     const api = startApi({
       NODE_ENV: "production",
       API_PORT: "0",
@@ -69,7 +80,17 @@ describe("startup", () => {
     expect(await api.exited).toBe(1);
     const output = api.output();
     expect(output).toMatch(/DISABLE_RATE_LIMITS.*cannot be used in production/);
-    for (const variable of ["WEB_APP_URL", "RESEND_API_KEY", "EMAIL_FROM", "JWT_SECRET"]) {
+    for (const variable of [
+      "WEB_APP_URL",
+      "RESEND_API_KEY",
+      "EMAIL_FROM",
+      "JWT_SECRET",
+      "R2_ACCOUNT_ID",
+      "R2_ACCESS_KEY_ID",
+      "R2_SECRET_ACCESS_KEY",
+      "R2_BUCKET",
+      "R2_PUBLIC_URL",
+    ]) {
       expect(output).toMatch(new RegExp(`${variable}.*is required in production`));
     }
   });

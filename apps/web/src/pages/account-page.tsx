@@ -1,11 +1,12 @@
 import type { Profile, SignInMethod } from "@cardealer/contracts";
 import { KeyRound, LoaderCircle } from "lucide-react";
-import { Link, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 import { useProfile } from "@/api/account";
 import { describeError, useLogout } from "@/api/auth";
 import { AccountSection, StatusBadge } from "@/components/account/account-section";
 import { ChangePasswordForm } from "@/components/account/change-password-form";
 import { ProfileForm } from "@/components/account/profile-form";
+import { SetPasswordForm } from "@/components/account/set-password-form";
 import { VerificationBanner } from "@/components/account/verification-banner";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -66,17 +67,10 @@ function SignInMethods({ methods }: { methods: SignInMethod[] }) {
  * Change password for users who have one. Without one (Google-only), the emailed reset link sets one.
  * (Google sign-in, 1.7, can put a "set a password" form here instead.)
  */
-function Password({ methods }: { methods: SignInMethod[] }) {
-  if (methods.includes("PASSWORD")) return <ChangePasswordForm />;
-  return (
-    <p className="text-sm text-muted-foreground">
-      You don't have a password yet.{" "}
-      <Link to="/forgot-password" className="font-medium text-brand-ink hover:underline">
-        Set one with an emailed link
-      </Link>{" "}
-      to also log in with your email.
-    </p>
-  );
+/** Change password, or (for a Google-only user, who has none) set one. */
+function Password({ profile }: { profile: Profile }) {
+  if (profile.signInMethods.includes("PASSWORD")) return <ChangePasswordForm />;
+  return <SetPasswordForm email={profile.email} />;
 }
 
 function Sessions() {
@@ -134,9 +128,13 @@ export function AccountPage() {
           <AccountSection
             id="password"
             title="Password"
-            description="Changing your password signs you out on every other device."
+            description={
+              profile.data.signInMethods.includes("PASSWORD")
+                ? "Changing your password signs you out on every other device."
+                : undefined
+            }
           >
-            <Password methods={profile.data.signInMethods} />
+            <Password profile={profile.data} />
           </AccountSection>
         </>
       )}

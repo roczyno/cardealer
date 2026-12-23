@@ -4,6 +4,10 @@ import { ConsoleEmailSender } from "./adapters/email/console-email-sender.ts";
 import { RecordingEmailOutbox } from "./adapters/email/recording-email-outbox.ts";
 import { ResendEmailSender } from "./adapters/email/resend-email-sender.ts";
 import { PgBossJobQueue } from "./adapters/job-queue/pg-boss-job-queue.ts";
+import { FakeGoogleIdTokenVerifier } from "./adapters/google/fake-google-verifier.ts";
+import { GoogleJwtVerifier } from "./adapters/google/google-jwt-verifier.ts";
+import { InMemoryStorage } from "./adapters/storage/in-memory-storage.ts";
+import { R2Storage } from "./adapters/storage/r2-storage.ts";
 import type { Config } from "./config.ts";
 import { createDatabaseClient, type Database } from "./db/client.ts";
 import { jobDefinitions } from "./jobs.ts";
@@ -14,6 +18,8 @@ import type { AuctionScheduler } from "./ports/auction-scheduler.ts";
 import type { Clock } from "./ports/clock.ts";
 import type { EmailSender } from "./ports/email-sender.ts";
 import type { JobQueue } from "./ports/job-queue.ts";
+import type { GoogleIdTokenVerifier } from "./ports/google-id-token-verifier.ts";
+import type { ObjectStorage } from "./ports/object-storage.ts";
 
 /**
  * Everything the app needs from the outside world. Add each new port here
@@ -25,6 +31,10 @@ export interface Dependencies {
   db: Database;
   email: EmailSender;
   clock: Clock;
+  /** Checks Google ID tokens; null when Google sign-in is off. */
+  google: GoogleIdTokenVerifier | null;
+  /** Photos: presigned uploads straight from the browser. */
+  storage: ObjectStorage;
   /** Post-commit announcements of Bids and closes (Socket.IO in 2.5). */
   auctionEvents: AuctionEvents;
   /** Background jobs (pg-boss, ADR-0005). Every job is defined in `src/jobs.ts`; `main.ts` starts it. */
@@ -39,13 +49,16 @@ export interface Dependencies {
  */
 export function buildContainer(config: Config, overrides: Partial<Omit<Dependencies, "config">> = {}): Dependencies {
   const logger = overrides.logger ?? createLogger(config);
+  const clock = overrides.clock ?? new SystemClock();
   const jobs = overrides.jobs ?? new PgBossJobQueue({ connectionString: config.DATABASE_URL, logger });
   const deps: Dependencies = {
     config,
     logger,
     db: overrides.db ?? createDatabaseClient(config.DATABASE_URL),
     email: overrides.email ?? emailSender(config, logger),
-    clock: overrides.clock ?? new SystemClock(),
+    clock,
+    google: overrides.google !== undefined ? overrides.google : googleVerifier(config, clock),
+    storage: overrides.storage ?? objectStorage(config, clock),
     auctionEvents: overrides.auctionEvents ?? new NoOpAuctionEvents(),
     jobs,
     auctionScheduler: overrides.auctionScheduler ?? auctionJobScheduler(jobs),
@@ -54,9 +67,28 @@ export function buildContainer(config: Config, overrides: Partial<Omit<Dependenc
   return deps;
 }
 
+/**
+ * Test-mode servers accept fake Google tokens (Playwright cannot sign in at Google), whether or not a
+ * client id is set; otherwise Google's real tokens, when a client id is configured.
+ */
+function googleVerifier(config: Config, clock: Clock): GoogleIdTokenVerifier | null {
+  if (config.NODE_ENV === "test") return new FakeGoogleIdTokenVerifier();
+  if (config.GOOGLE_CLIENT_ID) return new GoogleJwtVerifier({ clientId: config.GOOGLE_CLIENT_ID, clock });
+  return null;
+}
+
 /** Test-mode servers (e.g. for Playwright) record email so tests can read it back; Resend when configured; else the log. */
 function emailSender(config: Config, logger: Logger): EmailSender {
   if (config.NODE_ENV === "test") return new RecordingEmailOutbox();
   if (config.RESEND_API_KEY) return new ResendEmailSender({ apiKey: config.RESEND_API_KEY, from: config.EMAIL_FROM });
   return new ConsoleEmailSender(logger);
+}
+
+/** Where `InMemoryStorage` is served (see `createApp`). */
+export const IN_MEMORY_STORAGE_PATH = "/api/v1/__storage__";
+
+/** R2 when configured (always in production); otherwise in memory, served by the API itself. */
+function objectStorage(config: Config, clock: Clock): ObjectStorage {
+  if (config.r2) return new R2Storage(config.r2);
+  return new InMemoryStorage({ clock, basePath: IN_MEMORY_STORAGE_PATH });
 }
