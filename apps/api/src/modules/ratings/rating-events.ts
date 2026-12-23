@@ -15,7 +15,7 @@ export interface RatingSnapshot {
   comment: string;
 }
 
-/** A party of a Completed Sale rated the other. Published once per Rating. For #28: "A Rating was received". */
+/** A party of a Completed Sale rated the other. Published once per Rating. For Notifications: "A Rating was received". */
 export interface RatingGivenEvent {
   type: "RATING_GIVEN";
   rating: RatingSnapshot;

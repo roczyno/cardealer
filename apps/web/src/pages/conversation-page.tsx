@@ -224,7 +224,7 @@ function useMarkReadWhileOpen(conversation: Conversation | undefined) {
 
 /**
  * One Conversation (behind RequireAuth), live over Socket.IO. Fills the screen below the header so it
- * works like a messaging app on a phone. `?draft=` pre-fills the message box (Ask the Seller, #38).
+ * works like a messaging app on a phone. `?draft=` pre-fills the message box (Ask the Seller).
  */
 export function ConversationPage() {
   const { id = "" } = useParams();

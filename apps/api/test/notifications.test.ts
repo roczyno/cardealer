@@ -177,7 +177,7 @@ describe("Auction closed", () => {
         link: `/sales/${sale.id}`,
       }),
     ]);
-    // The outbid, and the close of the Auction they watch since bidding (#29); the Sale summary message in
+    // The outbid, and the close of the Auction they watch since bidding; the Sale summary message in
     // the Winner's Conversation adds no "New message".
     expect(await typesOf(app, outbid)).toEqual(["WATCHED_AUCTION_CLOSED", "OUTBID"]);
     expect(auction.id).toBeDefined();

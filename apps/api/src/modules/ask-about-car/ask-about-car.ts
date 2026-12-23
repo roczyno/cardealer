@@ -19,7 +19,7 @@ import { reputationOf } from "../ratings/reputation.ts";
 
 /**
  * Fixed instructions for ASK_ABOUT_CAR. A constant (cached): the Auction, its photos and the question go
- * in the input. The eval suite (#39) grades replies to this prompt for grounding and declines.
+ * in the input. The eval suite grades replies to this prompt for grounding and declines.
  */
 export const ASK_ABOUT_CAR_SYSTEM = `Your task: answer a buyer's question about one car on auction, using ONLY the information about that Auction given in the input: its fields and its photos. Reply only in the given JSON shape.
 

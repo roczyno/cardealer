@@ -18,7 +18,7 @@ import { photoService } from "../photos/photos.ts";
 
 /**
  * Fixed instructions for LISTING_ASSISTANT. A constant (cached): the photos, the date and what the Seller
- * already entered go in the input. The eval suite (#39) grades replies to this prompt against labelled photos.
+ * already entered go in the input. The eval suite grades replies to this prompt against labelled photos.
  */
 export const LISTING_ASSISTANT_SYSTEM = `Your task: look at the photos a Seller has uploaded for a car they are about to put up for auction, and suggest the car's details for their listing. The Seller reviews every suggestion and accepts or dismisses it field by field, so an honest "I can't tell" is far more useful than a confident guess. Reply only in the given JSON shape.
 

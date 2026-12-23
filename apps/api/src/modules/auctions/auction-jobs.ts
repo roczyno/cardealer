@@ -110,7 +110,7 @@ export function auctionLifecycle(deps: Dependencies) {
 
   /**
    * Work that follows every close, whatever closed it. Runs as its own job so it is retried until it
-   * succeeds: opens the Sale when there is a Winner (#26; the Sales sweep covers a lost job), and is
+   * succeeds: opens the Sale when there is a Winner (the Sales sweep covers a lost job), and is
    * the place for Notifications (You won, Your Auction sold / went Unsold). Every step must be
    * idempotent: the job may run more than once.
    */

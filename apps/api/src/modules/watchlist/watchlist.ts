@@ -17,7 +17,7 @@ type Db = Dependencies["db"];
 
 /**
  * How many users watch each of `auctionIds` (missing = 0). For the Seller's views: the Auction page,
- * My Auctions and the Seller dashboard (#41).
+ * My Auctions and the Seller dashboard.
  */
 export async function watcherCounts(db: Db, auctionIds: string[]): Promise<Map<string, number>> {
   if (auctionIds.length === 0) return new Map();

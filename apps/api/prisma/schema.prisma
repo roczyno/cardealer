@@ -398,7 +398,7 @@ model Bid {
 }
 
 // ---------------------------------------------------------------------------
-// Sales (#26, ADR-0006): the agreement between the Winner and the Seller of a Closed Auction, settled
+// Sales (ADR-0006): the agreement between the Winner and the Seller of a Closed Auction, settled
 // off-platform. Created by the after-close job (or the Sales sweep); one per Auction.
 // ---------------------------------------------------------------------------
 
@@ -452,7 +452,7 @@ model Sale {
 }
 
 // ---------------------------------------------------------------------------
-// Conversations (#27): private messages about one Auction between its Seller and one other user (the
+// Conversations: private messages about one Auction between its Seller and one other user (the
 // Enquirer: someone who asked, or the Winner). One per Auction per Enquirer. Check (migration): seller <> enquirer.
 // ---------------------------------------------------------------------------
 
@@ -553,7 +553,7 @@ enum Plan {
 }
 
 /// A Seller's paid period on STANDARD or PREMIUM (never FREE: check constraint). One row per user,
-/// extended or replaced by each purchase (#32). The Plan applies while starts_at <= now < ends_at;
+/// extended or replaced by each purchase. The Plan applies while starts_at <= now < ends_at;
 /// once ends_at passes the Subscription has lapsed and the Seller is on FREE (read with the clock,
 /// no job needed). Read it through `currentPlan` / `onPlanAt` in src/modules/plans/plans.ts.
 model Subscription {
@@ -573,7 +573,7 @@ model Subscription {
 }
 
 // ---------------------------------------------------------------------------
-// AI platform (#34): one row per AI call. The usage log, the daily quota and the monthly budget all read it.
+// AI platform: one row per AI call. The usage log, the daily quota and the monthly budget all read it.
 // ---------------------------------------------------------------------------
 
 /// What became of a Payment: PENDING until Paystack's webhook (or the server's verify call) settles it.
@@ -583,7 +583,7 @@ enum PaymentStatus {
   FAILED
 }
 
-/// One purchase of a paid Plan through Paystack (#32): the payment history and receipts. Its reference is
+/// One purchase of a paid Plan through Paystack: the payment history and receipts. Its reference is
 /// Paystack's transaction reference; it is applied to the user's Subscription at most once.
 model Payment {
   id             String        @id @default(uuid(7)) @db.Uuid
@@ -668,16 +668,16 @@ model AiBudgetAlarm {
 }
 
 // ---------------------------------------------------------------------------
-// Notifications (#28): the in-app notification centre, with email copies the user can switch off per type.
+// Notifications: the in-app notification centre, with email copies the user can switch off per type.
 // ---------------------------------------------------------------------------
 
 /// What a notification is about. Email preferences are per type.
 enum NotificationType {
   /// Someone outbid you (repeats on one Auction within a minute are merged).
   OUTBID
-  /// An Auction on your Watchlist ends in 1 hour (#29).
+  /// An Auction on your Watchlist ends in 1 hour.
   WATCHED_AUCTION_ENDING
-  /// An Auction on your Watchlist closed (#29).
+  /// An Auction on your Watchlist closed.
   WATCHED_AUCTION_CLOSED
   /// You won an Auction.
   AUCTION_WON
@@ -687,15 +687,15 @@ enum NotificationType {
   NEW_MESSAGE
   /// A Sale changed state or needs your action.
   SALE_UPDATE
-  /// Someone rated you (#30).
+  /// Someone rated you.
   RATING_RECEIVED
   /// An Admin removed an Auction you sell or bid on, and why (6.1).
   AUCTION_REMOVED
   /// A suspended Bidder's Bids on an Auction you sell or bid on were voided; the Current Bid changed (6.1).
   BIDS_VOIDED
-  /// Your paid Plan ends in 3 days (#32).
+  /// Your paid Plan ends in 3 days.
   PLAN_EXPIRING
-  /// Your paid Plan ended: you are back on Free (#32).
+  /// Your paid Plan ended: you are back on Free.
   PLAN_LAPSED
 }
 
@@ -742,7 +742,7 @@ model NotificationPreference {
 }
 
 // ---------------------------------------------------------------------------
-// Moderation (#40, spec 6.1): Reports from users, and the audit log of every admin action.
+// Moderation (spec 6.1): Reports from users, and the audit log of every admin action.
 // ---------------------------------------------------------------------------
 
 /**
@@ -839,7 +839,7 @@ model AuditLogEntry {
   @@map("audit_log")
 }
 
-/// An Auction on a user's Watchlist (#29). Bidding adds one automatically. Watching drives the
+/// An Auction on a user's Watchlist. Bidding adds one automatically. Watching drives the
 /// "ends in 1 hour" and "closed" notifications.
 model WatchlistEntry {
   userId           String    @map("user_id") @db.Uuid

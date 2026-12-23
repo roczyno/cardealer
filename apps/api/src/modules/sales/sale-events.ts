@@ -27,7 +27,7 @@ export interface SaleConfirmedEvent {
   by: SalePartyRole;
 }
 
-/** The second party confirmed: the Sale is Completed (final). Ratings open from here (#30). */
+/** The second party confirmed: the Sale is Completed (final). Ratings open from here. */
 export interface SaleCompletedEvent {
   type: "SALE_COMPLETED";
   sale: SaleSnapshot;

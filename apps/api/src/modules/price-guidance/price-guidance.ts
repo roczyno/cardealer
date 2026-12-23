@@ -37,7 +37,7 @@ const PRICE_STEP = 10_000;
 
 /**
  * Fixed instructions for PRICE_GUIDANCE. A constant (cached): the Vehicle, its comparables and today's
- * date go in the input. The eval suite (#39) grades the final guidance (`resolvePriceGuidance`) against
+ * date go in the input. The eval suite grades the final guidance (`resolvePriceGuidance`) against
  * sensible price ranges for comparable sets.
  */
 export const PRICE_GUIDANCE_SYSTEM = `Your task: estimate the price a used car will most likely sell for at auction on CarDealer, a car auction marketplace in Ghana, to help its Seller choose a Starting Bid and a Buy Now Price. Reply only in the given JSON shape.

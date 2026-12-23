@@ -79,12 +79,12 @@ export interface Dependencies {
    */
   saleEvents: SaleEvents;
   /**
-   * The post-commit Conversation hook ("New message" for #28 Notifications). Subscribers are listed in
+   * The post-commit Conversation hook ("New message" for Notifications). Subscribers are listed in
    * `conversationEventSubscribers` (`modules/conversations/conversation-subscribers.ts`).
    */
   conversationEvents: ConversationEvents;
   /**
-   * The post-commit Rating hook ("A Rating was received" for #28 Notifications). Subscribers are listed
+   * The post-commit Rating hook ("A Rating was received" for Notifications). Subscribers are listed
    * in `ratingEventSubscribers` (`modules/ratings/rating-subscribers.ts`).
    */
   ratingEvents: RatingEvents;

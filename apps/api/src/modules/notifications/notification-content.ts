@@ -43,9 +43,9 @@ export type SaleChange =
  */
 export type NotificationEvent =
   | { type: "OUTBID"; userId: string; auction: NotifiedAuction; currentBid: number; buyNow: boolean }
-  /** #29 Watchlist: an Auction on the user's Watchlist ends in 1 hour. At most once per Auction per user. */
+  /** Watchlist: an Auction on the user's Watchlist ends in 1 hour. At most once per Auction per user. */
   | { type: "WATCHED_AUCTION_ENDING"; userId: string; auction: NotifiedAuction }
-  /** #29 Watchlist: an Auction on the user's Watchlist closed. At most once per Auction per user. */
+  /** Watchlist: an Auction on the user's Watchlist closed. At most once per Auction per user. */
   | {
       type: "WATCHED_AUCTION_CLOSED";
       userId: string;
@@ -67,7 +67,7 @@ export type NotificationEvent =
       body: string;
     }
   | { type: "SALE_UPDATE"; userId: string; sale: NotifiedSale; change: SaleChange }
-  /** Someone rated the user (#30, from the Rating hook). At most once per Rating. */
+  /** Someone rated the user (from the Rating hook). At most once per Rating. */
   | {
       type: "RATING_RECEIVED";
       userId: string;
@@ -94,9 +94,9 @@ export type NotificationEvent =
       /** The Current Bid after voiding, in pesewas; null when no valid Bid is left. */
       currentBid: number | null;
     }
-  /** #32: the user's paid Plan ends within 3 days. At most once per paid period. */
+  /** The user's paid Plan ends within 3 days. At most once per paid period. */
   | { type: "PLAN_EXPIRING"; userId: string; plan: PaidPlan; endsAt: Date }
-  /** #32: the user's paid Plan ended (back on Free). At most once per paid period. */
+  /** The user's paid Plan ended (back on Free). At most once per paid period. */
   | { type: "PLAN_LAPSED"; userId: string; plan: PaidPlan; endedAt: Date };
 
 export interface RenderedNotification {

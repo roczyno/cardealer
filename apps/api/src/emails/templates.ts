@@ -140,7 +140,7 @@ export function aiBudgetAlarmTemplate({
 }
 
 /**
- * The email copy of a notification (#28): its stored title and text, a button to where it leads, and
+ * The email copy of a notification: its stored title and text, a button to where it leads, and
  * how to switch these emails off.
  */
 export function notificationEmailTemplate({

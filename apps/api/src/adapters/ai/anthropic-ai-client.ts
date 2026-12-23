@@ -2,7 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import type { AiClient, AiCompletion, AiCompletionRequest, AiContentBlock } from "../../ports/ai-client.ts";
 
-/** Claude Opus 5.5. Change it only after the evaluation suites (#39) show another model holds quality. */
+/** Claude Opus 5.5. Change it only after the evaluation suites show another model holds quality. */
 export const CLAUDE_MODEL = "claude-opus-5-5";
 
 /** Server-side refusal fallback: a declined request is re-run on Anthropic's recommended fallback model. */

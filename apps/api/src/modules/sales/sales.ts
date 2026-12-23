@@ -162,7 +162,7 @@ export function saleService(deps: Dependencies) {
   /**
    * Reminds both parties if the Sale is still unresolved and a reminder (7 or 14 days) is due that has
    * not gone out: publishes SALE_REMINDER, which Notifications turns into a notification and email for
-   * each party (#28). Claims the reminder with a conditional update first, so a duplicate, late or
+   * each party. Claims the reminder with a conditional update first, so a duplicate, late or
    * sweep run sends it at most once; a Sale first seen after 14 days gets only the 14-day reminder.
    * Returns whether it sent one.
    */
