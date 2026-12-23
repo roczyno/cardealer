@@ -16,5 +16,7 @@ test("home page shows a new Auction under ending soon and newly listed", async (
     await expect(card).toContainText("Kumasi, Ashanti");
     await expect(card).toContainText(/1h 0m left|59m \d\ds left|1h 1m left/);
     await expect(card.getByRole("link", { name: title })).toHaveAttribute("href", /\/auctions\/[\w-]+$/);
+    // The Cover Photo, served from storage.
+    await expect.poll(() => card.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1);
   }
 });
