@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { AuctionJob } from "../src/modules/auctions/auction-jobs.ts";
 import { createAuction, reachEndTime } from "./support/auctions.ts";
 import { buyNow, placeBid } from "./support/bids.ts";
+import { addFailingSubscriber, recordLaterSubscriber } from "./support/event-faults.ts";
 import { logInAs, signIn } from "./support/sessions.ts";
 import { createTestApp } from "./support/test-app.ts";
 
@@ -442,13 +443,8 @@ describe("reminders", () => {
 describe("the Sale hook", () => {
   it("logs a failing subscriber without undoing the change or stopping the others", async () => {
     const app = createTestApp();
-    app.deps.saleEvents.subscribe(() => {
-      throw new Error("Conversations are down");
-    });
-    const later: string[] = [];
-    app.deps.saleEvents.subscribe((event) => {
-      later.push(event.type);
-    });
+    addFailingSubscriber(app, "sale", "Conversations are down");
+    const later = recordLaterSubscriber(app, "sale");
     const { sale, winner } = await givenSale(app);
 
     await confirm(app, sale, winner).expect(200);

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { AuctionJob } from "../src/modules/auctions/auction-jobs.ts";
-import type { ConversationEvent } from "../src/modules/conversations/conversation-events.ts";
 import { createAuction, reachEndTime } from "./support/auctions.ts";
 import { placeBid } from "./support/bids.ts";
+import { redeliverSaleEvent, withSaleEventsLost } from "./support/event-faults.ts";
 import { givenSubscription } from "./support/plans.ts";
 import { connect, join, listen, record } from "./support/realtime.ts";
 import { logInAs, signIn } from "./support/sessions.ts";
@@ -296,6 +296,14 @@ describe("Inbox", () => {
 });
 
 /** An Auction Esi is about to win: `closeWithWinner` bids and closes it, which opens the Sale. */
+/** The next event of `type` the socket received, skipping others. */
+async function nextOfType(events: ReturnType<typeof record>, type: string) {
+  for (;;) {
+    const event = await events.next();
+    if (event.event === type) return event;
+  }
+}
+
 async function auctionWon(app: TestApp) {
   const { auction, seller } = await createAuction(app, { input: { startingBid: 5_000_000 } });
   const winner = await signIn(app, { firstName: "Esi", lastName: "Owusu" });
@@ -361,7 +369,7 @@ describe("The Winner's Conversation", () => {
     const [created] = app.saleEvents;
     if (!created) throw new Error("No Sale was created");
 
-    await Promise.all([app.deps.saleEvents.publish(created), app.deps.saleEvents.publish(created)]);
+    await Promise.all([redeliverSaleEvent(app, created), redeliverSaleEvent(app, created)]);
     await app.jobs.run(AuctionJob.closed, { auctionId: auction.id });
 
     const esi = await logInAs(app, winner.user);
@@ -373,10 +381,7 @@ describe("The Winner's Conversation", () => {
   it("gets its Sale summary from the sweep when the Sale event was lost", async () => {
     const app = createTestApp();
     const { auction, winner } = await auctionWon(app);
-    const lost = app.deps.saleEvents.publish;
-    app.deps.saleEvents.publish = async () => {};
-    await closeWithWinner(app, auction, winner);
-    app.deps.saleEvents.publish = lost;
+    await withSaleEventsLost(app, () => closeWithWinner(app, auction, winner));
     const esi = await logInAs(app, winner.user);
     expect((await app.http.get("/api/v1/conversations").set(esi.auth).expect(200)).body.groups).toEqual([]);
 
@@ -388,24 +393,23 @@ describe("The Winner's Conversation", () => {
     expect(app.logs.lines).toContainEqual(expect.objectContaining({ msg: "Conversations sweep posted missing Sale summaries", posted: 1 }));
   });
 
-  it("is announced on the post-commit Conversation hook, for both participants", async () => {
+  it("updates both participants' unread badges with the Sale summary", async () => {
     const app = createTestApp();
-    const events: ConversationEvent[] = [];
-    app.deps.conversationEvents.subscribe((event) => {
-      events.push(event);
-    });
     const { auction, seller, winner } = await auctionWon(app);
+    const origin = await listen(app);
+    const badges = await Promise.all(
+      [seller, winner].map(async (party) => {
+        const socket = await connect(origin, { token: party.accessToken });
+        await join(socket, `user:${party.user.id}`);
+        return record(socket);
+      }),
+    );
 
     await closeWithWinner(app, auction, winner);
 
-    expect(events).toEqual([
-      {
-        type: "MESSAGE_SENT",
-        conversation: { id: expect.any(String), auctionId: auction.id, sellerId: seller.user.id, enquirerId: winner.user.id },
-        message: expect.objectContaining({ kind: "SYSTEM" }),
-        recipientIds: [seller.user.id, winner.user.id],
-      },
-    ]);
+    for (const events of badges) {
+      expect(await nextOfType(events, "MESSAGES_UNREAD")).toEqual({ event: "MESSAGES_UNREAD", message: { unreadTotal: 1 } });
+    }
   });
 });
 
@@ -417,22 +421,10 @@ describe("Live messages", () => {
     const sellerSocket = await connect(origin, { token: seller.accessToken });
     expect(await join(sellerSocket, `conversation:${conversation.id}`)).toEqual({ ok: true });
     const events = record(sellerSocket);
-    const hook: ConversationEvent[] = [];
-    app.deps.conversationEvents.subscribe((event) => {
-      hook.push(event);
-    });
 
     const sent = await send(app, conversation, kofi, { body: "Hello, is it available?" }).expect(201);
 
     expect(await events.next()).toEqual({ event: "MESSAGE_SENT", message: sent.body });
-    expect(hook).toEqual([
-      {
-        type: "MESSAGE_SENT",
-        conversation: expect.objectContaining({ id: conversation.id }),
-        message: sent.body,
-        recipientIds: [seller.user.id],
-      },
-    ]);
 
     app.clock.advanceBy(1000);
     await markRead(app, conversation, seller).expect(200);

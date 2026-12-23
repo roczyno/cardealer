@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ProfileRating } from "@cardealer/contracts";
 import { createAuction } from "./support/auctions.ts";
 import { buyNow } from "./support/bids.ts";
+import { addFailingSubscriber } from "./support/event-faults.ts";
 import { logInAs, signIn } from "./support/sessions.ts";
 import { createTestApp } from "./support/test-app.ts";
 
@@ -247,9 +248,7 @@ describe("the Rating hook", () => {
   it("logs a failing subscriber without undoing the Rating", async () => {
     const app = createTestApp();
     const { sale, winner } = await givenSale(app);
-    app.deps.ratingEvents.subscribe(() => {
-      throw new Error("Notifications are down");
-    });
+    addFailingSubscriber(app, "rating", "Notifications are down");
 
     await rate(app, sale, winner, { score: 5, comment: "Great seller" }, 201);
 
@@ -372,7 +371,7 @@ describe("Reputation on the public profile", () => {
     const app = createTestApp();
     const { sale, seller, winner } = await givenSale(app);
     await rate(app, sale, winner, { score: 5, comment: "Great" }, 201);
-    await app.deps.db.user.update({ where: { id: seller.user.id }, data: { phone: "+233241234567" } });
+    await app.http.patch("/api/v1/me").set(seller.auth).send({ phone: "024 123 4567" }).expect(200);
 
     const response = await app.http.get(`/api/v1/users/${seller.user.id}/profile`).expect(200);
 

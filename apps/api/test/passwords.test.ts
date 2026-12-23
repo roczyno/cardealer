@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { fakeGoogleIdToken } from "../src/adapters/google/fake-google-verifier.ts";
 import type { OutgoingEmail } from "../src/ports/email-sender.ts";
 import { createUser, refreshCookie, refreshTokenFrom, signIn } from "./support/sessions.ts";
 import { createTestApp } from "./support/test-app.ts";
@@ -270,11 +271,18 @@ describe("change password", () => {
 
   it("tells a Google-only user they have no password to change", async () => {
     const app = createTestApp();
-    const kofi = await createUser(app, { email: "kofi@example.com", withPassword: false });
-    const token = await requestReset(app, kofi.email);
-    // Signed in through the reset link; then the password is cleared again to stand in for a Google sign-in.
-    const session = await reset(app, token);
-    await app.deps.db.user.update({ where: { id: kofi.id }, data: { passwordHash: null } });
+    const session = await app.http
+      .post("/api/v1/auth/google")
+      .send({
+        credential: fakeGoogleIdToken({
+          sub: "google-kofi-1",
+          email: "kofi@example.com",
+          email_verified: true,
+          given_name: "Kofi",
+          family_name: "Boateng",
+        }),
+      })
+      .expect(200);
 
     const response = await change(app, { Authorization: `Bearer ${session.body.accessToken}` }, {
       currentPassword: "anything at all",

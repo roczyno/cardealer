@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { verifyPassword } from "../src/modules/auth/password.ts";
 import { runCli } from "./support/cli.ts";
 import { createTestApp } from "./support/test-app.ts";
 
@@ -23,7 +22,9 @@ describe("admin command", () => {
     const user = await findUser("root@example.com");
     expect(user).toMatchObject({ role: "ADMIN", firstName: "Esi", lastName: "Admin" });
     expect(user?.emailVerifiedAt).toBeInstanceOf(Date);
-    expect(await verifyPassword(PASSWORD, user?.passwordHash ?? "")).toBe(true);
+    const login = await createTestApp().http.post("/api/v1/auth/login").send({ email: "root@example.com", password: PASSWORD });
+    expect(login.status).toBe(200);
+    expect(login.body.user).toMatchObject({ role: "ADMIN", verified: true });
   });
 
   it("promotes an existing user to Admin without touching their password or verification", async () => {
