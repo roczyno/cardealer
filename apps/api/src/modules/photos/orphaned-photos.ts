@@ -1,4 +1,5 @@
 import type { Dependencies } from "../../container.ts";
+import type { JobDefinition } from "../../ports/job-queue.ts";
 import { UPLOAD_LIFETIME_MS } from "./photos.ts";
 
 /**
@@ -40,12 +41,25 @@ export async function removeOrphanedPhotos(
   }
 }
 
-/**
- * The scheduled job (ADR-0005), defined on the job queue in `src/jobs.ts` (hourly, at minute 17).
- * Tests can also run it through the test-only route POST /api/v1/__test__/jobs/remove-orphaned-photos.
- */
-export const removeOrphanedPhotosJob = {
-  name: "photos.remove-orphaned",
-  cron: "17 * * * *",
-  run: (deps: Pick<Dependencies, "db" | "clock" | "storage">) => removeOrphanedPhotos(deps),
+/** Queue names of the photo jobs (ADR-0005). */
+export const PhotoJob = {
+  /** Hourly, at minute 17: removes orphaned uploads. */
+  removeOrphaned: "photos.remove-orphaned",
 } as const;
+
+/**
+ * The photo jobs, listed in `src/jobs.ts`. Tests can also run the removal through the test-only route
+ * POST /api/v1/__test__/jobs/remove-orphaned-photos.
+ */
+export function photoJobs(deps: Dependencies): JobDefinition[] {
+  return [
+    {
+      name: PhotoJob.removeOrphaned,
+      cron: "17 * * * *",
+      handler: async () => {
+        const { removed } = await removeOrphanedPhotos(deps);
+        if (removed > 0) deps.logger.info({ removed }, "Removed orphaned photo uploads");
+      },
+    },
+  ];
+}

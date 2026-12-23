@@ -6,7 +6,7 @@ import type { RoomDefinition } from "./realtime-server.ts";
 
 /**
  * Every kind of real-time room and who may join it. Add each module's room here (Conversations,
- * a user's own notifications, ...). See notes/realtime.md.
+ * a user's own notifications, ...). See README.md, "Development > API conventions".
  */
 export function roomDefinitions(deps: Dependencies): RoomDefinition[] {
   return [auctionRoom(deps), conversationRoom(deps), userRoom()];
