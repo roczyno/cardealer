@@ -1,5 +1,7 @@
 import { randomBytes } from "node:crypto";
+import { CommonErrorCode } from "@cardealer/contracts";
 import express, { Router, type Request } from "express";
+import { AppError } from "../../http/errors.ts";
 import type { ObjectStorage, PresignedUpload, StoredObject, StoredObjectContent } from "../../ports/object-storage.ts";
 import type { Clock } from "../../ports/clock.ts";
 
@@ -88,18 +90,14 @@ export function inMemoryStorageRoutes(storage: InMemoryStorage): Router {
     const bytes = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
     const outcome = storage.receive(objectKey(req), req.query.upload, req.get("Content-Type"), bytes);
     if (outcome === "refused") {
-      res.status(403).type("text/plain").send("Upload refused: the URL has expired or the type or size differs");
-      return;
+      throw new AppError(403, CommonErrorCode.Forbidden, "Upload refused: the URL has expired, or the type or size differs.");
     }
     res.status(200).end();
   });
 
   router.get("/*key", (req, res) => {
     const object = storage.find(objectKey(req));
-    if (!object) {
-      res.status(404).type("text/plain").send("Not found");
-      return;
-    }
+    if (!object) throw new AppError(404, CommonErrorCode.NotFound, "There is no such photo.");
     res.status(200).type(object.contentType).send(Buffer.from(object.bytes));
   });
 

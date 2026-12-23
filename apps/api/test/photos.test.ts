@@ -99,9 +99,13 @@ describe("uploading a photo", () => {
     const put = (contentType: string, size: number) =>
       app.http.put(issued.uploadUrl).set("Content-Type", contentType).send(Buffer.alloc(size));
 
-    expect((await put("image/jpeg", 1001)).status).toBe(403);
+    const wrongSize = await put("image/jpeg", 1001);
+    expect(wrongSize.status).toBe(403);
+    expect(wrongSize.body).toEqual({ message: expect.any(String), code: "FORBIDDEN" });
     expect((await put("image/png", 1000)).status).toBe(403);
-    expect((await app.http.get(issued.url)).status).toBe(404);
+    const missing = await app.http.get(issued.url);
+    expect(missing.status).toBe(404);
+    expect(missing.body).toEqual({ message: expect.any(String), code: "NOT_FOUND" });
 
     app.clock.advanceBy(15 * 60 * 1000);
     expect((await put("image/jpeg", 1000)).status).toBe(403);

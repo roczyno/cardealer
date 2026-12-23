@@ -1,7 +1,9 @@
+import { CommonErrorCode } from "@cardealer/contracts";
 import express, { Router } from "express";
 import type { Dependencies } from "../../container.ts";
+import { AppError } from "../../http/errors.ts";
 import { billingService, paystackSignature, paystackWebhookKey } from "../../modules/billing/billing.ts";
-import type { FakePaystack } from "./fake-paystack.ts";
+import type { FakePaystack, FakeTransaction } from "./fake-paystack.ts";
 
 const ghs = new Intl.NumberFormat("en-GH", { style: "currency", currency: "GHS" });
 
@@ -17,13 +19,14 @@ const escape = (text: string) =>
 export function fakePaystackRoutes(deps: Dependencies, paystack: FakePaystack): Router {
   const router = Router();
   const billing = billingService(deps);
+  const transactionOf = (reference: string): FakeTransaction => {
+    const transaction = paystack.transactions.get(reference);
+    if (!transaction) throw new AppError(404, CommonErrorCode.NotFound, "There is no such transaction.");
+    return transaction;
+  };
 
   router.get("/checkout/:reference", (req, res) => {
-    const transaction = paystack.transactions.get(req.params.reference);
-    if (!transaction) {
-      res.status(404).type("text/plain").send("No such transaction");
-      return;
-    }
+    const transaction = transactionOf(req.params.reference);
     const amount = escape(ghs.format(transaction.started.amount / 100));
     const action = escape(req.originalUrl);
     res
@@ -51,11 +54,7 @@ button{font:inherit;padding:.6rem 1rem;margin-right:.5rem;border-radius:.4rem;bo
   });
 
   router.post("/checkout/:reference", express.urlencoded({ extended: false }), async (req, res) => {
-    const transaction = paystack.transactions.get(req.params.reference);
-    if (!transaction) {
-      res.status(404).type("text/plain").send("No such transaction");
-      return;
-    }
+    const transaction = transactionOf(req.params.reference);
     const outcome = (req.body as { outcome?: string } | undefined)?.outcome;
     if (outcome === "pay") {
       const body = Buffer.from(JSON.stringify(paystack.pay(transaction.reference)));

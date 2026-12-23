@@ -527,4 +527,14 @@ describe("the fake Paystack checkout page (tests, Playwright, local development)
     expect(verified.body.status).toBe("FAILED");
     expect((await myPlan(app, ama)).plan).toBe("FREE");
   });
+
+  it("answers an unknown checkout in the API's error shape", async () => {
+    const app = createTestApp();
+    const path = "/api/v1/__fake-paystack__/checkout/no-such-reference";
+
+    for (const response of [await app.http.get(path), await app.http.post(path).type("form").send({ outcome: "pay" })]) {
+      expect(response.status).toBe(404);
+      expect(response.body).toEqual({ message: expect.any(String), code: "NOT_FOUND" });
+    }
+  });
 });
