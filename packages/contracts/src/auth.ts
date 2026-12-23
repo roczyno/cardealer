@@ -21,7 +21,8 @@ export const EmailSchema = z
   .pipe(z.email("Enter a valid email address").max(254, "Enter a valid email address"))
   .meta({ format: "email", maxLength: 254, example: "ama.mensah@example.com" });
 
-const PersonNameSchema = (label: string) =>
+/** A first or last name: trimmed, 1–100 characters. `label` appears in the error messages. */
+export const PersonNameSchema = (label: string) =>
   z.string().trim().min(1, `Enter your ${label}`).max(100, `Use at most 100 characters for your ${label}`);
 
 export const RegisterRequestSchema = z
