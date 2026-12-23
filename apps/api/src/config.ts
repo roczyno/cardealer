@@ -83,6 +83,17 @@ const SettingsSchema = z.object({
   PLAN_PREMIUM_PRICE_PESEWAS: z.coerce.number().int().positive().default(40_000),
   /** Days of Subscription one Standard or Premium purchase gives. */
   PLAN_DURATION_DAYS: z.coerce.number().int().min(1).max(366).default(30),
+  /** Anthropic API key. Without it (outside tests) AI is unavailable and the web app hides every AI feature. */
+  ANTHROPIC_API_KEY: z.string().min(1).optional(),
+  /** Per-attempt timeout of an AI request (the SDK retries twice). */
+  AI_TIMEOUT_SECONDS: z.coerce.number().int().min(5).max(900).default(120),
+  /** Monthly AI spend (USD) that raises the budget alarm: an error log and an email to every Admin, once a month. */
+  AI_MONTHLY_BUDGET_USD: z.coerce.number().positive().default(50),
+  /** Feature flags, one per AI feature ("on"/"off"). An off feature is hidden and its routes answer 503. */
+  AI_FEATURE_LISTING_ASSISTANT: z.stringbool().default(true),
+  AI_FEATURE_NATURAL_LANGUAGE_SEARCH: z.stringbool().default(true),
+  AI_FEATURE_PRICE_GUIDANCE: z.stringbool().default(true),
+  AI_FEATURE_ASK_ABOUT_CAR: z.stringbool().default(true),
 });
 
 const R2_SETTINGS = ["R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET", "R2_PUBLIC_URL"] as const;

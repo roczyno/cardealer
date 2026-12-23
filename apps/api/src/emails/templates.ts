@@ -106,3 +106,35 @@ export function passwordChangedTemplate({
     ],
   });
 }
+
+const usd = (amount: number) => `$${amount.toFixed(2)}`;
+
+/** To every Admin, once a month, when AI spend reaches the monthly budget (AI_MONTHLY_BUDGET_USD). */
+export function aiBudgetAlarmTemplate({
+  firstName,
+  month,
+  spentUsd,
+  budgetUsd,
+}: {
+  firstName: string;
+  month: string;
+  spentUsd: number;
+  budgetUsd: number;
+}): RenderedEmail {
+  return renderEmail({
+    subject: `AI budget reached for ${month}: ${usd(spentUsd)} of ${usd(budgetUsd)}`,
+    greeting: `Hi ${firstName},`,
+    blocks: [
+      {
+        paragraph:
+          `CarDealer's AI features have cost ${usd(spentUsd)} so far in ${month}, reaching the monthly budget of ` +
+          `${usd(budgetUsd)}. AI features keep working; each user is still held to their daily quota.`,
+      },
+      {
+        paragraph:
+          "To cut spending, switch individual features off with their AI_FEATURE_* flags, or raise " +
+          "AI_MONTHLY_BUDGET_USD if this spend is expected. You won't get another alert this month.",
+      },
+    ],
+  });
+}

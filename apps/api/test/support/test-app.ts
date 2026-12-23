@@ -1,6 +1,7 @@
 import { Writable } from "node:stream";
 import request from "supertest";
 import { createApp } from "../../src/app.ts";
+import { FakeAiClient } from "../../src/adapters/ai/fake-ai-client.ts";
 import { RecordingAuctionEvents } from "../../src/adapters/auction-events/recording-auction-events.ts";
 import { RecordingAuctionScheduler } from "../../src/adapters/auction-scheduler/recording-auction-scheduler.ts";
 import { ControllableClock } from "../../src/adapters/clock/controllable-clock.ts";
@@ -62,8 +63,8 @@ export interface TestAppOptions {
 /**
  * Builds the real app through the composition root, with the outside world replaced by
  * test adapters: a recording email outbox, a controllable clock, in-memory photo storage (served by the
- * app, so tests PUT to presigned URLs like the browser), captured logs, and recording Auction events
- * and scheduler (what was announced after commit, which close jobs were rescheduled).
+ * app, so tests PUT to presigned URLs like the browser), a scriptable AI client, captured logs, and recording
+ * Auction events and scheduler (what was announced after commit, which close jobs were rescheduled).
  */
 export function createTestApp(options: TestAppOptions = {}) {
   const config = loadConfig({
@@ -79,6 +80,7 @@ export function createTestApp(options: TestAppOptions = {}) {
   const logs = new LogCapture();
   const outbox = new RecordingEmailOutbox();
   const clock = new ControllableClock(new Date("2026-01-01T09:00:00.000Z"));
+  const ai = new FakeAiClient();
   const storage = new InMemoryStorage({ clock, basePath: IN_MEMORY_STORAGE_PATH });
   const auctionEvents = new RecordingAuctionEvents();
   const auctionScheduler = new RecordingAuctionScheduler();
@@ -86,6 +88,7 @@ export function createTestApp(options: TestAppOptions = {}) {
     db: testDatabase(),
     email: outbox,
     clock,
+    ai,
     storage,
     auctionEvents,
     auctionScheduler,
@@ -93,5 +96,5 @@ export function createTestApp(options: TestAppOptions = {}) {
     ...options.deps,
   });
   const app = createApp(deps);
-  return { app, http: request(app), deps, outbox, clock, storage, logs, auctionEvents, auctionScheduler };
+  return { app, http: request(app), deps, outbox, clock, storage, ai, logs, auctionEvents, auctionScheduler };
 }
