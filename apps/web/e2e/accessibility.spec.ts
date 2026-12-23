@@ -6,6 +6,10 @@ import { accessTokenFor, listAuction } from "./support/auctions";
 // Automated WCAG 2.1 AA checks (axe) on the main pages. Keyboard journeys live in keyboard.spec.ts.
 
 async function expectNoViolations(page: Page, { exclude = [] as string[] } = {}) {
+  // Mid-animation colours (a dialog fading in) are not what users read: wait for finite animations.
+  await page.waitForFunction(() =>
+    document.getAnimations().every((animation) => animation.playState !== "running" || animation.effect?.getTiming().iterations === Infinity),
+  );
   let builder = new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]);
   for (const selector of exclude) builder = builder.exclude(selector);
   const { violations } = await builder.analyze();
