@@ -261,6 +261,482 @@
           "email",
           "password"
         ]
+      },
+      "Auction": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SCHEDULED",
+              "ACTIVE",
+              "CLOSED"
+            ],
+            "description": "Computed at read time from the clock: Active from `startsAt`, Closed from `endsAt` or once closed early"
+          },
+          "vehicle": {
+            "$ref": "#/components/schemas/Vehicle"
+          },
+          "location": {
+            "$ref": "#/components/schemas/Location"
+          },
+          "startingBid": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 1000000000,
+            "description": "Amount in pesewas (GHS 1 = 100 pesewas)",
+            "example": 5000000
+          },
+          "buyNowPrice": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "maximum": 1000000000,
+            "description": "Amount in pesewas (GHS 1 = 100 pesewas)",
+            "example": 5000000
+          },
+          "currentBid": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "maximum": 1000000000,
+            "description": "The highest Bid so far; null before the first Bid",
+            "example": 5000000
+          },
+          "bidCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "seller": {
+            "$ref": "#/components/schemas/PublicUser"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Can move later through Extensions"
+          },
+          "closedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the Auction was finalised as Closed"
+          },
+          "closeReason": {
+            "$ref": "#/components/schemas/AuctionCloseReason"
+          },
+          "outcome": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "WINNER",
+              "UNSOLD",
+              null
+            ],
+            "description": "Set once the Auction is finalised as Closed"
+          },
+          "timeLeft": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Milliseconds until `endsAt` at `serverTime`; 0 once Closed",
+            "example": 86400000
+          },
+          "serverTime": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The server's clock when this was read, to correct countdowns"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "status",
+          "vehicle",
+          "location",
+          "startingBid",
+          "buyNowPrice",
+          "currentBid",
+          "bidCount",
+          "seller",
+          "startsAt",
+          "endsAt",
+          "closedAt",
+          "closeReason",
+          "outcome",
+          "timeLeft",
+          "serverTime",
+          "createdAt"
+        ]
+      },
+      "Vehicle": {
+        "type": "object",
+        "properties": {
+          "make": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "year": {
+            "type": "integer"
+          },
+          "mileageKm": {
+            "type": "integer"
+          },
+          "engineSizeCc": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "colour": {
+            "type": "string"
+          },
+          "transmission": {
+            "$ref": "#/components/schemas/Transmission"
+          },
+          "fuelType": {
+            "$ref": "#/components/schemas/FuelType"
+          },
+          "bodyType": {
+            "$ref": "#/components/schemas/BodyType"
+          },
+          "conditionIssues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConditionIssue"
+            }
+          },
+          "conditionNotes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": "string"
+          },
+          "vin": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "make",
+          "model",
+          "year",
+          "mileageKm",
+          "engineSizeCc",
+          "colour",
+          "transmission",
+          "fuelType",
+          "bodyType",
+          "conditionIssues",
+          "conditionNotes",
+          "description",
+          "vin"
+        ]
+      },
+      "Transmission": {
+        "type": "string",
+        "enum": [
+          "AUTOMATIC",
+          "MANUAL",
+          "CVT"
+        ]
+      },
+      "FuelType": {
+        "type": "string",
+        "enum": [
+          "PETROL",
+          "DIESEL",
+          "HYBRID",
+          "ELECTRIC",
+          "LPG"
+        ]
+      },
+      "BodyType": {
+        "type": "string",
+        "enum": [
+          "SEDAN",
+          "HATCHBACK",
+          "SUV",
+          "PICKUP",
+          "VAN",
+          "MINIBUS",
+          "COUPE",
+          "CONVERTIBLE",
+          "WAGON",
+          "TRUCK"
+        ]
+      },
+      "ConditionIssue": {
+        "type": "string",
+        "enum": [
+          "ACCIDENT_DAMAGE",
+          "FLOOD_DAMAGE",
+          "ENGINE_PROBLEMS",
+          "TRANSMISSION_PROBLEMS",
+          "ELECTRICAL_PROBLEMS",
+          "SUSPENSION_PROBLEMS",
+          "BRAKE_PROBLEMS",
+          "AIR_CONDITIONING_FAULTY",
+          "WARNING_LIGHTS_ON",
+          "RUST",
+          "PAINT_DAMAGE",
+          "INTERIOR_DAMAGE",
+          "TYRES_WORN"
+        ]
+      },
+      "Location": {
+        "type": "object",
+        "properties": {
+          "region": {
+            "$ref": "#/components/schemas/GhanaRegion"
+          },
+          "city": {
+            "type": "string",
+            "minLength": 1,
+            "example": "Accra"
+          }
+        },
+        "required": [
+          "region",
+          "city"
+        ]
+      },
+      "GhanaRegion": {
+        "type": "string",
+        "enum": [
+          "AHAFO",
+          "ASHANTI",
+          "BONO",
+          "BONO_EAST",
+          "CENTRAL",
+          "EASTERN",
+          "GREATER_ACCRA",
+          "NORTHERN",
+          "NORTH_EAST",
+          "OTI",
+          "SAVANNAH",
+          "UPPER_EAST",
+          "UPPER_WEST",
+          "VOLTA",
+          "WESTERN",
+          "WESTERN_NORTH"
+        ],
+        "description": "One of Ghana's 16 regions"
+      },
+      "PublicUser": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string",
+            "description": "First name and last initial",
+            "example": "Ama M."
+          }
+        },
+        "required": [
+          "id",
+          "displayName"
+        ]
+      },
+      "AuctionCloseReason": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "enum": [
+          "ENDED",
+          "BUY_NOW",
+          "SELLER_CLOSED",
+          null
+        ]
+      },
+      "CreateAuctionRequest": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 120,
+            "example": "2018 Toyota Corolla LE, one owner"
+          },
+          "vehicle": {
+            "$ref": "#/components/schemas/VehicleInput"
+          },
+          "location": {
+            "$ref": "#/components/schemas/Location"
+          },
+          "startingBid": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 1000000000,
+            "description": "Amount in pesewas (GHS 1 = 100 pesewas)",
+            "example": 5000000
+          },
+          "buyNowPrice": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "maximum": 1000000000,
+            "description": "Optional; must be above the Starting Bid",
+            "example": 5000000
+          },
+          "startsAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When bidding opens. Omit to start now (Active at once); a future instant makes the Auction Scheduled. Can't be in the past."
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When bidding closes. After the start, within the configured duration limits (default 1 hour to 30 days)."
+          }
+        },
+        "required": [
+          "title",
+          "vehicle",
+          "location",
+          "startingBid",
+          "endsAt"
+        ]
+      },
+      "VehicleInput": {
+        "type": "object",
+        "properties": {
+          "make": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "example": "Toyota"
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "example": "Corolla"
+          },
+          "year": {
+            "type": "integer",
+            "minimum": 1950,
+            "description": "Model year; at most next year (checked against the server's clock)",
+            "example": 2018
+          },
+          "mileageKm": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2000000,
+            "example": 84000
+          },
+          "engineSizeCc": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 50,
+            "maximum": 10000,
+            "description": "Engine displacement in cc. Required unless the fuel type is ELECTRIC.",
+            "example": 1800
+          },
+          "colour": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "example": "Silver"
+          },
+          "transmission": {
+            "$ref": "#/components/schemas/Transmission"
+          },
+          "fuelType": {
+            "$ref": "#/components/schemas/FuelType"
+          },
+          "bodyType": {
+            "$ref": "#/components/schemas/BodyType"
+          },
+          "conditionIssues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConditionIssue"
+            },
+            "default": [],
+            "description": "Known issues from the checklist; empty when there are none"
+          },
+          "conditionNotes": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 0,
+            "maxLength": 2000
+          },
+          "description": {
+            "type": "string",
+            "minLength": 20,
+            "maxLength": 5000
+          },
+          "vin": {
+            "anyOf": [
+              {
+                "type": "string",
+                "example": "2T1BURHE5JC012345"
+              },
+              {
+                "type": "string",
+                "enum": [
+                  ""
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "make",
+          "model",
+          "year",
+          "mileageKm",
+          "colour",
+          "transmission",
+          "fuelType",
+          "bodyType",
+          "description"
+        ]
       }
     },
     "parameters": {}
@@ -689,6 +1165,278 @@
           },
           "401": {
             "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auctions": {
+      "post": {
+        "operationId": "createAuction",
+        "tags": [
+          "Auctions"
+        ],
+        "summary": "Create an Auction for one Vehicle",
+        "description": "Only Verified Users can sell. With no `startsAt` the Auction is Active at once; a future `startsAt` makes it Scheduled. Timing problems (start in the past, end not after start, duration outside the limits, year in the future) are VALIDATION_FAILED with details naming the field.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAuctionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string",
+                  "description": "URL of the new Auction"
+                },
+                "required": true,
+                "description": "URL of the new Auction"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Auction"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "EMAIL_NOT_VERIFIED: only Verified Users can do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auctions/{id}": {
+      "get": {
+        "operationId": "getAuction",
+        "tags": [
+          "Auctions"
+        ],
+        "summary": "Read an Auction",
+        "description": "Public. `status` and `timeLeft` are computed from the server's clock on every read.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Auction id"
+            },
+            "required": true,
+            "description": "Auction id",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Auction",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Auction"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AUCTION_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteAuction",
+        "tags": [
+          "Auctions"
+        ],
+        "summary": "Delete an Auction",
+        "description": "Only the Seller, and only while it has no Bids and no Winner.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Auction id"
+            },
+            "required": true,
+            "description": "Auction id",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "NOT_SELLER",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AUCTION_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "AUCTION_HAS_BIDS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auctions/{id}/close": {
+      "post": {
+        "operationId": "closeAuction",
+        "tags": [
+          "Auctions"
+        ],
+        "summary": "Close an Auction early, as Unsold",
+        "description": "Only the Seller, and only before the first Bid. Works on Scheduled and Active Auctions.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Auction id"
+            },
+            "required": true,
+            "description": "Auction id",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Closed, Unsold",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Auction"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "NOT_SELLER",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AUCTION_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "AUCTION_HAS_BIDS or AUCTION_CLOSED",
             "content": {
               "application/json": {
                 "schema": {
