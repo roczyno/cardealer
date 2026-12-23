@@ -196,6 +196,11 @@ export const AuctionSchema = z
       description: "Whether Buy Now can be used now: Active, with a Buy Now Price above the Current Bid",
     }),
     seller: PublicUserSchema,
+    featured: z.boolean().meta({
+      description:
+        "Whether the Auction is Featured now: Active while its Seller is on Premium. Ends when the Auction " +
+        "closes or the Seller's Premium lapses.",
+    }),
     startsAt: z.iso.datetime(),
     endsAt: z.iso.datetime().meta({ description: "Can move later through Extensions" }),
     closedAt: z.iso.datetime().nullable().meta({ description: "When the Auction was finalised as Closed" }),

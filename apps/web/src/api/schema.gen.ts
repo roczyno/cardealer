@@ -283,6 +283,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auctions/featured": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Featured Auctions for the home-page carousel
+         * @description Public. Up to 12 Featured Auctions (Active, by a Seller on Premium now), ending soonest first. Featured is read from the Seller's current Plan, so an Auction leaves this list as soon as it closes or its Seller's Premium lapses.
+         */
+        get: operations["featuredAuctions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auctions/{id}/similar": {
         parameters: {
             query?: never;
@@ -611,6 +631,8 @@ export interface components {
              */
             currentBid: number | null;
             bidCount: number;
+            /** @description Whether the Auction is Featured now: Active while its Seller is on Premium. Ends when the Auction closes or the Seller's Premium lapses. */
+            featured: boolean;
             /** Format: date-time */
             startsAt: string;
             /**
@@ -658,6 +680,11 @@ export interface components {
          * @enum {string}
          */
         AuctionSort: "ENDING_SOONEST" | "NEWEST" | "PRICE_ASC" | "PRICE_DESC";
+        FeaturedAuctions: {
+            items: components["schemas"]["AuctionSummary"][];
+            /** Format: date-time */
+            serverTime: string;
+        };
         SimilarAuctions: {
             items: components["schemas"]["AuctionSummary"][];
             /** Format: date-time */
@@ -698,6 +725,8 @@ export interface components {
             /** @description Whether Buy Now can be used now: Active, with a Buy Now Price above the Current Bid */
             buyNowAvailable: boolean;
             seller: components["schemas"]["PublicUser"];
+            /** @description Whether the Auction is Featured now: Active while its Seller is on Premium. Ends when the Auction closes or the Seller's Premium lapses. */
+            featured: boolean;
             /** Format: date-time */
             startsAt: string;
             /**
@@ -874,6 +903,8 @@ export interface components {
                 /** @description Whether Buy Now can be used now: Active, with a Buy Now Price above the Current Bid */
                 buyNowAvailable: boolean;
                 seller: components["schemas"]["PublicUser"];
+                /** @description Whether the Auction is Featured now: Active while its Seller is on Premium. Ends when the Auction closes or the Seller's Premium lapses. */
+                featured: boolean;
                 /** Format: date-time */
                 startsAt: string;
                 /**
@@ -1622,6 +1653,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"] | components["schemas"]["PlanLimitReachedError"];
+                };
+            };
+        };
+    };
+    featuredAuctions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Featured Auctions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeaturedAuctions"];
                 };
             };
         };

@@ -1,8 +1,9 @@
 import type { AuctionFilters, AuctionSort, AuctionStatus, AuctionSummary, BrowseAuctionsQuery } from "@cardealer/contracts";
-import { BrowseAuctionsQuerySchema } from "@cardealer/contracts";
+import { BrowseAuctionsQuerySchema, FEATURED_CAROUSEL_SIZE } from "@cardealer/contracts";
 import type { Dependencies } from "../../container.ts";
 import { Prisma } from "../../generated/prisma/client.ts";
 import { auctionViewInclude, toAuctionSummary, type AuctionWithSeller } from "./auction-view.ts";
+import { featuredWhere } from "./featured.ts";
 
 const { sql, join, empty, raw } = Prisma;
 
@@ -102,6 +103,18 @@ export function browseService(deps: Dependencies) {
         totalPages: Math.ceil(total / pageSize),
         serverTime: now.toISOString(),
       };
+    },
+
+    /** The home-page carousel: Featured Auctions at this moment, ending soonest first. */
+    async featured() {
+      const now = clock.now();
+      const rows = await db.auction.findMany({
+        where: featuredWhere(now),
+        orderBy: [{ endsAt: "asc" }, { id: "asc" }],
+        take: FEATURED_CAROUSEL_SIZE,
+        include: auctionViewInclude,
+      });
+      return { items: rows.map((row) => toAuctionSummary(row, now, config)), serverTime: now.toISOString() };
     },
 
     /** Scheduled or Active Auctions like this one, closest price first; null when there is no such Auction. */
