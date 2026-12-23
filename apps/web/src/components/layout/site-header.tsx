@@ -16,6 +16,7 @@ const navItems = [
 ];
 /** Shown only to signed-in users. */
 const memberNavItems = [
+  { to: "/dashboard", label: "Dashboard" },
   { to: "/my-auctions", label: "My Auctions" },
   { to: "/my-bids", label: "My Bids" },
   { to: "/watchlist", label: "Watchlist" },

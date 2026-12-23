@@ -17,7 +17,7 @@ import { auctionService } from "./auctions.ts";
 import { browseService } from "./browse.ts";
 
 /** The Auction id from the path; anything that is not a UUID names no Auction. */
-function auctionId(req: Request): string {
+export function auctionId(req: Request): string {
   const params = AuctionIdParamsSchema.safeParse(req.params);
   if (!params.success) throw new AppError(404, AuctionErrorCode.NotFound, "There is no such Auction.");
   return params.data.id;

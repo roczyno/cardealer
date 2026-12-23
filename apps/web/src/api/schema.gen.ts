@@ -1351,6 +1351,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auctions/{id}/views": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Count a view of the Auction page
+         * @description The web app calls this once when the Auction page opens (after the session is known). Public; send the access token when signed in. Each viewer counts once per UTC day: a signed-in user by account, a visitor by IP address and browser. Only a daily-salted hash of that is kept, and each day's salt is deleted once the day is over. The Seller's own views, repeats and views of Removed Auctions are not counted (still 204).
+         */
+        post: operations["recordAuctionView"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/dashboard/seller": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Seller dashboard: views, Bids and watchers per Auction, sell-through rate and revenue
+         * @description Views are counted once per viewer per UTC day (POST /auctions/:id/views records them; the Seller's own views are not counted). Revenue is the sum of Completed Sales. Removed Auctions are left out entirely.
+         */
+        get: operations["sellerDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/dashboard/bidder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bidder dashboard: active Bids (winning or outbid), Auctions won, Sales awaiting action */
+        get: operations["bidderDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3198,6 +3255,123 @@ export interface components {
                 transmission?: components["schemas"]["Transmission"];
                 fuelType?: components["schemas"]["FuelType"];
             };
+        };
+        SellerDashboard: {
+            totals: {
+                /** @description Every Auction the caller listed (Removed ones excluded, as everywhere here) */
+                auctions: number;
+                views: number;
+                bids: number;
+                /** @description Watchers of the caller's open (Scheduled or Active) Auctions */
+                watchers: number;
+                /** @description Auctions that have closed (past their end time, Buy Now or closed by the Seller) */
+                closed: number;
+                /** @description Closed Auctions with a Winner */
+                sold: number;
+                /**
+                 * @description sold / closed, from 0 to 1; null until an Auction has closed
+                 * @example 0.5
+                 */
+                sellThroughRate: number | null;
+                completedSales: number;
+                /** @description Sum of the caller's Completed Sales, in pesewas */
+                revenue: number;
+            };
+            /** @description The 20 most recently created Auctions, newest first */
+            auctions: components["schemas"]["SellerDashboardAuction"][];
+            /** @description Pending Sales the caller (as Seller) has not confirmed yet, oldest first */
+            salesAwaitingAction: components["schemas"]["SaleAwaitingAction"][];
+            /** Format: date-time */
+            serverTime: string;
+        };
+        SellerDashboardAuction: {
+            auction: components["schemas"]["AuctionSummary"];
+            /** @description Views, each viewer counted once per UTC day; the Seller's own are not counted */
+            views: number;
+            bids: number;
+            /** @description Users with the Auction on their Watchlist now */
+            watchers: number;
+            /** @description Every day from the day it started to today (or the day it closed); empty while Scheduled */
+            daily: components["schemas"]["DailyActivity"][];
+        };
+        DailyActivity: {
+            /**
+             * Format: date
+             * @description UTC calendar day
+             * @example 2026-01-01
+             */
+            day: string;
+            /** @description Distinct viewers that day */
+            views: number;
+            /** @description Bids placed that day */
+            bids: number;
+        };
+        SaleAwaitingAction: {
+            /**
+             * Format: uuid
+             * @description Sale id
+             */
+            id: string;
+            auction: components["schemas"]["SaleAuction"];
+            /**
+             * @description Amount in pesewas (GHS 1 = 100 pesewas)
+             * @example 5000000
+             */
+            amount: number;
+            /**
+             * @description The caller's side of the Sale
+             * @enum {string}
+             */
+            role: "SELLER" | "WINNER";
+            /** @description The other party has already confirmed it */
+            otherPartyConfirmed: boolean;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        BidderDashboard: {
+            totals: {
+                /** @description Open Auctions where the caller holds the Current Bid */
+                winning: number;
+                /** @description Open Auctions the caller bid on where someone else holds the Current Bid */
+                outbid: number;
+                won: number;
+                salesAwaitingAction: number;
+            };
+            /** @description Every open Auction the caller bid on, ending soonest first */
+            activeBids: components["schemas"]["ActiveBid"][];
+            /** @description The 20 most recently won, newest first */
+            won: components["schemas"]["WonAuction"][];
+            /** @description Pending Sales the caller (as Winner) has not confirmed yet, oldest first */
+            salesAwaitingAction: components["schemas"]["SaleAwaitingAction"][];
+            /** Format: date-time */
+            serverTime: string;
+        };
+        ActiveBid: {
+            auction: components["schemas"]["AuctionSummary"];
+            /**
+             * @description Amount in pesewas (GHS 1 = 100 pesewas)
+             * @example 5000000
+             */
+            myHighestBid: number;
+            /**
+             * @description WINNING when the caller holds the Current Bid
+             * @enum {string}
+             */
+            standing: "WINNING" | "OUTBID";
+        };
+        WonAuction: {
+            auction: components["schemas"]["AuctionSummary"];
+            /**
+             * @description The winning amount
+             * @example 5000000
+             */
+            amount: number;
+            /** @description Null for the moment between the close and the Sale being opened */
+            sale: {
+                /** Format: uuid */
+                id: string;
+                status: components["schemas"]["SaleStatus"];
+            } | null;
         };
     };
     responses: never;
@@ -6845,6 +7019,94 @@ export interface operations {
             };
             /** @description AI_FEATURE_DISABLED or AI_UNAVAILABLE: hide the feature */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    recordAuctionView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Auction id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Counted (or not counted, see above) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description AUCTION_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    sellerDashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's Seller dashboard */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerDashboard"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    bidderDashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's Bidder dashboard */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BidderDashboard"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

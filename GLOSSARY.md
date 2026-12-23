@@ -104,6 +104,13 @@ A user's standing as shown to others: their average Rating and their Completion 
 **Completion Rate**:
 The share of a user's Sales that reached Completed rather than Fell Through.
 
+**Sell-through Rate**:
+The share of a Seller's Closed Auctions that ended with a Winner (Unsold ones count against it; Removed ones not at all).
+
+**View**:
+One viewer opening an Auction's page, counted at most once per viewer per day. The Seller's own visits are not Views.
+_Avoid_: Hit, impression
+
 ## Selling Plans
 
 **Plan**:

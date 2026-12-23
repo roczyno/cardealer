@@ -22,6 +22,7 @@ import { ForgotPasswordPage } from "@/pages/forgot-password-page";
 import { HomePage } from "@/pages/home-page";
 import { LoginPage } from "@/pages/login-page";
 import { MyAuctionsPage } from "@/pages/my-auctions-page";
+import { DashboardPage } from "@/pages/dashboard-page";
 import { MyBidsPage } from "@/pages/my-bids-page";
 import { NotFoundPage } from "@/pages/not-found-page";
 import { NotificationsPage } from "@/pages/notifications-page";
@@ -58,6 +59,7 @@ export const router = createBrowserRouter([
           { path: "sell", element: <SellPage /> },
           { path: "my-auctions", element: <MyAuctionsPage /> },
           { path: "my-bids", element: <MyBidsPage /> },
+          { path: "dashboard", element: <DashboardPage /> },
           { path: "watchlist", element: <WatchlistPage /> },
           { path: "sales", element: <SalesPage /> },
           { path: "sales/:id", element: <SalePage /> },

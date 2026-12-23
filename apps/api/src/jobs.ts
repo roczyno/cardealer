@@ -1,6 +1,7 @@
 import type { Dependencies } from "./container.ts";
 import { auctionJobs } from "./modules/auctions/auction-jobs.ts";
 import { subscriptionJobs } from "./modules/billing/subscription-jobs.ts";
+import { auctionViewJobs } from "./modules/dashboards/auction-views.ts";
 import { conversationJobs } from "./modules/conversations/conversation-jobs.ts";
 import { notificationJobs } from "./modules/notifications/notification-jobs.ts";
 import { removeOrphanedPhotosJob } from "./modules/photos/orphaned-photos.ts";
@@ -20,6 +21,7 @@ export function jobDefinitions(deps: Dependencies): JobDefinition[] {
     ...notificationJobs(deps),
     ...subscriptionJobs(deps),
     ...watchlistJobs(deps),
+    ...auctionViewJobs(deps),
     {
       name: removeOrphanedPhotosJob.name,
       cron: removeOrphanedPhotosJob.cron,
