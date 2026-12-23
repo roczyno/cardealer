@@ -10,6 +10,7 @@ import { RecordingErrorReporter } from "../../src/adapters/error-reporter/record
 import { FAKE_PAYSTACK_PATH, FakePaystack } from "../../src/adapters/payments/fake-paystack.ts";
 import { InMemoryJobQueue } from "../../src/adapters/job-queue/in-memory-job-queue.ts";
 import { InMemoryStorage } from "../../src/adapters/storage/in-memory-storage.ts";
+import { readDemoPhoto } from "../../src/modules/demo/demo-photos.ts";
 import { loadConfig } from "../../src/config.ts";
 import { buildContainer, IN_MEMORY_STORAGE_PATH, type DependencyOverrides } from "../../src/container.ts";
 import { createDatabaseClient, type Database } from "../../src/db/client.ts";
@@ -94,7 +95,7 @@ export function createTestApp(options: TestAppOptions = {}) {
   const outbox = new RecordingEmailOutbox();
   const clock = new ControllableClock(new Date("2026-01-01T09:00:00.000Z"));
   const ai = new FakeAiClient();
-  const storage = new InMemoryStorage({ clock, basePath: IN_MEMORY_STORAGE_PATH });
+  const storage = new InMemoryStorage({ clock, basePath: IN_MEMORY_STORAGE_PATH, bundled: readDemoPhoto });
   const errors = new RecordingErrorReporter();
   const logger = createLogger(config, logs.stream, errors);
   const realtime = new RealtimeServer({ config, logger });

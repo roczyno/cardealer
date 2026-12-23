@@ -14,18 +14,31 @@ interface Grant {
  * Object storage kept in memory, served by the API itself (see `inMemoryStorageRoutes`), so tests,
  * Playwright and development without R2 settings get the real browser flow: presigned PUT, then GET.
  * Like R2, an upload URL only accepts the signed type and size until it expires. Objects are lost
- * when the process stops.
+ * when the process stops, except `bundled` ones (the demo seed's photos), which are read from files.
  */
 export class InMemoryStorage implements ObjectStorage {
   readonly objects = new Map<string, StoredObject & { bytes: Buffer }>();
   private readonly grants = new Map<string, Grant>();
   private readonly clock: Clock;
   private readonly basePath: string;
+  private readonly bundled: (key: string) => StoredObjectContent | null;
 
-  /** `basePath` is where `inMemoryStorageRoutes` are mounted, e.g. "/api/v1/__storage__". */
-  constructor(options: { clock: Clock; basePath: string }) {
+  /**
+   * `basePath` is where `inMemoryStorageRoutes` are mounted, e.g. "/api/v1/__storage__". `bundled` serves
+   * objects that ship with the app (read-only), for keys nothing has been uploaded to.
+   */
+  constructor(options: { clock: Clock; basePath: string; bundled?: (key: string) => StoredObjectContent | null }) {
     this.clock = options.clock;
     this.basePath = options.basePath;
+    this.bundled = options.bundled ?? (() => null);
+  }
+
+  /** The object at `key`: uploaded, or bundled with the app. */
+  find(key: string): (StoredObject & { bytes: Uint8Array }) | null {
+    const uploaded = this.objects.get(key);
+    if (uploaded) return uploaded;
+    const bundled = this.bundled(key);
+    return bundled ? { ...bundled, size: bundled.bytes.length } : null;
   }
 
   async presignUpload({ key, contentType, size, expiresAt }: Parameters<ObjectStorage["presignUpload"]>[0]): Promise<PresignedUpload> {
@@ -35,12 +48,12 @@ export class InMemoryStorage implements ObjectStorage {
   }
 
   async head(key: string): Promise<StoredObject | null> {
-    const object = this.objects.get(key);
+    const object = this.find(key);
     return object ? { contentType: object.contentType, size: object.size } : null;
   }
 
   async read(key: string): Promise<StoredObjectContent | null> {
-    const object = this.objects.get(key);
+    const object = this.find(key);
     return object ? { contentType: object.contentType, bytes: object.bytes } : null;
   }
 
@@ -82,12 +95,12 @@ export function inMemoryStorageRoutes(storage: InMemoryStorage): Router {
   });
 
   router.get("/*key", (req, res) => {
-    const object = storage.objects.get(objectKey(req));
+    const object = storage.find(objectKey(req));
     if (!object) {
       res.status(404).type("text/plain").send("Not found");
       return;
     }
-    res.status(200).type(object.contentType).send(object.bytes);
+    res.status(200).type(object.contentType).send(Buffer.from(object.bytes));
   });
 
   return router;
