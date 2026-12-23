@@ -1,6 +1,6 @@
 import type { OpenAPIRegistry } from "@asteasolutions/zod-to-openapi";
 import { z } from "zod";
-import { PersonNameSchema } from "./auth.ts";
+import { PasswordSchema, PersonNameSchema } from "./auth.ts";
 import { ErrorResponseSchema } from "./errors.ts";
 import { jsonContent } from "./http.ts";
 import { bearerSecurity, protectedResponses, RoleSchema } from "./sessions.ts";
@@ -69,6 +69,18 @@ export const UpdateProfileRequestSchema = z
   .meta({ id: "UpdateProfileRequest" });
 export type UpdateProfileRequest = z.input<typeof UpdateProfileRequestSchema>;
 
+/** A first password for an account that has none (a Google-only user). */
+export const SetPasswordRequestSchema = z
+  .object({ password: PasswordSchema })
+  .meta({ id: "SetPasswordRequest" });
+export type SetPasswordRequest = z.input<typeof SetPasswordRequestSchema>;
+
+export const AccountErrorCode = {
+  /** 409: the account already has a password; changing it needs the current one. */
+  PasswordAlreadySet: "PASSWORD_ALREADY_SET",
+} as const;
+export type AccountErrorCode = (typeof AccountErrorCode)[keyof typeof AccountErrorCode];
+
 export function registerAccountPaths(registry: OpenAPIRegistry) {
   registry.registerPath({
     method: "get",
@@ -96,6 +108,25 @@ export function registerAccountPaths(registry: OpenAPIRegistry) {
     responses: {
       200: jsonContent(ProfileSchema, "Your updated profile"),
       400: jsonContent(ErrorResponseSchema, "VALIDATION_FAILED, including for fields that can't be changed"),
+      ...protectedResponses,
+    },
+  });
+
+  registry.registerPath({
+    method: "post",
+    path: "/api/v1/me/set-password",
+    operationId: "setPassword",
+    tags: ["Account"],
+    summary: "Add a password to an account that has none",
+    description:
+      "For Google-only users: adds email-and-password sign-in. Accounts that already have a password get 409; " +
+      "changing a password needs the current one.",
+    security: bearerSecurity,
+    request: { body: { content: { "application/json": { schema: SetPasswordRequestSchema } } } },
+    responses: {
+      200: jsonContent(ProfileSchema, "Your profile, now listing PASSWORD among your sign-in methods"),
+      400: jsonContent(ErrorResponseSchema, "VALIDATION_FAILED: the password breaks the password policy"),
+      409: jsonContent(ErrorResponseSchema, AccountErrorCode.PasswordAlreadySet),
       ...protectedResponses,
     },
   });

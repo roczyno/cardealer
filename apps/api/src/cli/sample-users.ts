@@ -13,14 +13,16 @@ export interface SampleUser {
   verified: boolean;
   /** Whether the user can sign in with SAMPLE_PASSWORD; Google-only users have no password. */
   hasPassword: boolean;
+  /**
+   * Google account (`sub`) linked to the user. Only the fake verifier (NODE_ENV=test, e.g. Playwright)
+   * issues tokens for it: `fakeGoogleIdToken({ sub, email, email_verified })`.
+   */
+  googleSubject?: string;
   /** Shown in the seed's summary. */
   description: string;
 }
 
-/**
- * One user per kind of account a developer needs to try things out.
- * Google sign-in (#18) should give `google-only@example.com` a linked Google identity here.
- */
+/** One user per kind of account a developer needs to try things out. */
 export const SAMPLE_USERS: readonly SampleUser[] = [
   {
     email: "verified@example.com",
@@ -47,7 +49,8 @@ export const SAMPLE_USERS: readonly SampleUser[] = [
     role: "USER",
     verified: true,
     hasPassword: false,
-    description: "Google-only: no password",
+    googleSubject: "sample-google-only",
+    description: "Google-only: no password, linked to Google account sample-google-only",
   },
   {
     email: "admin@example.com",
@@ -77,7 +80,17 @@ export async function seedSampleUsers({ db, clock, config, print }: CommandConte
       updatedAt: now,
     };
     const existing = await db.user.findUnique({ where: { email: sample.email }, select: { id: true } });
-    await db.user.upsert({ where: { email: sample.email }, create: { email: sample.email, ...state, createdAt: now }, update: state });
+    const user = await db.user.upsert({ where: { email: sample.email }, create: { email: sample.email, ...state, createdAt: now }, update: state });
+    // The sample user's links are exactly its sample Google account (if any).
+    await db.externalIdentity.deleteMany({ where: { userId: user.id, NOT: { providerUserId: sample.googleSubject ?? "" } } });
+    if (sample.googleSubject) {
+      const link = { userId: user.id, email: sample.email };
+      await db.externalIdentity.upsert({
+        where: { provider_providerUserId: { provider: "GOOGLE", providerUserId: sample.googleSubject } },
+        create: { provider: "GOOGLE", providerUserId: sample.googleSubject, ...link, createdAt: now, lastUsedAt: now },
+        update: link,
+      });
+    }
     print(`${existing ? "Restored" : "Created"} ${sample.email} (${sample.description})`);
   }
   print();

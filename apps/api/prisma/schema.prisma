@@ -34,10 +34,36 @@ model User {
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  oneTimeTokens   OneTimeToken[]
-  sessionFamilies SessionFamily[]
+  oneTimeTokens      OneTimeToken[]
+  sessionFamilies    SessionFamily[]
+  externalIdentities ExternalIdentity[]
 
   @@map("users")
+}
+
+/// A provider a user can sign in with instead of (or as well as) a password.
+enum IdentityProvider {
+  GOOGLE
+}
+
+/// A sign-in identity at an outside provider (e.g. a Google account), linked to one user.
+/// A user has at most one identity per provider.
+model ExternalIdentity {
+  id             String           @id @default(uuid(7)) @db.Uuid
+  userId         String           @map("user_id") @db.Uuid
+  provider       IdentityProvider
+  /// The provider's stable id for the account (Google's `sub`), never the email, which can change.
+  providerUserId String           @map("provider_user_id")
+  /// The email the provider reported when the identity was linked or last used.
+  email          String
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastUsedAt     DateTime         @default(now()) @map("last_used_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerUserId])
+  @@unique([userId, provider])
+  @@map("external_identities")
 }
 
 /// What a one-time token lets its holder do. Add a value per new kind of emailed link (e.g. PASSWORD_RESET).
@@ -78,6 +104,11 @@ enum SessionRevocationReason {
   LOGOUT_EVERYWHERE
   /// A refresh token that had already been rotated was presented again: assume it was stolen.
   TOKEN_REUSE
+  /**
+   * The verified owner of the email signed in with Google and took over an account that had never been
+   * verified: whoever created it (and set its password) may not own the email.
+   */
+  UNVERIFIED_ACCOUNT_CLAIMED
 }
 
 /// One signed-in device: the chain of refresh tokens that started with one log in.
