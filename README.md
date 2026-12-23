@@ -1,11 +1,127 @@
 # CarDealer
 
-A car auction marketplace: timed auctions with live bidding, anti-sniping extensions, seller plans, and AI-assisted listings and search.
+A car auction marketplace for Ghana. Sellers list a car with photos and run a timed Auction; buyers bid live, and a Bid in the final two minutes extends the Auction so nobody wins by sniping. When an Auction closes, the Winner and the Seller settle the Sale off-platform, then rate each other. Sellers can upgrade to a paid Plan (Paystack) for more open Auctions and Featured placement, and Claude helps along the way: it suggests listing details from the photos, prices a car from comparable sales, turns a plain-language search into filters and answers buyers' questions from the listing.
 
-Work in progress. Start with:
+![Live bidding: the Current Bid, Bid count and time left update as other people bid, and a late Bid extends the end time](docs/media/live-bidding.gif)
 
-- [GLOSSARY.md](GLOSSARY.md): the domain language
-- [docs/adr/](docs/adr/): architectural decisions
+## Live demo
+
+- **Web app:** _pending the production deploy (#12)_
+- **API docs (Swagger UI):** _pending the production deploy (#12)_; locally at `http://localhost:<API_PORT>/api/v1/docs/`
+
+Demo accounts (password `sample-password`), created by the demo seed (`pnpm db:seed`, see [Demo data](#demo-data)):
+
+| Account | Email | What to try |
+| --- | --- | --- |
+| Seller | `seller@example.com` | On Premium, so their six Active Auctions are Featured on the home page. My Auctions, the dashboard, Sales (one waiting for the Winner), Ratings and Reputation, a Conversation with a buyer, the listing assistant and price guidance when listing. |
+| Bidder | `bidder@example.com` | Leading on some Auctions and outbid on another (My Bids), a Watchlist, won Auctions, a Pending Sale to confirm, a Completed one with Ratings and one that Fell Through. |
+| Admin | `admin@example.com` | The Reports queue (one open Report), Auctions and user search, suspension, the audit log. |
+
+The demo data is reset by re-running the seed, which lays the Auctions out again around the current time (the soonest ends about 40 minutes later).
+
+## Screenshots
+
+The listing assistant: Suggestions from the Seller's photos, each with its confidence, accepted field by field (here with the AI faked, as in the end-to-end tests).
+
+<img src="docs/media/listing-assistant.png" alt="The Sell your car wizard's photo step with the listing assistant's Suggestions: make and model added, a year range to choose from, body type, colour and a description to accept, and a condition note it could not judge" width="560">
+
+Both images are captured by `pnpm --filter @cardealer/web media` against the demo data (see [Demo data](#demo-data)); the car photos are illustrations drawn for the demo, not real cars.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Browser
+    Web["React web app<br/>(Vite, TanStack Query,<br/>typed openapi-fetch client)"]
+  end
+  subgraph API["API (Express 5 on Node 26)"]
+    Routes["Routes<br/>(zod contracts → OpenAPI)"]
+    Modules["Feature modules<br/>auctions, bids, sales, plans,<br/>moderation, AI, ..."]
+    Jobs["Job worker<br/>(pg-boss)"]
+    RT["Socket.IO<br/>(Auction and Conversation rooms)"]
+    Routes --> Modules
+    Modules --> RT
+    Jobs --> Modules
+  end
+  DB[("Postgres<br/>(Prisma; pg-boss queue)")]
+  R2[("Cloudflare R2<br/>photos")]
+  Claude["Claude<br/>(AI features)"]
+  Paystack["Paystack<br/>(Plan purchases)"]
+  Resend["Resend<br/>(email)"]
+  Sentry["Sentry"]
+
+  Web -- "REST /api/v1" --> Routes
+  Web <-- "live events" --> RT
+  Web -- "presigned PUT" --> R2
+  Modules --> DB
+  Jobs --> DB
+  Modules --> R2
+  Modules --> Claude
+  Modules --> Paystack
+  Paystack -- "webhook" --> Routes
+  Modules --> Resend
+  API -.-> Sentry
+  Web -.-> Sentry
+```
+
+- **One contract, both ends.** Every request and response is a zod schema in `packages/contracts`; the API parses with it, the OpenAPI document is generated from it, and the web client's types are generated from that document.
+- **Ports and adapters.** The API reaches the outside world only through ports (`apps/api/src/ports/`): storage, email, payments, AI, jobs, clock, error reporting. The composition root (`src/container.ts`) picks the production adapters; tests swap in fakes, so every test runs the real app over HTTP against real Postgres.
+- **Bids** are one atomic conditional update on the Auction row (ADR-0004), and the server closes Auctions with jobs plus a recovery sweep (ADR-0005). Every change is announced after commit to Socket.IO rooms (ADR-0003).
+- **The platform never touches the car payment** (ADR-0006): a Sale is the Winner and Seller confirming the outcome; only Plans are paid through Paystack.
+
+### Architecture decisions
+
+| ADR | Decision |
+| --- | --- |
+| [0001](docs/adr/0001-monorepo-with-rebuilt-frontend.md) | Monorepo with a rebuilt frontend and a contract-first API |
+| [0002](docs/adr/0002-express-and-prisma-replace-spring-boot.md) | Express and Prisma replace Spring Boot |
+| [0003](docs/adr/0003-socketio-replaces-stomp.md) | Socket.IO replaces STOMP over SockJS |
+| [0004](docs/adr/0004-bids-via-atomic-conditional-update.md) | Bids are placed with an atomic conditional update, not row locks |
+| [0005](docs/adr/0005-server-driven-auction-closing-with-pg-boss.md) | The server closes Auctions, scheduled with pg-boss |
+| [0006](docs/adr/0006-platform-never-handles-the-car-payment.md) | The platform never handles the car payment |
+| [0007](docs/adr/0007-moderation-never-rewinds-an-auction.md) | Moderation never rewinds an Auction |
+| [0008](docs/adr/0008-account-deletion-anonymises.md) | Account deletion anonymises the user instead of erasing them |
+
+The domain language (Auction, Current Bid, Extension, Sale, Featured, ...) is defined in [GLOSSARY.md](GLOSSARY.md).
+
+## AI evaluation
+
+Each AI feature has an evaluation suite (`apps/api/evals`, details in [its README](apps/api/evals/README.md)) that calls Claude with a fixed, versioned set of cases and fails CI when a gated metric drops below its threshold:
+
+| Suite | Set (v1) | Gated on, for example |
+| --- | --- | --- |
+| Natural-language search | 30 queries | exact filters, field F1, sort, recognising what it can't map |
+| Price guidance | 13 Vehicles with synthetic comparables | expected price within the agreed range, reasoning grounded in the comparables |
+| Ask about this car | 23 questions on 3 Auctions | right outcome, declining what the listing doesn't say, citing fields, no invented answers |
+| Listing assistant | 5 synthetic no-vehicle images | saying when no vehicle is visible (attribute accuracy waits for labelled photos) |
+
+**Results: pending a live run.** The suites were built without an API key; the only runs so far are offline dry runs that check the harness, not a model, so there are no quality numbers to report yet. Once the `ANTHROPIC_API_KEY` secret is set, the `AI evals` workflow (or `pnpm evals --reps 3`) produces them, and they are recorded in [the evals README](apps/api/evals/README.md#results).
+
+## Testing
+
+- **API** (`pnpm test`): vitest + supertest through HTTP against real Postgres, with only the outside world faked (email outbox, clock, storage, AI, Paystack, job queue). Then the eval harness's own tests.
+- **End to end** (`pnpm e2e`): Playwright against a real API and web server, with faked AI, Google and Paystack. The full journeys:
+
+  | Journey | Spec (`apps/web/e2e/`) |
+  | --- | --- |
+  | Sell: the four-step wizard with photos, then a live Bid and Buy Now | `marketplace.spec.ts`, `sell-wizard.spec.ts` |
+  | Bidding war with an Extension, close at the end time, Sale, Ratings | `full-journey.spec.ts` |
+  | Sale confirmed or Fell Through | `sales.spec.ts`, `ratings.spec.ts` |
+  | Upgrade a Plan through checkout | `billing.spec.ts` |
+  | Listing assistant (AI faked) | `listing-assistant.spec.ts`, also `price-guidance.spec.ts`, `natural-language-search.spec.ts`, `ask-about-car.spec.ts` |
+  | Report an Auction, an Admin removes it | `moderation.spec.ts` |
+
+  Plus accessibility (axe) and keyboard-only journeys, and Lighthouse budgets in CI (see [CI](#ci)).
+- **AI evaluations** (`pnpm evals`): see [AI evaluation](#ai-evaluation).
+
+## Remaining manual steps
+
+These need the repository owner and are not automated here:
+
+- **Deploy (#12)**, then fill in the live demo and API docs links above and run `pnpm db:seed --force` against production (see [Demo data](#demo-data)).
+- **Archive the old repositories** `bidding-app-frontend`, `springboot-bidding-app-api` and `bidding-app-api`, each with a README pointer to this repo (the old Spring Boot repo's committed secrets must be rotated, never reused).
+- Set the `ANTHROPIC_API_KEY` secret and record the first live evaluation results.
+- One manual Plan purchase in Paystack test mode.
 
 ## Stack
 
@@ -27,10 +143,14 @@ Requirements: Node 26, pnpm 10, Docker.
 ```sh
 cp .env.example .env   # ports, database URLs, CORS origins
 pnpm install
+pnpm db:up && pnpm --filter @cardealer/api db:prepare   # start Postgres, create and migrate the database
+pnpm db:seed           # demo marketplace and sample users (optional)
 pnpm dev               # starts Postgres (Docker Compose), the API and the web app with hot reload
+pnpm lint && pnpm typecheck && pnpm test               # checks and API tests
+pnpm --filter @cardealer/web exec playwright install chromium && pnpm e2e   # end-to-end journeys
 ```
 
-The web app runs on `WEB_PORT` and forwards `/api` to the API on `API_PORT`.
+The web app runs on `WEB_PORT` and forwards `/api` to the API on `API_PORT`. Without an `ANTHROPIC_API_KEY` the AI features are hidden; everything else works with no outside accounts (email is logged, photos are kept in memory, Plan purchases go through a fake Paystack page).
 
 ### Postgres
 
@@ -50,7 +170,8 @@ The web app runs on `WEB_PORT` and forwards `/api` to the API on `API_PORT`.
 | `pnpm generate:check` | Fail if the generated files are out of date (CI runs this). |
 | `pnpm build` | Production build of the web app. |
 | `pnpm --filter @cardealer/api db:migrate --name <change>` | Create and apply a migration after editing `apps/api/prisma/schema.prisma`. |
-| `pnpm db:seed` | Create (or restore) the sample users. Refuses to run with `NODE_ENV=production` unless given `--force`. |
+| `pnpm db:seed` | Create (or restore) the sample users and the demo marketplace (see [Demo data](#demo-data)). Refuses to run with `NODE_ENV=production` unless given `--force`. |
+| `pnpm --filter @cardealer/web media` | Re-capture the README's screenshot and GIF (`docs/media/`) against a freshly seeded database; needs `ffmpeg`. `media:photos` re-renders the demo car illustrations. |
 | `pnpm admin:create --email <email>` | Make an existing user an Admin, or create one (see below). |
 
 ### Admins and sample users
@@ -73,6 +194,18 @@ In a deployed environment without pnpm, run `node src/cli/create-admin.ts ...` f
 | `unverified@example.com` | Has not verified their email |
 | `google-only@example.com` | Verified, no password, linked to Google account `sample-google-only` (sign in with a fake Google token in tests and Playwright) |
 | `admin@example.com` | Admin |
+
+### Demo data
+
+`pnpm db:seed` also builds the demo marketplace (`apps/api/src/cli/demo-marketplace.ts`), owned by the demo users: `seller@example.com` and `bidder@example.com` (the [demo accounts](#live-demo)) and six more Sellers and Bidders (also `@example.com`, same password). Around the current time it lays out:
+
+- 10 Active Auctions ending at staggered times, from about 40 minutes to 6 days away, with Bid histories; the six of the demo Seller, who is on Premium, are Featured. One Scheduled Auction.
+- 10 Closed Auctions, 9 with a Winner, including 7 Toyota Corollas (2016 to 2020) sold within the last year, so price guidance for a Corolla has enough comparables for medium confidence. Their Sales are Completed with Ratings on both sides, Pending, or Fell Through, each with the Winner's Conversation.
+- A Watchlist, a pre-bid Conversation and an open Report for the Admin queue.
+
+Every Vehicle has two photos: illustrations committed under `apps/api/demo/photos` (drawn by `apps/web/media/render-demo-photos.ts`, so the repo holds no photo it has no right to). With R2 configured, the seed uploads them to the bucket (once); with in-memory storage the API serves them straight from those files, so they survive restarts.
+
+Re-running the seed deletes the demo users' Auctions, with everything hanging off them (including other people's Bids on them), and lays the marketplace out again; nobody else's data is touched. The demo users' email notifications are switched off (their addresses are placeholders). The seed writes rows directly: the API's minute sweep closes demo Auctions as they end and opens their Sales. Against production (after #12): `NODE_ENV=production pnpm db:seed --force` with the production `DATABASE_URL` and R2 settings, or `node src/cli/seed.ts --force` from `apps/api` on the server. Note that the demo Admin's password is published: change it (or skip the demo Admin) if the deployment is not purely a demo.
 
 ### Environment
 

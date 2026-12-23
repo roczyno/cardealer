@@ -53,3 +53,30 @@ describe("test-only database reset", () => {
     expect(login.status).toBe(401);
   });
 });
+
+describe("test-only end-time move", () => {
+  it("brings an open Auction's end time close, so a journey can bid in its final minutes and see it close", async () => {
+    const app = createTestApp();
+    const { auction } = await createAuction(app);
+
+    const moved = await app.http.post(`/api/v1/__test__/auctions/${auction.id}/end-in`).send({ seconds: 90 }).expect(200);
+
+    const endsAt = new Date(app.clock.now().getTime() + 90_000).toISOString();
+    expect(moved.body.endsAt).toBe(endsAt);
+    expect((await app.http.get(`/api/v1/auctions/${auction.id}`).expect(200)).body.endsAt).toBe(endsAt);
+    // The close job follows the new end time.
+    app.clock.set(new Date(endsAt));
+    await app.jobs.runDue();
+    expect((await app.http.get(`/api/v1/auctions/${auction.id}`).expect(200)).body).toMatchObject({ status: "CLOSED", outcome: "UNSOLD" });
+  });
+
+  it("refuses a Closed Auction", async () => {
+    const app = createTestApp();
+    const { auction, seller } = await createAuction(app);
+    await app.http.post(`/api/v1/auctions/${auction.id}/close`).set(seller.auth).expect(200);
+
+    const response = await app.http.post(`/api/v1/__test__/auctions/${auction.id}/end-in`).send({ seconds: 90 });
+
+    expect(response.status).toBe(409);
+  });
+});

@@ -12,6 +12,7 @@ import { realtimeTransaction } from "../../realtime/realtime-transaction.ts";
 
 const ProbeBody = z.object({ name: z.string() });
 const LastEmailQuery = z.object({ to: z.string().min(1) });
+const EndInBody = z.object({ seconds: z.number().int().min(1).max(24 * 60 * 60) });
 const EmitInTransactionBody = z.object({ room: z.string(), event: z.string(), message: z.unknown(), rollback: z.boolean() });
 
 /** The AI probe: one question (and optional photos) asked through the AI platform as `feature`. */
@@ -123,6 +124,24 @@ export function testingRoutes(deps: Dependencies): Router {
   // Scheduled jobs, run on demand so tests can drive them over the clock (pg-boss schedules them, #22).
   router.post("/jobs/remove-orphaned-photos", async (_req, res) => {
     res.json(await removeOrphanedPhotosJob.run(deps));
+  });
+
+  /**
+   * Moves an open Auction's end time to `seconds` from now and reschedules its close job, as an Extension
+   * does. Journeys use it to bid in the final minutes (and see the Extension) and to watch it close at its
+   * end time, which the 60-minute minimum duration would otherwise keep an hour away.
+   */
+  router.post("/auctions/:id/end-in", async (req, res) => {
+    const { seconds } = EndInBody.parse(req.body);
+    const now = deps.clock.now();
+    const endsAt = new Date(now.getTime() + seconds * 1000);
+    const moved = await db.auction.updateMany({
+      where: { id: String(req.params.id), status: { in: ["SCHEDULED", "ACTIVE"] }, endsAt: { gt: now }, startsAt: { lt: endsAt } },
+      data: { endsAt },
+    });
+    if (moved.count !== 1) throw new AppError(409, "AUCTION_NOT_OPEN", "Only an open Auction's end time can be moved.");
+    await deps.auctionScheduler.endTimeChanged(String(req.params.id), endsAt);
+    res.json({ endsAt: endsAt.toISOString() });
   });
 
   // Probe for realtimeTransaction: emits inside a transaction that commits or (rollback) throws.

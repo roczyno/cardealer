@@ -150,16 +150,7 @@ const ConfigSchema = SettingsSchema
       ? { dsn: SENTRY_DSN, release: SENTRY_RELEASE ?? RENDER_GIT_COMMIT, environment: SENTRY_ENVIRONMENT }
       : null,
     /** Photo storage in Cloudflare R2; null means in-memory storage (never in production). */
-    r2:
-      R2_ACCOUNT_ID && R2_ACCESS_KEY_ID && R2_SECRET_ACCESS_KEY && R2_BUCKET && R2_PUBLIC_URL
-        ? {
-            endpoint: `https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
-            accessKeyId: R2_ACCESS_KEY_ID,
-            secretAccessKey: R2_SECRET_ACCESS_KEY,
-            bucket: R2_BUCKET,
-            publicUrl: R2_PUBLIC_URL,
-          }
-        : null,
+    r2: r2Options({ R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET, R2_PUBLIC_URL }),
     JWT_SECRET: JWT_SECRET ?? randomBytes(32).toString("base64url"),
     WEB_APP_URL: (WEB_APP_URL ?? config.CORS_ORIGINS[0] ?? "http://localhost:5173").replace(/\/+$/, ""),
     EMAIL_FROM: EMAIL_FROM ?? "CarDealer <onboarding@resend.dev>",
@@ -167,8 +158,38 @@ const ConfigSchema = SettingsSchema
 
 export type Config = z.infer<typeof ConfigSchema>;
 
-/** The settings operator commands (admin, seed) need: they talk to the database only. */
-const CliConfigSchema = SettingsSchema.pick({ NODE_ENV: true, DATABASE_URL: true, PASSWORD_HASH_ROUNDS: true });
+/** Cloudflare R2 settings when all of them are set; null means in-memory storage. */
+function r2Options(settings: Partial<Record<(typeof R2_SETTINGS)[number], string>>) {
+  const { R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET, R2_PUBLIC_URL } = settings;
+  return R2_ACCOUNT_ID && R2_ACCESS_KEY_ID && R2_SECRET_ACCESS_KEY && R2_BUCKET && R2_PUBLIC_URL
+    ? {
+        endpoint: `https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
+        accessKeyId: R2_ACCESS_KEY_ID,
+        secretAccessKey: R2_SECRET_ACCESS_KEY,
+        bucket: R2_BUCKET,
+        publicUrl: R2_PUBLIC_URL,
+      }
+    : null;
+}
+
+/**
+ * The settings operator commands (admin, seed) need: the database, and R2 (if set) so the seed can upload
+ * the demo photos where the API serves photos from.
+ */
+const CliConfigSchema = SettingsSchema.pick({
+  NODE_ENV: true,
+  DATABASE_URL: true,
+  PASSWORD_HASH_ROUNDS: true,
+  R2_ACCOUNT_ID: true,
+  R2_ACCESS_KEY_ID: true,
+  R2_SECRET_ACCESS_KEY: true,
+  R2_BUCKET: true,
+  R2_PUBLIC_URL: true,
+}).transform(({ R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET, R2_PUBLIC_URL, ...config }) => ({
+  ...config,
+  /** Photo storage in Cloudflare R2; null when the R2 settings are not all set. */
+  r2: r2Options({ R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET, R2_PUBLIC_URL }),
+}));
 
 export type CliConfig = z.infer<typeof CliConfigSchema>;
 

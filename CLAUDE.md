@@ -16,7 +16,7 @@ pnpm e2e                # Playwright: starts its own API + web on API_PORT+2 / W
 pnpm generate           # contracts -> packages/contracts/openapi.json -> apps/web/src/api/schema.gen.ts
 pnpm generate:check     # CI freshness check: fails if generated files are stale
 pnpm --filter @cardealer/api db:migrate --name <change>   # create + apply a migration after editing schema.prisma
-pnpm db:seed            # sample users (verified, unverified, Google-only, Admin; password "sample-password"); re-runnable
+pnpm db:seed            # sample users + demo marketplace (seller@/bidder@/admin@example.com, password "sample-password"); re-runnable
 pnpm admin:create --email <email> [--first-name X --last-name Y]   # promote or create an Admin (the only way to get the ADMIN role)
 ```
 
