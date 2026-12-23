@@ -406,3 +406,23 @@ describe("Monthly AI budget alarm", () => {
     expect(alarmLogs(app).map((line) => line.month)).toEqual(["2026-01", "2026-02"]);
   });
 });
+
+describe("Scripting the fake AI client over HTTP (for Playwright)", () => {
+  it("queues replies, refusals and failures for the next AI requests, and can reset them", async () => {
+    const app = createTestApp();
+    const ama = await signIn(app);
+    const script = (body: object) => app.http.post("/api/v1/__test__/ai/script").send(body);
+
+    expect((await script({ reply: { answer: "Scripted", confidence: 0.5 } })).status).toBe(204);
+    await script({ refuse: true });
+    await script({ fail: true });
+
+    expect((await ask(app, ama)).body.output).toEqual({ answer: "Scripted", confidence: 0.5 });
+    expect((await ask(app, ama)).body.code).toBe("AI_DECLINED");
+    expect((await ask(app, ama)).body.code).toBe("AI_UNAVAILABLE");
+
+    await script({ reply: { answer: "Never used", confidence: 1 } });
+    await script({ reset: true });
+    expect((await ask(app, ama)).body.code).toBe("AI_UNAVAILABLE");
+  });
+});
