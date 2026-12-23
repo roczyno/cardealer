@@ -80,3 +80,14 @@ export function startAuction(app: TestApp, auction: { startsAt: string }) {
 export function reachEndTime(app: TestApp, auction: { endsAt: string }) {
   app.clock.set(new Date(auction.endsAt));
 }
+
+/**
+ * Stand-in for a Bid until bidding exists (#21): records a Current Bid on the Auction row directly.
+ * Replace its uses with real `POST /auctions/:id/bids` calls once that endpoint lands.
+ */
+export async function givenBidRecorded(app: TestApp, auction: { id: string }, bidderId: string, amount: number) {
+  await app.deps.db.auction.update({
+    where: { id: auction.id },
+    data: { currentBid: amount, bidCount: { increment: 1 }, highBidderId: bidderId },
+  });
+}

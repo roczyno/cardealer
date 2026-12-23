@@ -111,7 +111,7 @@ export const VehicleInputSchema = z
       .transform((vin) => vin ?? null),
   })
   .superRefine((vehicle, ctx) => {
-    if (vehicle.fuelType !== "ELECTRIC" && vehicle.engineSizeCc == null) {
+    if (vehicle.fuelType !== "ELECTRIC" && (vehicle.engineSizeCc === null || vehicle.engineSizeCc === undefined)) {
       ctx.addIssue({ code: "custom", path: ["engineSizeCc"], message: "Enter the engine size in cc" });
     }
   })
@@ -139,7 +139,7 @@ export const CreateAuctionRequestSchema = z
     }),
   })
   .superRefine(({ startingBid, buyNowPrice }, ctx) => {
-    if (buyNowPrice != null && buyNowPrice <= startingBid) {
+    if (buyNowPrice !== null && buyNowPrice <= startingBid) {
       ctx.addIssue({ code: "custom", path: ["buyNowPrice"], message: "Set the Buy Now Price above the Starting Bid" });
     }
   })

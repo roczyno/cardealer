@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { auctionInput, createAuction, reachEndTime, startAuction } from "./support/auctions.ts";
-import { signIn } from "./support/sessions.ts";
+import { auctionInput, createAuction, givenBidRecorded, reachEndTime, startAuction } from "./support/auctions.ts";
+import { logInAs, signIn } from "./support/sessions.ts";
 import { createTestApp } from "./support/test-app.ts";
 
 type App = ReturnType<typeof createTestApp>;
@@ -8,6 +8,9 @@ type App = ReturnType<typeof createTestApp>;
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
+
+/** A create-Auction body that tests may break in any way. */
+type LooseInput = Record<string, unknown> & { vehicle: Record<string, unknown> };
 
 /** An instant `ms` after the test clock's current time, as an ISO string. */
 const fromNow = (app: App, ms: number) => new Date(app.clock.now().getTime() + ms).toISOString();
@@ -145,9 +148,9 @@ describe("who can create an Auction", () => {
 
 describe("Auction validation", () => {
   /** Posts an Auction built from the valid input with `change` applied; returns the error details' paths. */
-  async function rejectedPaths(app: App, change: (input: Record<string, any>) => void) {
+  async function rejectedPaths(app: App, change: (input: LooseInput) => void) {
     const ama = await signIn(app);
-    const input = structuredClone(auctionInput(app)) as Record<string, any>;
+    const input = structuredClone(auctionInput(app)) as unknown as LooseInput;
     change(input);
     const response = await app.http.post("/api/v1/auctions").set(ama.auth).send(input);
     expect(response.status, JSON.stringify(response.body)).toBe(400);
@@ -159,7 +162,9 @@ describe("Auction validation", () => {
     const app = createTestApp();
 
     const paths = await rejectedPaths(app, (input) => {
-      for (const field of ["make", "model", "year", "mileageKm", "colour", "description"]) delete input.vehicle[field];
+      for (const field of ["make", "model", "year", "mileageKm", "colour", "description"]) {
+        Reflect.deleteProperty(input.vehicle, field);
+      }
     });
 
     expect(paths).toEqual(
@@ -264,7 +269,7 @@ describe("Auction validation", () => {
     expect(await rejectedPaths(app, (input) => (input.startingBid = 0))).toEqual(["startingBid"]);
     expect(await rejectedPaths(app, (input) => (input.startingBid = 50_000.5))).toEqual(["startingBid"]);
     expect(await rejectedPaths(app, (input) => (input.buyNowPrice = input.startingBid))).toEqual(["buyNowPrice"]);
-    expect(await rejectedPaths(app, (input) => (input.buyNowPrice = input.startingBid - 100))).toEqual(["buyNowPrice"]);
+    expect(await rejectedPaths(app, (input) => (input.buyNowPrice = (input.startingBid as number) - 100))).toEqual(["buyNowPrice"]);
   });
 
   it("refuses a start time in the past", async () => {
@@ -319,5 +324,112 @@ describe("Auction validation", () => {
     expect(tooLong.body.details).toEqual([
       { path: "endsAt", message: "Run the Auction for at most 2 days", code: "custom" },
     ]);
+  });
+});
+
+describe("the Seller closing or deleting an Auction before its first Bid", () => {
+  const close = (app: App, id: string, auth?: Record<string, string>) =>
+    app.http.post(`/api/v1/auctions/${id}/close`).set(auth ?? {});
+  const remove = (app: App, id: string, auth?: Record<string, string>) =>
+    app.http.delete(`/api/v1/auctions/${id}`).set(auth ?? {});
+
+  it("closes an Active Auction with no Bids as Unsold", async () => {
+    const app = createTestApp();
+    const { auction, seller } = await createAuction(app);
+    app.clock.advanceBy(10 * MINUTE);
+
+    const response = await close(app, auction.id, seller.auth);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({
+      status: "CLOSED",
+      closedAt: "2026-01-01T09:10:00.000Z",
+      closeReason: "SELLER_CLOSED",
+      outcome: "UNSOLD",
+      timeLeft: 0,
+      endsAt: auction.endsAt,
+    });
+    expect((await app.http.get(`/api/v1/auctions/${auction.id}`)).body).toEqual(response.body);
+  });
+
+  it("closes a Scheduled Auction, which then never becomes Active", async () => {
+    const app = createTestApp();
+    const { auction, seller } = await createAuction(app, { status: "SCHEDULED" });
+
+    await close(app, auction.id, seller.auth).expect(200);
+
+    startAuction(app, auction);
+    expect((await app.http.get(`/api/v1/auctions/${auction.id}`)).body).toMatchObject({ status: "CLOSED", outcome: "UNSOLD" });
+  });
+
+  it("deletes an Auction with no Bids", async () => {
+    const app = createTestApp();
+    const { auction, seller } = await createAuction(app);
+
+    const response = await remove(app, auction.id, seller.auth);
+
+    expect(response.status).toBe(204);
+    await app.http.get(`/api/v1/auctions/${auction.id}`).expect(404);
+  });
+
+  it("deletes an Auction the Seller already closed as Unsold", async () => {
+    const app = createTestApp();
+    const { auction, seller } = await createAuction(app);
+    await close(app, auction.id, seller.auth).expect(200);
+
+    await remove(app, auction.id, seller.auth).expect(204);
+  });
+
+  it("refuses to close or delete once the Auction has a Bid: it runs to its end time", async () => {
+    const app = createTestApp();
+    const { auction, seller } = await createAuction(app);
+    const kofi = await signIn(app);
+    await givenBidRecorded(app, auction, kofi.user.id, 5_000_000);
+
+    for (const response of [await close(app, auction.id, seller.auth), await remove(app, auction.id, seller.auth)]) {
+      expect(response.status).toBe(409);
+      expect(response.body.code).toBe("AUCTION_HAS_BIDS");
+    }
+    expect((await app.http.get(`/api/v1/auctions/${auction.id}`)).body).toMatchObject({ status: "ACTIVE", bidCount: 1 });
+  });
+
+  it("refuses to close an Auction that is already Closed, including one past its end time", async () => {
+    const app = createTestApp();
+    const { auction, seller } = await createAuction(app);
+    const { auction: closed } = await createAuction(app, { seller });
+    await close(app, closed.id, seller.auth).expect(200);
+
+    const twice = await close(app, closed.id, seller.auth);
+    expect(twice.status).toBe(409);
+    expect(twice.body.code).toBe("AUCTION_CLOSED");
+
+    reachEndTime(app, auction);
+    const pastEnd = await close(app, auction.id, (await logInAs(app, seller.user)).auth);
+    expect(pastEnd.status).toBe(409);
+    expect(pastEnd.body.code).toBe("AUCTION_CLOSED");
+  });
+
+  it("only lets the Seller close or delete", async () => {
+    const app = createTestApp();
+    const { auction } = await createAuction(app);
+    const kofi = await signIn(app);
+
+    for (const response of [await close(app, auction.id, kofi.auth), await remove(app, auction.id, kofi.auth)]) {
+      expect(response.status).toBe(403);
+      expect(response.body.code).toBe("NOT_SELLER");
+    }
+    for (const response of [await close(app, auction.id), await remove(app, auction.id)]) {
+      expect(response.status).toBe(401);
+    }
+    expect((await app.http.get(`/api/v1/auctions/${auction.id}`)).body.status).toBe("ACTIVE");
+  });
+
+  it("answers 404 for an unknown Auction", async () => {
+    const app = createTestApp();
+    const ama = await signIn(app);
+    const unknown = "0190f5c1-0000-7000-8000-000000000000";
+
+    expect((await close(app, unknown, ama.auth)).body.code).toBe("AUCTION_NOT_FOUND");
+    expect((await remove(app, unknown, ama.auth)).status).toBe(404);
   });
 });

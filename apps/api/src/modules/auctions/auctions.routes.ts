@@ -27,5 +27,14 @@ export function auctionRoutes(deps: Dependencies): Router {
     res.json((await auctions.get(auctionId(req))) satisfies Auction);
   });
 
+  router.post("/auctions/:id/close", auth.requireAuth, async (req, res) => {
+    res.json((await auctions.closeBySeller(auctionId(req), currentUser(req).id)) satisfies Auction);
+  });
+
+  router.delete("/auctions/:id", auth.requireAuth, async (req, res) => {
+    await auctions.deleteBySeller(auctionId(req), currentUser(req).id);
+    res.status(204).end();
+  });
+
   return router;
 }

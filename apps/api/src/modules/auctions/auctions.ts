@@ -24,6 +24,19 @@ function formatDuration(ms: number): string {
   return `${ms / MINUTE} minutes`;
 }
 
+/** No Bid has been accepted and nobody has used Buy Now. */
+const noBidsYet = { bidCount: 0, winnerId: null } as const;
+
+/**
+ * Why a Seller's close or delete matched no row. Not the Seller, then Bids (or a Winner), else the
+ * Auction is Closed or past its end time (only close checks that, so delete never gets here).
+ */
+function whyRefused(row: { sellerId: string; bidCount: number; winnerId: string | null }, userId: string): AppError {
+  if (row.sellerId !== userId) return notSeller();
+  if (row.bidCount > 0 || row.winnerId !== null) return hasBids();
+  return alreadyClosed();
+}
+
 export function auctionService(deps: Dependencies) {
   const { db, clock, config } = deps;
   const minDuration = config.AUCTION_MIN_DURATION_MINUTES * MINUTE;
@@ -94,6 +107,27 @@ export function auctionService(deps: Dependencies) {
 
     async get(id: string) {
       return toAuctionView(await load(id), clock.now());
+    },
+
+    /**
+     * The Seller closes their Auction early, as Unsold. One conditional update (like a Bid, ADR-0004),
+     * so a Bid committed first makes it match no row, and a Bid arriving after finds it Closed.
+     */
+    async closeBySeller(id: string, userId: string) {
+      const now = clock.now();
+      const { count } = await db.auction.updateMany({
+        where: { id, sellerId: userId, ...noBidsYet, status: { not: "CLOSED" }, endsAt: { gt: now } },
+        data: { status: "CLOSED", closedAt: now, closeReason: "SELLER_CLOSED", updatedAt: now },
+      });
+      const row = await load(id);
+      if (count === 0) throw whyRefused(row, userId);
+      return toAuctionView(row, now);
+    },
+
+    /** The Seller deletes their Auction: only while it has no Bids and no Winner. */
+    async deleteBySeller(id: string, userId: string) {
+      const { count } = await db.auction.deleteMany({ where: { id, sellerId: userId, ...noBidsYet } });
+      if (count === 0) throw whyRefused(await load(id), userId);
     },
   };
 }
