@@ -61,7 +61,7 @@ export function AuctionCard({ auction, clockOffset }: { auction: AuctionSummary;
             {vehicle.year} · {vehicle.make} {vehicle.model}
           </p>
           <h3 className="mt-1 line-clamp-2 font-semibold">
-            <Link to={`/auctions/${auction.id}`} className="after:absolute after:inset-0 focus-visible:outline-none">
+            <Link to={`/auctions/${auction.id}`} className="after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-[3px] focus-visible:after:ring-ring">
               {auction.title}
             </Link>
           </h3>

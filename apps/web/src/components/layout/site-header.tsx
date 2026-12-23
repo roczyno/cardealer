@@ -35,16 +35,20 @@ function MessagesLink({ mobile }: { mobile: boolean }) {
   const unread = useUnreadMessageCount().data ?? 0;
   return (
     <Button variant={mobile ? "outline" : "ghost"} asChild>
-      <NavLink to="/conversations" aria-label={unread > 0 ? `Messages, ${unread} unread` : "Messages"}>
+      {/* Named from its content ("Messages 3 unread"), so the visible text stays part of the name. */}
+      <NavLink to="/conversations">
         <MessageCircle aria-hidden />
         Messages
         {unread > 0 && (
-          <span
-            className="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1.5 text-xs font-semibold text-accent-foreground"
-            aria-hidden
-          >
-            {unread > 99 ? "99+" : unread}
-          </span>
+          <>
+            <span
+              className="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1.5 text-xs font-semibold text-accent-foreground"
+              aria-hidden
+            >
+              {unread > 99 ? "99+" : unread}
+            </span>
+            <span className="sr-only">{unread} unread</span>
+          </>
         )}
       </NavLink>
     </Button>

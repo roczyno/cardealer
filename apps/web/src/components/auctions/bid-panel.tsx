@@ -1,6 +1,6 @@
 import { BidErrorCode, type Auction, type Bid } from "@cardealer/contracts";
 import { CircleCheck, Gavel, Trophy, Zap } from "lucide-react";
-import { useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { describeError } from "@/api/auth";
 import { useBuyNow, useCloseAuction, useDeleteAuction, usePlaceBid } from "@/api/auctions";
@@ -107,15 +107,34 @@ function PanelActions({ auction, userId, isSeller, isLeader }: ActionsProps) {
   return (
     <div className="grid gap-4">
       {isLeader ? (
-        <p className="flex items-center gap-2 rounded-lg border border-primary/40 bg-primary/10 px-4 py-3 text-sm font-medium text-brand-ink">
-          <CircleCheck className="size-4" aria-hidden />
-          You hold the highest Bid.
-        </p>
+        <LeaderNotice />
       ) : (
         <BidForm auction={auction} />
       )}
       {auction.buyNowAvailable && auction.buyNowPrice !== null && <BuyNow auction={auction} buyNowPrice={auction.buyNowPrice} />}
     </div>
+  );
+}
+
+/**
+ * Replaces the Bid form once the user leads. Placing a Bid removes the focused form, so focus moves
+ * here (instead of being lost to the page) and screen readers hear the outcome.
+ */
+function LeaderNotice() {
+  const ref = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (document.activeElement === document.body) ref.current?.focus();
+  }, []);
+  return (
+    <p
+      ref={ref}
+      role="status"
+      tabIndex={-1}
+      className="flex items-center gap-2 rounded-lg border border-primary/40 bg-primary/10 px-4 py-3 text-sm font-medium text-brand-ink outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+    >
+      <CircleCheck className="size-4" aria-hidden />
+      You hold the highest Bid.
+    </p>
   );
 }
 
@@ -182,7 +201,7 @@ function BidForm({ auction }: { auction: Auction }) {
           {error}
         </p>
       ) : placed !== null ? (
-        <p id={`${inputId}-hint`} className="text-sm font-medium text-brand-ink">
+        <p id={`${inputId}-hint`} role="status" className="text-sm font-medium text-brand-ink">
           Your Bid of {formatPesewas(placed)} was placed.
         </p>
       ) : (

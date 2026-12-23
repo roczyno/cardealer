@@ -39,7 +39,7 @@ export function MyListRow({ auction, clockOffset, badge, figures }: MyListRowPro
       <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <div className="flex min-w-0 flex-col gap-1.5">
           <h2 className="truncate font-semibold">
-            <Link to={`/auctions/${auction.id}`} className="after:absolute after:inset-0 focus-visible:outline-none">
+            <Link to={`/auctions/${auction.id}`} className="after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-[3px] focus-visible:after:ring-ring focus-visible:after:ring-inset">
               {auction.title}
             </Link>
           </h2>

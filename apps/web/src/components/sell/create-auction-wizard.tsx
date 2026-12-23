@@ -218,7 +218,7 @@ export function CreateAuctionWizard({ userId }: { userId: string }) {
                     aria-current={index === step ? "step" : undefined}
                     aria-label={label}
                     className={cn(
-                      "flex w-full flex-col gap-1.5 text-left text-xs font-medium focus-visible:outline-none disabled:cursor-default",
+                      "flex w-full flex-col gap-1.5 rounded-sm text-left text-xs font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring disabled:cursor-default",
                       index === step ? "text-foreground" : done ? "text-brand-ink" : "text-muted-foreground",
                     )}
                   >

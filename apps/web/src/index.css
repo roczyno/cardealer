@@ -29,7 +29,7 @@
   --input: #e2e8e7;
   --ring: #57b3ac;
   /* Teal dark enough for text on white (WCAG AA). */
-  --brand-ink: #2b7a73;
+  --brand-ink: #276f69;
 }
 
 @theme inline {
