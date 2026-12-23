@@ -14,6 +14,7 @@ import type { Config } from "./config.ts";
 import { createDatabaseClient, type Database } from "./db/client.ts";
 import { jobDefinitions } from "./jobs.ts";
 import { createLogger, type Logger } from "./logger.ts";
+import { AuctionEventBus, auctionEventSubscribers } from "./modules/auctions/auction-event-bus.ts";
 import { auctionJobScheduler } from "./modules/auctions/auction-jobs.ts";
 import { ConversationEventBus, conversationEventSubscribers } from "./modules/conversations/conversation-events.ts";
 import { SaleEventBus } from "./modules/sales/sale-events.ts";
@@ -47,8 +48,11 @@ export interface Dependencies {
    * `createServer` attaches it to the HTTP server; until then emits reach nobody.
    */
   realtime: RealtimeServer;
-  /** Post-commit announcements of Bids, starts and closes, sent to the Auction's Socket.IO room. */
-  auctionEvents: AuctionEvents;
+  /**
+   * The post-commit Auction hook: Bids, starts and closes, sent to the Auction's Socket.IO room (the
+   * AuctionEvents adapter) and then to `auctionEventSubscribers` (Notifications, ...).
+   */
+  auctionEvents: AuctionEventBus;
   /** Background jobs (pg-boss, ADR-0005). Every job is defined in `src/jobs.ts`; `main.ts` starts it. */
   jobs: JobQueue;
   /** Schedules the Auction lifecycle jobs (on `jobs`) when Auctions are created, extended or closed. */
@@ -71,11 +75,19 @@ export interface Dependencies {
  * Composition root: picks an adapter for every port and defines every background job on `jobs`
  * (started separately, by `main.ts`). Tests pass overrides.
  */
-export function buildContainer(config: Config, overrides: Partial<Omit<Dependencies, "config">> = {}): Dependencies {
+export type DependencyOverrides = Partial<Omit<Dependencies, "config" | "auctionEvents">> & {
+  /** The AuctionEvents adapter: the Auction hook's first subscriber (default: Socket.IO rooms). */
+  auctionEvents?: AuctionEvents;
+};
+
+export function buildContainer(config: Config, overrides: DependencyOverrides = {}): Dependencies {
   const logger = overrides.logger ?? createLogger(config);
   const clock = overrides.clock ?? new SystemClock();
   const jobs = overrides.jobs ?? new PgBossJobQueue({ connectionString: config.DATABASE_URL, logger });
   const realtime = overrides.realtime ?? new RealtimeServer({ config, logger });
+  const auctionEvents = new AuctionEventBus(logger);
+  const auctionEventsAdapter = overrides.auctionEvents ?? new SocketIoAuctionEvents({ realtime, clock });
+  auctionEvents.subscribe((event) => auctionEventsAdapter.publish(event));
   const deps: Dependencies = {
     config,
     logger,
@@ -85,7 +97,7 @@ export function buildContainer(config: Config, overrides: Partial<Omit<Dependenc
     google: overrides.google !== undefined ? overrides.google : googleVerifier(config, clock),
     storage: overrides.storage ?? objectStorage(config, clock),
     realtime,
-    auctionEvents: overrides.auctionEvents ?? new SocketIoAuctionEvents({ realtime, clock }),
+    auctionEvents,
     jobs,
     auctionScheduler: overrides.auctionScheduler ?? auctionJobScheduler(jobs),
     ai: overrides.ai !== undefined ? overrides.ai : aiClient(config),
@@ -93,6 +105,7 @@ export function buildContainer(config: Config, overrides: Partial<Omit<Dependenc
     conversationEvents: overrides.conversationEvents ?? new ConversationEventBus(logger),
   };
   for (const definition of jobDefinitions(deps)) jobs.define(definition);
+  for (const subscriber of auctionEventSubscribers(deps)) deps.auctionEvents.subscribe(subscriber);
   for (const subscriber of saleEventSubscribers(deps)) deps.saleEvents.subscribe(subscriber);
   for (const subscriber of conversationEventSubscribers(deps)) deps.conversationEvents.subscribe(subscriber);
   return deps;

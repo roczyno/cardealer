@@ -152,7 +152,7 @@ export function conversationService(deps: Dependencies) {
   /** Marks every message so far read by `userId` and tells the room. 404 unless they are a participant. */
   async function markRead(conversationId: string, userId: string): Promise<Conversation> {
     const now = clock.now();
-    await realtimeTransaction(deps, async (tx, emit) => {
+    const conversation = await realtimeTransaction(deps, async (tx, emit) => {
       const conversation = await lock(tx, conversationId);
       const role = conversation && roleIn(conversation, userId);
       if (!conversation || !role) throw conversationNotFound();
@@ -166,7 +166,9 @@ export function conversationService(deps: Dependencies) {
         userId,
         lastReadAt: now.toISOString(),
       } satisfies ConversationReadMessage);
+      return conversation;
     });
+    await conversationEvents.publish({ type: "CONVERSATION_READ", conversation, userId });
     return getFor(conversationId, userId);
   }
 

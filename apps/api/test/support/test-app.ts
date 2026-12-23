@@ -9,7 +9,7 @@ import { RecordingEmailOutbox } from "../../src/adapters/email/recording-email-o
 import { InMemoryJobQueue } from "../../src/adapters/job-queue/in-memory-job-queue.ts";
 import { InMemoryStorage } from "../../src/adapters/storage/in-memory-storage.ts";
 import { loadConfig } from "../../src/config.ts";
-import { buildContainer, IN_MEMORY_STORAGE_PATH, type Dependencies } from "../../src/container.ts";
+import { buildContainer, IN_MEMORY_STORAGE_PATH, type DependencyOverrides } from "../../src/container.ts";
 import { createDatabaseClient, type Database } from "../../src/db/client.ts";
 import { createLogger } from "../../src/logger.ts";
 import type { SaleEvent } from "../../src/modules/sales/sale-events.ts";
@@ -60,7 +60,7 @@ export interface TestAppOptions {
   /** Extra or overriding environment variables for the app's config. */
   env?: Record<string, string>;
   /** Replace any adapter, e.g. a database that cannot be reached. */
-  deps?: Partial<Dependencies>;
+  deps?: DependencyOverrides;
 }
 
 /**

@@ -14,6 +14,7 @@ import { conversationRoutes } from "./modules/conversations/conversations.routes
 import { authRoutes } from "./modules/auth/auth.routes.ts";
 import { docsRoutes } from "./modules/docs/docs.routes.ts";
 import { healthRoutes } from "./modules/health/health.routes.ts";
+import { notificationRoutes } from "./modules/notifications/notifications.routes.ts";
 import { photoRoutes } from "./modules/photos/photos.routes.ts";
 import { planRoutes } from "./modules/plans/plans.routes.ts";
 import { saleRoutes } from "./modules/sales/sales.routes.ts";
@@ -48,6 +49,7 @@ export function createApp(deps: Dependencies): Express {
   api.use(planRoutes(deps));
   api.use(saleRoutes(deps));
   api.use(conversationRoutes(deps));
+  api.use(notificationRoutes(deps));
   api.use(aiRoutes(deps));
   api.use(searchRoutes(deps));
   if (deps.config.NODE_ENV === "test") api.use("/__test__", testingRoutes(deps));
