@@ -10,6 +10,8 @@
     "db:prepare": "node --env-file-if-exists=../../.env scripts/prepare-db.ts",
     "db:migrate": "prisma migrate dev",
     "db:generate": "prisma generate",
+    "db:seed": "node --env-file-if-exists=../../.env src/cli/seed.ts",
+    "admin:create": "node --env-file-if-exists=../../.env src/cli/create-admin.ts",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
