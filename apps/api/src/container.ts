@@ -15,6 +15,9 @@ import { createDatabaseClient, type Database } from "./db/client.ts";
 import { jobDefinitions } from "./jobs.ts";
 import { createLogger, type Logger } from "./logger.ts";
 import { auctionJobScheduler } from "./modules/auctions/auction-jobs.ts";
+import { ConversationEventBus, conversationEventSubscribers } from "./modules/conversations/conversation-events.ts";
+import { SaleEventBus } from "./modules/sales/sale-events.ts";
+import { saleEventSubscribers } from "./modules/sales/sale-subscribers.ts";
 import { RealtimeServer } from "./realtime/realtime-server.ts";
 import type { AiClient } from "./ports/ai-client.ts";
 import type { AuctionEvents } from "./ports/auction-events.ts";
@@ -52,6 +55,16 @@ export interface Dependencies {
   auctionScheduler: AuctionScheduler;
   /** Null when AI is not configured: every AI feature is then unavailable (and hidden). */
   ai: AiClient | null;
+  /**
+   * The post-commit Sale hook: "Sale created / Sale state changed / reminder" for Conversations,
+   * Notifications and Ratings. Subscribers are listed in `modules/sales/sale-subscribers.ts`.
+   */
+  saleEvents: SaleEventBus;
+  /**
+   * The post-commit Conversation hook ("New message" for #28 Notifications). Subscribers are listed in
+   * `conversationEventSubscribers` (`modules/conversations/conversation-events.ts`).
+   */
+  conversationEvents: ConversationEventBus;
 }
 
 /**
@@ -76,8 +89,12 @@ export function buildContainer(config: Config, overrides: Partial<Omit<Dependenc
     jobs,
     auctionScheduler: overrides.auctionScheduler ?? auctionJobScheduler(jobs),
     ai: overrides.ai !== undefined ? overrides.ai : aiClient(config),
+    saleEvents: overrides.saleEvents ?? new SaleEventBus(logger),
+    conversationEvents: overrides.conversationEvents ?? new ConversationEventBus(logger),
   };
   for (const definition of jobDefinitions(deps)) jobs.define(definition);
+  for (const subscriber of saleEventSubscribers(deps)) deps.saleEvents.subscribe(subscriber);
+  for (const subscriber of conversationEventSubscribers(deps)) deps.conversationEvents.subscribe(subscriber);
   return deps;
 }
 

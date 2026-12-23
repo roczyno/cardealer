@@ -13,5 +13,7 @@ export * from "./browse.ts";
 export * from "./plans.ts";
 export * from "./ai.ts";
 export * from "./realtime.ts";
+export * from "./sales.ts";
+export * from "./conversations.ts";
 export * from "./search.ts";
 export * from "./my-lists.ts";

@@ -2,9 +2,12 @@ import { createBrowserRouter } from "react-router";
 import { GuestOnly, RequireAuth } from "@/auth/route-guards";
 import { RootLayout } from "@/components/layout/root-layout";
 import { AccountPage } from "@/pages/account-page";
+import { AskSellerPage } from "@/pages/ask-seller-page";
 import { AuctionPage } from "@/pages/auction-page";
 import { BrowsePage } from "@/pages/browse-page";
 import { CheckInboxPage } from "@/pages/check-inbox-page";
+import { ConversationPage } from "@/pages/conversation-page";
+import { ConversationsPage } from "@/pages/conversations-page";
 import { ForgotPasswordPage } from "@/pages/forgot-password-page";
 import { HomePage } from "@/pages/home-page";
 import { LoginPage } from "@/pages/login-page";
@@ -13,6 +16,8 @@ import { MyBidsPage } from "@/pages/my-bids-page";
 import { NotFoundPage } from "@/pages/not-found-page";
 import { ResetPasswordPage } from "@/pages/reset-password-page";
 import { SellPage } from "@/pages/sell-page";
+import { SalePage } from "@/pages/sale-page";
+import { SalesPage } from "@/pages/sales-page";
 import { SignUpPage } from "@/pages/sign-up-page";
 import { VerifyEmailPage } from "@/pages/verify-email-page";
 
@@ -39,6 +44,13 @@ export const router = createBrowserRouter([
           { path: "sell", element: <SellPage /> },
           { path: "my-auctions", element: <MyAuctionsPage /> },
           { path: "my-bids", element: <MyBidsPage /> },
+          { path: "sales", element: <SalesPage /> },
+          { path: "sales/:id", element: <SalePage /> },
+          { path: "conversations", element: <ConversationsPage /> },
+          // `?draft=` pre-fills the message box.
+          { path: "conversations/:id", element: <ConversationPage /> },
+          // "Ask the Seller": opens or reuses the Conversation, then shows it (`?draft=` is passed on).
+          { path: "auctions/:id/ask", element: <AskSellerPage /> },
         ],
       },
       { path: "signup/check-inbox", element: <CheckInboxPage /> },

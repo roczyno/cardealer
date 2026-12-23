@@ -1,6 +1,7 @@
 import type { Dependencies } from "../../container.ts";
 import type { AuctionScheduler } from "../../ports/auction-scheduler.ts";
 import type { JobDefinition, JobQueue } from "../../ports/job-queue.ts";
+import { saleService } from "../sales/sales.ts";
 import { afterCommit } from "./after-commit.ts";
 
 /** Queue names of the Auction lifecycle jobs (ADR-0005). */
@@ -48,6 +49,7 @@ export function auctionJobScheduler(jobs: JobQueue): AuctionScheduler {
  */
 export function auctionLifecycle(deps: Dependencies) {
   const { db, clock, logger } = deps;
+  const sales = saleService(deps);
 
   /** Scheduled -> Active once its start time has come (and before its end time). */
   async function start(auctionId: string): Promise<void> {
@@ -107,8 +109,9 @@ export function auctionLifecycle(deps: Dependencies) {
 
   /**
    * Work that follows every close, whatever closed it. Runs as its own job so it is retried until it
-   * succeeds. The place for #26 (open the Sale when there is a Winner) and Notifications (You won,
-   * Your Auction sold / went Unsold). Every step must be idempotent: the job may run more than once.
+   * succeeds: opens the Sale when there is a Winner (#26; the Sales sweep covers a lost job), and is
+   * the place for Notifications (You won, Your Auction sold / went Unsold). Every step must be
+   * idempotent: the job may run more than once.
    */
   async function afterClose(auctionId: string): Promise<void> {
     const auction = await db.auction.findUnique({
@@ -120,6 +123,7 @@ export function auctionLifecycle(deps: Dependencies) {
       { auctionId, closeReason: auction.closeReason, outcome: auction.winnerId ? "WINNER" : "UNSOLD" },
       "Auction closed",
     );
+    await sales.openForAuction(auctionId);
   }
 
   return { start, close, sweep, afterClose };

@@ -1,6 +1,7 @@
 import { GHANA_REGIONS, type Auction, type Bid } from "@cardealer/contracts";
 import { CircleCheck, LoaderCircle, MapPin, TriangleAlert, UserRound } from "lucide-react";
 import type { ReactNode } from "react";
+import { AskSellerButton } from "@/components/conversations/ask-seller-button";
 import { formatMileage, formatPesewas } from "@/lib/format";
 import { bodyTypeLabel, CONDITION_ISSUE_LABELS, formatEngineSize, fuelTypeLabel, transmissionLabel } from "@/lib/vehicle-labels";
 
@@ -75,7 +76,7 @@ export function Condition({ auction }: { auction: Auction }) {
   );
 }
 
-/** Who is selling, and where the car can be inspected. */
+/** Who is selling, where the car can be inspected, and "Ask the Seller" (hidden for the Seller). */
 export function SellerCard({ auction }: { auction: Auction }) {
   const { seller, location } = auction;
   const initials = seller.displayName
@@ -104,6 +105,7 @@ export function SellerCard({ auction }: { auction: Auction }) {
           <span className="block text-muted-foreground">Where you can inspect the car before the Sale.</span>
         </p>
       </div>
+      <AskSellerButton auctionId={auction.id} sellerId={seller.id} className="w-full" />
     </section>
   );
 }

@@ -28,3 +28,12 @@ export function parseWhole(text: string): number | null {
   const cleaned = text.replaceAll(/[\s,]/g, "");
   return /^\d+$/.test(cleaned) ? Number(cleaned) : null;
 }
+
+/** A message time: the time today, the weekday this week, else the date. */
+export function formatMessageTime(iso: string, now = Date.now()): string {
+  const date = new Date(iso);
+  const age = now - date.getTime();
+  if (new Date(now).toDateString() === date.toDateString()) return date.toLocaleTimeString(undefined, { timeStyle: "short" });
+  if (age < 6 * 24 * 60 * 60 * 1000) return date.toLocaleDateString(undefined, { weekday: "short" });
+  return date.toLocaleDateString(undefined, { dateStyle: "medium" });
+}
