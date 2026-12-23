@@ -984,6 +984,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auctions/price-guidance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suggest a Starting Bid and Buy Now Price
+         * @description AI feature PRICE_GUIDANCE (counts against the daily AI quota). Finds comparable sales (Closed Auctions with a Winner, same make and model, year ±2, similar mileage, closed in the last 12 months), asks the model for its estimate, and blends the two: the more comparables, the more they weigh. Below 5 comparables the guidance is LOW confidence and `confidenceNote` says why. The prices are Suggestions for the Seller to accept; nothing is stored.
+         */
+        post: operations["getPriceGuidance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2327,6 +2347,105 @@ export interface components {
         AskAboutAuctionRequest: {
             /** @example Has the timing belt been replaced? */
             question: string;
+        };
+        PriceGuidance: {
+            /**
+             * @description Suggested Starting Bid
+             * @example 5000000
+             */
+            startingBid: number;
+            /**
+             * @description Suggested Buy Now Price (above the Starting Bid)
+             * @example 5000000
+             */
+            buyNowPrice: number;
+            /**
+             * @description The likely winning price: the comparables' median blended with the model's estimate
+             * @example 5000000
+             */
+            expectedPrice: number;
+            /** @description Why: the model's explanation of its estimate, in plain text */
+            reasoning: string;
+            confidence: components["schemas"]["PriceConfidence"];
+            /**
+             * @description What the confidence rests on; for LOW, why the suggestion is uncertain. Show it with the label.
+             * @example Only 2 comparable sales in the last 12 months (at least 5 are needed), so this leans on the AI's estimate.
+             */
+            confidenceNote: string;
+            estimate: {
+                /**
+                 * @description The model's own estimate of the winning price
+                 * @example 5000000
+                 */
+                model: number;
+                /**
+                 * @description Median winning price of the comparables
+                 * @example 5000000
+                 */
+                comparablesMedian: number | null;
+                /** @description Share of `expectedPrice` that comes from the comparables (the rest is the model's estimate) */
+                comparablesWeight: number;
+            };
+            /** @description The comparables used, most recent first */
+            comparables: components["schemas"]["ComparableSale"][];
+            criteria: components["schemas"]["ComparableCriteria"];
+            /** Format: date-time */
+            serverTime: string;
+        };
+        /** @enum {string} */
+        PriceConfidence: "LOW" | "MEDIUM" | "HIGH";
+        ComparableSale: {
+            /** Format: uuid */
+            auctionId: string;
+            title: string;
+            year: number;
+            mileageKm: number;
+            /**
+             * @description The winning amount (final Current Bid or Buy Now Price)
+             * @example 5000000
+             */
+            price: number;
+            /** Format: date-time */
+            closedAt: string;
+        };
+        ComparableCriteria: {
+            make: string;
+            model: string;
+            yearMin: number;
+            yearMax: number;
+            mileageMinKm: number;
+            mileageMaxKm: number;
+            /**
+             * Format: date-time
+             * @description 12 months before `closedTo`
+             */
+            closedFrom: string;
+            /**
+             * Format: date-time
+             * @description When the guidance was made (server clock)
+             */
+            closedTo: string;
+        };
+        PriceGuidanceRequest: {
+            vehicle: components["schemas"]["PriceGuidanceVehicle"];
+        };
+        PriceGuidanceVehicle: {
+            /** @example Toyota */
+            make: string;
+            /** @example Corolla */
+            model: string;
+            /** @example 2018 */
+            year: number;
+            /** @example 84000 */
+            mileageKm: number;
+            engineSizeCc?: number | null;
+            colour?: string | null;
+            transmission?: components["schemas"]["Transmission"];
+            fuelType?: components["schemas"]["FuelType"];
+            bodyType?: components["schemas"]["BodyType"];
+            conditionIssues?: components["schemas"]["ConditionIssue"][];
+            conditionNotes?: string | null;
+            description?: string | null;
         };
     };
     responses: never;
@@ -4726,6 +4845,93 @@ export interface operations {
             };
             /** @description AUCTION_NOT_FOUND */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description AI_DECLINED: the model declined the request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description AI_QUOTA_EXCEEDED: daily AI quota used; see Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiQuotaExceededError"];
+                };
+            };
+            /** @description AI_INVALID_OUTPUT: the model's reply was unusable */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description AI_FEATURE_DISABLED or AI_UNAVAILABLE: hide the feature */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getPriceGuidance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PriceGuidanceRequest"];
+            };
+        };
+        responses: {
+            /** @description Suggested prices and what they are based on */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceGuidance"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description EMAIL_NOT_VERIFIED: only Verified Users can do this */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
