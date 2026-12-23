@@ -20,6 +20,8 @@ function e2eDatabaseUrl(): string {
   return url.toString();
 }
 
+const HOME_RAIL_JOURNEYS = ["home-auctions.spec.ts", "featured-auctions.spec.ts"];
+
 export default defineConfig({
   testDir: "./e2e",
   // Starts every run from an empty database (after the servers below are up).
@@ -32,7 +34,13 @@ export default defineConfig({
     baseURL: webOrigin,
     trace: "retain-on-failure",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    // Journeys that check the home page's rails ("Ending soon", "Newly listed", Featured) show only the
+    // first few Auctions, so other journeys' Auctions could push theirs out: they run first, on the
+    // empty database, before everything else starts.
+    { name: "home-rails", testMatch: HOME_RAIL_JOURNEYS, use: { ...devices["Desktop Chrome"] } },
+    { name: "chromium", testIgnore: HOME_RAIL_JOURNEYS, dependencies: ["home-rails"], use: { ...devices["Desktop Chrome"] } },
+  ],
   webServer: [
     {
       name: "api",

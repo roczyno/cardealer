@@ -129,13 +129,15 @@ export function BidHistory({ bids }: { bids: Bid[] | undefined }) {
                 {formatPesewas(bid.amount)}
                 {index === 0 && <span className="ml-2 text-xs font-medium text-brand-ink">Highest</span>}
               </span>
-              <span className="truncate text-muted-foreground">
-                {bid.bidder.displayName}
-                {bid.buyNow && " (Buy Now)"}
+              <span className="flex min-w-0 flex-col items-end text-right text-muted-foreground">
+                <span className="truncate">
+                  {bid.bidder.displayName}
+                  {bid.buyNow && " (Buy Now)"}
+                </span>
+                <time dateTime={bid.placedAt} className="text-xs">
+                  {placedAt.format(new Date(bid.placedAt))}
+                </time>
               </span>
-              <time dateTime={bid.placedAt} className="shrink-0 text-muted-foreground">
-                {placedAt.format(new Date(bid.placedAt))}
-              </time>
             </li>
           ))}
         </ol>

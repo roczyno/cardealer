@@ -49,7 +49,7 @@ function KeywordSearch({ value, onSearch }: { value: string; onSearch: (q: strin
           value={text}
           onChange={(event) => setText(event.target.value)}
           maxLength={200}
-          placeholder="Make, model or keywords, e.g. Corolla one owner"
+          placeholder="Make, model or keywords"
           className="h-11 bg-card pl-9"
         />
       </div>
@@ -146,7 +146,7 @@ export function BrowsePage() {
               id={sortId}
               value={sort}
               onChange={(event) => go({ sort: event.target.value as AuctionSort })}
-              className="w-44"
+              className="w-52"
             >
               {AuctionSortSchema.options.map((option) => (
                 <option key={option} value={option}>

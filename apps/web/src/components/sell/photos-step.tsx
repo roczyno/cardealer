@@ -41,7 +41,9 @@ export function PhotosStep({ onBusyChange }: { onBusyChange: (busy: boolean) => 
   const error = form.formState.errors.photos;
 
   const busy = uploads.some((upload) => upload.status !== "failed");
-  useEffect(() => onBusyChange(busy), [busy, onBusyChange]);
+  useEffect(() => {
+    onBusyChange(busy);
+  }, [busy, onBusyChange]);
 
   const update = (key: string, change: Partial<PendingUpload>) =>
     setUploads((current) => current.map((upload) => (upload.key === key ? { ...upload, ...change } : upload)));
