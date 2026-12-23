@@ -1,4 +1,10 @@
-import { SaleErrorCode, SaleIdParamsSchema, type Sale, type SaleList } from "@cardealer/contracts";
+import {
+  MarkFellThroughRequestSchema,
+  SaleErrorCode,
+  SaleIdParamsSchema,
+  type Sale,
+  type SaleList,
+} from "@cardealer/contracts";
 import { Router, type Request } from "express";
 import type { Dependencies } from "../../container.ts";
 import { AppError } from "../../http/errors.ts";
@@ -23,6 +29,16 @@ export function saleRoutes(deps: Dependencies): Router {
 
   router.get("/sales/:id", auth.requireAuth, async (req, res) => {
     res.json((await sales.getFor(saleId(req), currentUser(req).id)) satisfies Sale);
+  });
+
+  router.post("/sales/:id/confirm", auth.requireAuth, async (req, res) => {
+    res.json((await sales.confirm(saleId(req), currentUser(req).id)) satisfies Sale);
+  });
+
+  router.post("/sales/:id/fell-through", auth.requireAuth, async (req, res) => {
+    const id = saleId(req);
+    const { reason } = MarkFellThroughRequestSchema.parse(req.body);
+    res.json((await sales.markFellThrough(id, currentUser(req).id, reason)) satisfies Sale);
   });
 
   return router;

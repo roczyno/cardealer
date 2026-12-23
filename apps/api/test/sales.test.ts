@@ -127,3 +127,161 @@ describe("Sale creation", () => {
     expect(app.saleEvents.map((event) => event.type)).toEqual(["SALE_CREATED"]);
   });
 });
+
+/** A Sale (PENDING) between a fresh Seller and Winner, plus an outsider. */
+async function givenSale(app: TestApp) {
+  const won = await auctionWonAtEndTime(app);
+  const [sale] = await mySales(app, won.winner);
+  return { ...won, sale: sale as { id: string } };
+}
+
+const confirm = (app: TestApp, sale: { id: string }, party: Party) =>
+  app.http.post(`/api/v1/sales/${sale.id}/confirm`).set(party.auth);
+const fellThrough = (app: TestApp, sale: { id: string }, party: Party, reason: unknown) =>
+  app.http.post(`/api/v1/sales/${sale.id}/fell-through`).set(party.auth).send({ reason });
+
+describe("Sale outcome", () => {
+  it("stays Pending after one party confirms and is Completed once both have", async () => {
+    const app = createTestApp();
+    const { sale, seller, winner } = await givenSale(app);
+
+    app.clock.advanceBy(60 * 1000);
+    const first = await confirm(app, sale, winner).expect(200);
+    expect(first.body).toMatchObject({
+      status: "PENDING",
+      winner: { confirmedAt: app.clock.now().toISOString() },
+      seller: { confirmedAt: null },
+      resolvedAt: null,
+    });
+
+    app.clock.advanceBy(60 * 1000);
+    const second = await confirm(app, sale, await logInAs(app, seller.user)).expect(200);
+    expect(second.body).toMatchObject({
+      status: "COMPLETED",
+      role: "SELLER",
+      seller: { confirmedAt: app.clock.now().toISOString() },
+      winner: { confirmedAt: first.body.winner.confirmedAt },
+      resolvedAt: app.clock.now().toISOString(),
+    });
+    expect(app.saleEvents.map((event) => [event.type, "by" in event ? event.by : null])).toEqual([
+      ["SALE_CREATED", null],
+      ["SALE_CONFIRMED", "WINNER"],
+      ["SALE_COMPLETED", "SELLER"],
+    ]);
+    expect(app.saleEvents.at(-1)).toMatchObject({ sale: { id: sale.id, status: "COMPLETED" } });
+  });
+
+  it("changes nothing when a party confirms twice", async () => {
+    const app = createTestApp();
+    const { sale, winner } = await givenSale(app);
+    const first = await confirm(app, sale, winner).expect(200);
+
+    app.clock.advanceBy(60 * 1000);
+    const again = await confirm(app, sale, winner).expect(200);
+
+    expect(again.body).toEqual(first.body);
+    expect(app.saleEvents.map((event) => event.type)).toEqual(["SALE_CREATED", "SALE_CONFIRMED"]);
+  });
+
+  it("completes exactly once when both parties confirm at the same moment", async () => {
+    const app = createTestApp();
+    const { sale, seller, winner } = await givenSale(app);
+
+    await Promise.all([confirm(app, sale, seller).expect(200), confirm(app, sale, winner).expect(200)]);
+
+    expect((await app.http.get(`/api/v1/sales/${sale.id}`).set(winner.auth).expect(200)).body.status).toBe("COMPLETED");
+    expect(app.saleEvents.filter((event) => event.type === "SALE_COMPLETED")).toHaveLength(1);
+  });
+
+  it("can be marked Fell Through by either party, with a reason, even after they confirmed", async () => {
+    const app = createTestApp();
+    const { sale, seller, winner } = await givenSale(app);
+    await confirm(app, sale, seller).expect(200);
+
+    app.clock.advanceBy(60 * 1000);
+    const response = await fellThrough(app, sale, seller, "  The buyer never came to collect the car.  ").expect(200);
+
+    expect(response.body).toMatchObject({
+      status: "FELL_THROUGH",
+      fellThrough: { by: "SELLER", reason: "The buyer never came to collect the car." },
+      resolvedAt: app.clock.now().toISOString(),
+    });
+    expect((await app.http.get(`/api/v1/sales/${sale.id}`).set(winner.auth).expect(200)).body).toMatchObject({
+      status: "FELL_THROUGH",
+      role: "WINNER",
+      fellThrough: { by: "SELLER" },
+    });
+    expect(app.saleEvents.at(-1)).toEqual({
+      type: "SALE_FELL_THROUGH",
+      sale: expect.objectContaining({ id: sale.id, status: "FELL_THROUGH" }),
+      by: "SELLER",
+      reason: "The buyer never came to collect the car.",
+    });
+  });
+
+  it("lets the Winner mark it Fell Through too", async () => {
+    const app = createTestApp();
+    const { sale, winner } = await givenSale(app);
+
+    const response = await fellThrough(app, sale, winner, "The car was not as described.").expect(200);
+
+    expect(response.body).toMatchObject({ status: "FELL_THROUGH", fellThrough: { by: "WINNER" } });
+  });
+
+  it("requires a reason to mark it Fell Through", async () => {
+    const app = createTestApp();
+    const { sale, winner } = await givenSale(app);
+
+    for (const reason of [undefined, "", "   ", "x".repeat(501)]) {
+      const response = await fellThrough(app, sale, winner, reason).expect(400);
+      expect(response.body.code).toBe("VALIDATION_FAILED");
+    }
+    expect((await app.http.get(`/api/v1/sales/${sale.id}`).set(winner.auth)).body.status).toBe("PENDING");
+  });
+
+  it("is final once Completed or Fell Through", async () => {
+    const app = createTestApp();
+    const first = await givenSale(app);
+    const completed = first.sale;
+    await confirm(app, completed, first.seller).expect(200);
+    await confirm(app, completed, first.winner).expect(200);
+    // The second Auction runs for a day: log the first Winner in again.
+    const { sale: failed, winner: other } = await givenSale(app);
+    const winner = await logInAs(app, first.winner.user);
+    await fellThrough(app, failed, other, "Changed my mind.").expect(200);
+
+    for (const response of [
+      await fellThrough(app, completed, winner, "Too late."),
+      await confirm(app, completed, winner),
+      await confirm(app, failed, other),
+      await fellThrough(app, failed, other, "Again."),
+    ]) {
+      expect(response.status).toBe(409);
+      expect(response.body.code).toBe("SALE_RESOLVED");
+    }
+    expect((await app.http.get(`/api/v1/sales/${completed.id}`).set(winner.auth)).body.status).toBe("COMPLETED");
+    expect((await app.http.get(`/api/v1/sales/${failed.id}`).set(other.auth)).body).toMatchObject({
+      status: "FELL_THROUGH",
+      fellThrough: { reason: "Changed my mind." },
+    });
+  });
+
+  it("is invisible to everyone but its two parties", async () => {
+    const app = createTestApp();
+    const { sale, outbid } = await givenSale(app);
+    const stranger = await signIn(app);
+
+    for (const party of [outbid, stranger]) {
+      for (const response of [
+        await app.http.get(`/api/v1/sales/${sale.id}`).set(party.auth),
+        await confirm(app, sale, party),
+        await fellThrough(app, sale, party, "Not mine."),
+      ]) {
+        expect(response.status).toBe(404);
+        expect(response.body.code).toBe("SALE_NOT_FOUND");
+      }
+    }
+    expect((await app.http.get("/api/v1/sales/not-a-uuid").set(stranger.auth)).status).toBe(404);
+    expect((await app.http.get(`/api/v1/sales/${sale.id}`)).status).toBe(401);
+  });
+});
