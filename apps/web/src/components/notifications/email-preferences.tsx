@@ -15,6 +15,8 @@ export const notificationTypeLabels: Record<NotificationType, string> = {
   NEW_MESSAGE: "New messages",
   SALE_UPDATE: "A Sale changed or needs your action",
   RATING_RECEIVED: "Someone rated you",
+  PLAN_EXPIRING: "Your paid Plan ends in 3 days",
+  PLAN_LAPSED: "Your paid Plan has ended",
 };
 
 /** One switch per notification type: whether it is also emailed. Saved as soon as it changes. */

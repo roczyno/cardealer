@@ -13,8 +13,8 @@ export interface SubscriptionOptions {
 }
 
 /**
- * Stand-in for buying a Plan until Paystack checkout exists (#32): gives the user a Subscription
- * directly, replacing any they had. Replace with the real purchase flow once it lands.
+ * Gives the user a Subscription directly, replacing any they had: the "given" for tests that just need
+ * a Plan. Tests about buying one go through checkout and Paystack's webhook (`buyPlan` in billing.ts).
  *
  *     await givenSubscription(app, seller.user, "PREMIUM");                          // 30 days from now
  *     await givenSubscription(app, seller.user, "STANDARD", { endsAt: inOneHour });  // lapses in an hour

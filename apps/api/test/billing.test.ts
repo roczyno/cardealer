@@ -285,3 +285,213 @@ describe("renewal and upgrade", () => {
     expect(await myPlan(app, ama)).toMatchObject({ plan: "PREMIUM", endsAt: at(app, 60 * DAY) });
   });
 });
+
+describe("callback status and the verify fallback", () => {
+  it("applies the Plan from the server's own check with Paystack when the webhook is late, once", async () => {
+    const app = createTestApp();
+    const ama = await signIn(app);
+    const reference = await startCheckout(app, ama, "PREMIUM");
+    const event = app.paystack.pay(reference);
+    expect((await paymentOf(app, ama, reference)).status).toBe("PENDING");
+
+    const verified = await app.http.post(`/api/v1/billing/payments/${reference}/verify`).set(ama.auth);
+    await deliverWebhook(app, event).expect(200);
+
+    expect(verified.status).toBe(200);
+    expect(verified.body).toMatchObject({ reference, status: "SUCCEEDED", periodEndsAt: at(app, 30 * DAY) });
+    expect(await myPlan(app, ama)).toMatchObject({ plan: "PREMIUM", endsAt: at(app, 30 * DAY) });
+  });
+
+  it("leaves an unpaid Payment pending, and fails a declined one", async () => {
+    const app = createTestApp();
+    const ama = await signIn(app);
+    const reference = await startCheckout(app, ama, "STANDARD");
+
+    const unpaid = await app.http.post(`/api/v1/billing/payments/${reference}/verify`).set(ama.auth).expect(200);
+    app.paystack.decline(reference);
+    const declined = await app.http.post(`/api/v1/billing/payments/${reference}/verify`).set(ama.auth).expect(200);
+
+    expect(unpaid.body.status).toBe("PENDING");
+    expect(declined.body).toMatchObject({ status: "FAILED", failureReason: "Paystack declined the payment." });
+    expect((await myPlan(app, ama)).plan).toBe("FREE");
+  });
+
+  it("checks the amount on the verify path too", async () => {
+    const app = createTestApp();
+    const ama = await signIn(app);
+    const reference = await startCheckout(app, ama, "STANDARD");
+    app.paystack.pay(reference, { amount: 1_500 });
+
+    const verified = await app.http.post(`/api/v1/billing/payments/${reference}/verify`).set(ama.auth).expect(200);
+
+    expect(verified.body.status).toBe("FAILED");
+    expect((await myPlan(app, ama)).plan).toBe("FREE");
+  });
+
+  it("answers 502 when Paystack can't be asked", async () => {
+    const app = createTestApp();
+    const ama = await signIn(app);
+    const reference = await startCheckout(app, ama, "STANDARD");
+    app.paystack.failNext();
+
+    const response = await app.http.post(`/api/v1/billing/payments/${reference}/verify`).set(ama.auth);
+
+    expect(response.status).toBe(502);
+    expect(response.body.code).toBe("PAYMENT_PROVIDER_UNAVAILABLE");
+  });
+
+  it("shows a Payment only to the user who made it", async () => {
+    const app = createTestApp();
+    const ama = await signIn(app);
+    const kofi = await signIn(app);
+    const reference = await startCheckout(app, ama, "STANDARD");
+
+    for (const response of [
+      await app.http.get(`/api/v1/billing/payments/${reference}`).set(kofi.auth),
+      await app.http.post(`/api/v1/billing/payments/${reference}/verify`).set(kofi.auth),
+      await app.http.get("/api/v1/billing/payments/no-such-reference").set(ama.auth),
+    ]) {
+      expect(response.status).toBe(404);
+      expect(response.body.code).toBe("PAYMENT_NOT_FOUND");
+    }
+    expect((await app.http.get("/api/v1/billing/payments").set(kofi.auth).expect(200)).body.items).toEqual([]);
+  });
+
+  it("lists the payment history newest first", async () => {
+    const app = createTestApp();
+    const ama = await signIn(app);
+    const first = await buyPlan(app, ama, "STANDARD");
+    app.clock.advanceBy(HOUR);
+    const fresh = await logInAs(app, ama.user);
+    const second = await startCheckout(app, fresh, "PREMIUM");
+
+    const history = await app.http.get("/api/v1/billing/payments").set(fresh.auth).expect(200);
+
+    expect(history.body.items.map((item: { reference: string; status: string }) => [item.reference, item.status])).toEqual([
+      [second, "PENDING"],
+      [first, "SUCCEEDED"],
+    ]);
+  });
+});
+
+describe("expiry reminder and lapse notice", () => {
+  const notificationsOf = async (app: TestApp, user: Party) =>
+    (await app.http.get("/api/v1/notifications").set((await logInAs(app, user.user)).auth).expect(200)).body.items as Array<{
+      type: string;
+      title: string;
+      body: string;
+      link: string;
+    }>;
+
+  it("reminds the Seller 3 days before the Plan ends, then tells them when it has lapsed", async () => {
+    const app = createTestApp();
+    const ama = await signIn(app);
+    await buyPlan(app, ama, "STANDARD");
+
+    app.clock.advanceBy(27 * DAY - HOUR);
+    await app.jobs.runDue();
+    expect(await notificationsOf(app, ama)).toEqual([]);
+
+    app.clock.advanceBy(HOUR);
+    await app.jobs.runDue();
+    expect(await notificationsOf(app, ama)).toEqual([
+      expect.objectContaining({
+        type: "PLAN_EXPIRING",
+        title: "Your Standard Plan ends on 31 January 2026 at 09:00",
+        body:
+          "Renew it to keep listing up to 5 Auctions at a time. Renewing early adds the new days to the current end " +
+          "date, so you lose nothing.",
+        link: "/billing",
+      }),
+    ]);
+    expect(app.outbox.sent.filter((email) => email.to === ama.user.email).map((email) => email.subject)).toContain(
+      "Your Standard Plan ends on 31 January 2026 at 09:00",
+    );
+
+    app.clock.advanceBy(3 * DAY);
+    await app.jobs.runDue();
+    expect((await notificationsOf(app, ama))[0]).toEqual(
+      expect.objectContaining({
+        type: "PLAN_LAPSED",
+        title: "Your Standard Plan has ended",
+        body:
+          "You're back on the Free Plan: 1 Scheduled or Active Auction at a time. Auctions already running continue " +
+          "to their end. Buy a Plan again to list more.",
+        link: "/billing",
+      }),
+    );
+  });
+
+  it("sends nothing for the old end date after a renewal, only for the new one", async () => {
+    const app = createTestApp();
+    const ama = await signIn(app);
+    await buyPlan(app, ama, "STANDARD");
+    app.clock.advanceBy(10 * DAY);
+    await buyPlan(app, await logInAs(app, ama.user), "STANDARD");
+
+    app.clock.advanceBy(25 * DAY);
+    await app.jobs.runDue();
+    expect(await notificationsOf(app, ama)).toEqual([]);
+
+    app.clock.advanceBy(23 * DAY);
+    await app.jobs.runDue();
+    expect((await notificationsOf(app, ama)).map((item) => item.title)).toEqual([
+      "Your Standard Plan ends on 2 March 2026 at 09:00",
+    ]);
+  });
+
+  it("catches up on reminders and lapse notices whose jobs were lost, once each", async () => {
+    const app = createTestApp();
+    const ama = await signIn(app);
+    const kofi = await signIn(app);
+    await givenSubscription(app, ama.user, "PREMIUM", { endsAt: new Date(app.clock.now().getTime() + 2 * DAY) });
+    await givenSubscription(app, kofi.user, "STANDARD", {
+      startsAt: new Date(app.clock.now().getTime() - 30 * DAY),
+      endsAt: new Date(app.clock.now().getTime() - HOUR),
+    });
+
+    await app.jobs.runScheduled();
+    await app.jobs.runScheduled();
+    await app.jobs.runDue();
+
+    expect((await notificationsOf(app, ama)).map((item) => item.type)).toEqual(["PLAN_EXPIRING"]);
+    expect((await notificationsOf(app, kofi)).map((item) => item.type)).toEqual(["PLAN_LAPSED"]);
+  });
+});
+
+describe("the fake Paystack checkout page (tests, Playwright, local development)", () => {
+  it("pays through the page: Paystack's signed webhook applies the Plan and the browser returns to the callback", async () => {
+    const app = createTestApp({ env: { WEB_APP_URL: "https://cardealer.example" } });
+    const ama = await signIn(app);
+    const { authorizationUrl, reference } = (await checkout(app, ama, "STANDARD").expect(201)).body as {
+      authorizationUrl: string;
+      reference: string;
+    };
+    const path = new URL(authorizationUrl).pathname;
+
+    const page = await app.http.get(path).expect(200);
+    const paid = await app.http.post(path).type("form").send({ outcome: "pay" });
+
+    expect(page.text).toContain("Pay GH₵150.00");
+    expect(paid.status).toBe(303);
+    expect(paid.headers.location).toBe(
+      `https://cardealer.example/billing/callback?trxref=${reference}&reference=${reference}`,
+    );
+    expect((await myPlan(app, ama)).plan).toBe("STANDARD");
+  });
+
+  it("declines through the page: nothing is applied and the verify call fails the Payment", async () => {
+    const app = createTestApp();
+    const ama = await signIn(app);
+    const { authorizationUrl, reference } = (await checkout(app, ama, "PREMIUM").expect(201)).body as {
+      authorizationUrl: string;
+      reference: string;
+    };
+
+    await app.http.post(new URL(authorizationUrl).pathname).type("form").send({ outcome: "decline" }).expect(303);
+
+    const verified = await app.http.post(`/api/v1/billing/payments/${reference}/verify`).set(ama.auth).expect(200);
+    expect(verified.body.status).toBe("FAILED");
+    expect((await myPlan(app, ama)).plan).toBe("FREE");
+  });
+});
