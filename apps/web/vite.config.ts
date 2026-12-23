@@ -10,8 +10,9 @@ if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
 
 const apiPort = Number(process.env.API_PORT ?? 41000);
 const webPort = Number(process.env.WEB_PORT ?? 41001);
-// In development the browser talks to the web origin and Vite forwards /api to the API.
-const proxy = { "/api": { target: `http://localhost:${apiPort}`, changeOrigin: false } };
+// In development the browser talks to the web origin and Vite forwards /api to the API, WebSockets
+// included (Socket.IO lives at /api/v1/socket.io).
+const proxy = { "/api": { target: `http://localhost:${apiPort}`, changeOrigin: false, ws: true } };
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],

@@ -21,14 +21,20 @@ function publish(next: SessionState) {
   for (const listener of listeners) listener();
 }
 
-const subscribe = (listener: () => void) => {
+/** Calls `listener` whenever the session changes (log in, log out, refresh). Returns the unsubscribe. */
+export const subscribeToSession = (listener: () => void) => {
   listeners.add(listener);
-  return () => listeners.delete(listener);
+  return () => {
+    listeners.delete(listener);
+  };
 };
+
+/** The current session, outside React. */
+export const getSession = (): SessionState => state;
 
 /** The current session. Components re-render when it changes. */
 export function useSession(): SessionState {
-  return useSyncExternalStore(subscribe, () => state);
+  return useSyncExternalStore(subscribeToSession, () => state);
 }
 
 export const getAccessToken = () => accessToken;
