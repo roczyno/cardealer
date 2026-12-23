@@ -28,8 +28,8 @@ export function useInbox(auctionId?: string) {
 }
 
 /**
- * Unread messages in total, for the header badge. Polled (and refetched on focus) until per-user
- * real-time rooms exist (#28); Conversation pages refresh it whenever messages arrive or are read.
+ * Unread messages in total, for the header badge. Kept live by the user's room (MESSAGES_UNREAD, see
+ * `useUserLive`), which also refetches it after every reconnect.
  */
 export function useUnreadMessageCount() {
   const session = useSession();
@@ -37,7 +37,6 @@ export function useUnreadMessageCount() {
     queryKey: conversationKeys.unread,
     queryFn: async () => (await unwrap(api.GET("/api/v1/conversations/unread-count"))).unreadTotal,
     enabled: session.status === "signed-in",
-    refetchInterval: 60_000,
   });
 }
 

@@ -1,9 +1,11 @@
-import { Handshake, Menu, MessageCircle, UserRound, X } from "lucide-react";
+import { Bell, Handshake, Menu, MessageCircle, UserRound, X } from "lucide-react";
 import { useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router";
 import { useLogout } from "@/api/auth";
 import { useUnreadMessageCount } from "@/api/conversations";
+import { useNotificationUnreadCount } from "@/api/notifications";
 import { useSession } from "@/auth/session";
+import { useUserLive } from "@/realtime/use-user-live";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Logo } from "./logo";
@@ -19,7 +21,19 @@ const navLinkClass = ({ isActive }: { isActive: boolean }) =>
     isActive && "text-brand-ink",
   );
 
-/** "Messages", with the number of unread messages. */
+function UnreadBadge({ count }: { count: number }) {
+  if (count <= 0) return null;
+  return (
+    <span
+      className="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1.5 text-xs font-semibold text-accent-foreground"
+      aria-hidden
+    >
+      {count > 99 ? "99+" : count}
+    </span>
+  );
+}
+
+/** "Messages", with the number of unread messages (live through the user's room). */
 function MessagesLink({ mobile }: { mobile: boolean }) {
   const unread = useUnreadMessageCount().data ?? 0;
   return (
@@ -27,17 +41,39 @@ function MessagesLink({ mobile }: { mobile: boolean }) {
       <NavLink to="/conversations" aria-label={unread > 0 ? `Messages, ${unread} unread` : "Messages"}>
         <MessageCircle aria-hidden />
         Messages
-        {unread > 0 && (
-          <span
-            className="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1.5 text-xs font-semibold text-accent-foreground"
-            aria-hidden
-          >
-            {unread > 99 ? "99+" : unread}
-          </span>
+        <UnreadBadge count={unread} />
+      </NavLink>
+    </Button>
+  );
+}
+
+/** The notification centre, with the number of unread notifications (live through the user's room). */
+function NotificationsLink({ mobile }: { mobile: boolean }) {
+  const unread = useNotificationUnreadCount().data ?? 0;
+  const label = unread > 0 ? `Notifications, ${unread} unread` : "Notifications";
+  return (
+    <Button variant={mobile ? "outline" : "ghost"} size={mobile ? "default" : "icon"} className="relative" asChild>
+      <NavLink to="/notifications" aria-label={label} title="Notifications">
+        <Bell aria-hidden />
+        {mobile ? "Notifications" : null}
+        {mobile ? (
+          <UnreadBadge count={unread} />
+        ) : (
+          unread > 0 && (
+            <span className="absolute -right-1 -top-1">
+              <UnreadBadge count={unread} />
+            </span>
+          )
         )}
       </NavLink>
     </Button>
   );
+}
+
+/** Keeps the signed-in user's badges and notifications live (follows `user:<id>`). Renders nothing. */
+function UserLive() {
+  useUserLive();
+  return null;
 }
 
 /** Log in / sign up for visitors; the account link and log out for signed-in users. Nothing while restoring. */
@@ -60,6 +96,7 @@ function SessionActions({ mobile = false }: { mobile?: boolean }) {
   }
   return (
     <>
+      <NotificationsLink mobile={mobile} />
       <MessagesLink mobile={mobile} />
       <Button variant={mobile ? "outline" : "ghost"} asChild>
         <NavLink to="/sales">
@@ -96,6 +133,7 @@ export function SiteHeader() {
 
   return (
     <header className="sticky top-0 z-40 border-b bg-background/90 backdrop-blur">
+      <UserLive />
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4">
         <Logo />
 
