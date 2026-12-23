@@ -185,4 +185,69 @@ describe("ask about this car", () => {
     expect(response.status).toBe(200);
     expect(response.body).toMatchObject({ outcome: "NOT_IN_AUCTION", sources: { fields: [], photos: [] }, askSeller: true });
   });
+
+  it("shows the model the Auction's photos, in order, and names the photos an answer used", async () => {
+    const app = createTestApp();
+    const seller = await signIn(app);
+    const photoIds = [
+      ...(await uploadPhotos(app, seller, 2, { contentType: "image/jpeg", size: 300 })),
+      ...(await uploadPhotos(app, seller, 1, { contentType: "image/png", size: 200 })),
+    ];
+    const { auction } = await createAuction(app, { seller, input: { photoIds } });
+    const view = (await app.http.get(`/api/v1/auctions/${auction.id}`)).body as { photos: Array<{ id: string; url: string }> };
+    const kofi = await signIn(app);
+    app.ai.replyWith(reply({ answer: "Photo 3 shows the rear: no visible dents.", fields: [], photos: [3, 3, 9] }));
+
+    const response = await ask(app, kofi, auction.id, "Any dents at the back?");
+
+    expect(response.body).toMatchObject({
+      outcome: "ANSWERED",
+      sources: { fields: [], photos: [{ ...view.photos[2], number: 3 }] },
+      askSeller: false,
+    });
+    const content = app.ai.lastRequest?.content ?? [];
+    const images = content.filter((block) => block.type === "image");
+    expect(images).toEqual([
+      { type: "image", source: { kind: "base64", mediaType: "image/jpeg", data: Buffer.alloc(300, 1).toString("base64") } },
+      { type: "image", source: { kind: "base64", mediaType: "image/jpeg", data: Buffer.alloc(300, 1).toString("base64") } },
+      { type: "image", source: { kind: "base64", mediaType: "image/png", data: Buffer.alloc(200, 1).toString("base64") } },
+    ]);
+    expect(content.slice(0, 3)).toEqual(images);
+    const recorded = content.find((block) => block.type === "text" && block.text.includes("MILEAGE:"));
+    expect(recorded).toMatchObject({ text: expect.stringContaining("The images above are, in order: Photo 1, Photo 2, Photo 3.") });
+  });
+
+  it("sends at most 8 photos with a question", async () => {
+    const app = createTestApp();
+    const seller = await signIn(app);
+    const photoIds = await uploadPhotos(app, seller, 10, { size: 64 });
+    const { auction } = await createAuction(app, { seller, input: { photoIds } });
+    const kofi = await signIn(app);
+    app.ai.replyWith(reply({ fields: ["MILEAGE"], photos: [9] }));
+
+    const response = await ask(app, kofi, auction.id, "How many km?");
+
+    expect(response.body.sources).toEqual({ fields: ["MILEAGE"], photos: [] });
+    expect(app.ai.lastRequest?.content.filter((block) => block.type === "image")).toHaveLength(8);
+  });
+
+  it("leaves out a photo storage can't provide, and never cites it", async () => {
+    const app = createTestApp();
+    const seller = await signIn(app);
+    const photoIds = await uploadPhotos(app, seller, 3, { size: 64 });
+    const { auction } = await createAuction(app, { seller, input: { photoIds } });
+    const [, lost] = [...app.storage.objects.keys()];
+    app.storage.objects.delete(lost!);
+    const kofi = await signIn(app);
+    app.ai.replyWith(reply({ fields: [], photos: [2, 3] }));
+
+    const response = await ask(app, kofi, auction.id, "What colour are the seats?");
+
+    expect(response.body.sources.photos.map((photo: { number: number }) => photo.number)).toEqual([3]);
+    const content = app.ai.lastRequest?.content ?? [];
+    expect(content.filter((block) => block.type === "image")).toHaveLength(2);
+    expect(content.find((block) => block.type === "text" && block.text.includes("MILEAGE:"))).toMatchObject({
+      text: expect.stringContaining("the Auction has 3. The images above are, in order: Photo 1, Photo 3."),
+    });
+  });
 });

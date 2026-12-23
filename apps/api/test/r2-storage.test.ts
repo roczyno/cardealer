@@ -14,6 +14,7 @@ interface Received {
 interface Reply {
   status: number;
   headers?: Record<string, string>;
+  body?: Buffer;
 }
 
 let server: Server | undefined;
@@ -24,7 +25,7 @@ async function fakeR2(reply: Reply) {
   server = createServer((req, res) => {
     received.push({ method: req.method, url: req.url, headers: req.headers });
     req.resume();
-    req.on("end", () => res.writeHead(reply.status, reply.headers ?? {}).end());
+    req.on("end", () => res.writeHead(reply.status, reply.headers ?? {}).end(reply.body));
   });
   await new Promise<void>((resolve) => server?.listen(0, "127.0.0.1", resolve));
   const { port } = server.address() as AddressInfo;
@@ -77,6 +78,28 @@ describe("R2 storage", () => {
     const storage = new R2Storage({ ...credentials, endpoint: r2.endpoint, publicUrl: "https://photos.example" });
 
     expect(await storage.head("photos/missing.jpg")).toBeNull();
+  });
+
+  it("reads an object's bytes with a signed GET, null when missing", async () => {
+    const bytes = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+    const r2 = await fakeR2({ status: 200, headers: { "Content-Type": "image/jpeg" }, body: bytes });
+    const storage = new R2Storage({ ...credentials, endpoint: r2.endpoint, publicUrl: "https://photos.example" });
+
+    const object = await storage.read("photos/abc.jpg");
+
+    expect(object?.contentType).toBe("image/jpeg");
+    expect(Buffer.from(object?.bytes ?? [])).toEqual(bytes);
+    expect(r2.received).toEqual([
+      expect.objectContaining({
+        method: "GET",
+        url: "/cardealer-photos/photos/abc.jpg",
+        headers: expect.objectContaining({ authorization: expect.stringMatching(/^AWS4-HMAC-SHA256 /) }),
+      }),
+    ]);
+    server?.close();
+    const missing = await fakeR2({ status: 404 });
+    const empty = new R2Storage({ ...credentials, endpoint: missing.endpoint, publicUrl: "https://photos.example" });
+    expect(await empty.read("photos/missing.jpg")).toBeNull();
   });
 
   it("deletes an object with a signed DELETE, and fails when R2 errors", async () => {

@@ -223,6 +223,29 @@ export function resolveAuctionAnswer(
 }
 
 /**
+ * Reads the photos to send (in order, numbered by their position) from storage and base64-encodes them,
+ * so the model sees them even where storage isn't public (in-memory storage in development and tests).
+ * A photo that can't be read or is too large is left out, and the input says which ones were sent.
+ */
+async function questionPhotos(deps: Dependencies, photos: Array<{ key: string }>): Promise<QuestionPhoto[]> {
+  const read = await Promise.all(
+    photos.map(async ({ key }, index): Promise<QuestionPhoto | null> => {
+      const object = await deps.storage.read(key).catch((error: unknown) => {
+        deps.logger.warn({ err: error, key }, "Could not read a photo for Ask about this car");
+        return null;
+      });
+      if (!object || !PHOTO_MEDIA_TYPES.includes(object.contentType) || object.bytes.length > MAX_PHOTO_BYTES) return null;
+      return {
+        number: index + 1,
+        mediaType: object.contentType as AiImageMediaType,
+        data: Buffer.from(object.bytes).toString("base64"),
+      };
+    }),
+  );
+  return read.filter((photo) => photo !== null);
+}
+
+/**
  * Asks one question about an Auction for a user: one AI call (counts against their quota). A refusal by
  * the model is answered like a question the Auction can't answer: ask the Seller.
  */
@@ -238,7 +261,8 @@ export async function askAboutAuction(
     throw new AppError(403, AskAboutAuctionErrorCode.OwnAuction, "You can't ask about your own Auction.");
   }
   const now = deps.clock.now();
-  const context: AuctionQuestionContext = { auction: toAuctionView(row, now, deps), photos: [], now };
+  const photos = await questionPhotos(deps, row.photos.slice(0, MAX_PHOTOS_PER_QUESTION));
+  const context: AuctionQuestionContext = { auction: toAuctionView(row, now, deps), photos, now };
 
   let reply: AuctionQuestionReply;
   try {
@@ -252,5 +276,3 @@ export async function askAboutAuction(
   }
   return resolveAuctionAnswer(reply, context, question);
 }
-
-export { MAX_PHOTO_BYTES, PHOTO_MEDIA_TYPES };

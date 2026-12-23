@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import express, { Router, type Request } from "express";
-import type { ObjectStorage, PresignedUpload, StoredObject } from "../../ports/object-storage.ts";
+import type { ObjectStorage, PresignedUpload, StoredObject, StoredObjectContent } from "../../ports/object-storage.ts";
 import type { Clock } from "../../ports/clock.ts";
 
 interface Grant {
@@ -37,6 +37,11 @@ export class InMemoryStorage implements ObjectStorage {
   async head(key: string): Promise<StoredObject | null> {
     const object = this.objects.get(key);
     return object ? { contentType: object.contentType, size: object.size } : null;
+  }
+
+  async read(key: string): Promise<StoredObjectContent | null> {
+    const object = this.objects.get(key);
+    return object ? { contentType: object.contentType, bytes: object.bytes } : null;
   }
 
   async delete(key: string): Promise<void> {
