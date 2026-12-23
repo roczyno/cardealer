@@ -47,6 +47,17 @@ const SettingsSchema = z.object({
    * (e.g. the web host proxying /api); "none" allows a cross-site API but relies on third-party cookies.
    */
   REFRESH_COOKIE_SAME_SITE: z.enum(["strict", "lax", "none"]).default("strict"),
+  /**
+   * Cloudflare R2 bucket for photos (set all five, or none). Without them, outside production, photos are
+   * kept in memory and served by the API itself. The bucket needs public read access at R2_PUBLIC_URL and a
+   * CORS rule allowing PUT with Content-Type from the web app's origin.
+   */
+  R2_ACCOUNT_ID: z.string().min(1).optional(),
+  R2_ACCESS_KEY_ID: z.string().min(1).optional(),
+  R2_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+  R2_BUCKET: z.string().min(1).optional(),
+  /** Public origin of the bucket (r2.dev subdomain or custom domain) where photos are viewed. */
+  R2_PUBLIC_URL: z.url({ protocol: /^https?$/ }).optional(),
   /** Shortest Auction allowed, from its start to its end. */
   AUCTION_MIN_DURATION_MINUTES: z.coerce.number().int().min(1).default(60),
   /** Longest Auction allowed, from its start to its end. */
@@ -59,14 +70,20 @@ const SettingsSchema = z.object({
   PLAN_DURATION_DAYS: z.coerce.number().int().min(1).max(366).default(30),
 });
 
+const R2_SETTINGS = ["R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET", "R2_PUBLIC_URL"] as const;
+
 const ConfigSchema = SettingsSchema
   .superRefine((config, ctx) => {
     if (config.NODE_ENV === "production") {
       if (config.DISABLE_RATE_LIMITS) {
         ctx.addIssue({ code: "custom", path: ["DISABLE_RATE_LIMITS"], message: "cannot be used in production" });
       }
-      for (const variable of ["WEB_APP_URL", "RESEND_API_KEY", "EMAIL_FROM", "JWT_SECRET"] as const) {
+      for (const variable of ["WEB_APP_URL", "RESEND_API_KEY", "EMAIL_FROM", "JWT_SECRET", ...R2_SETTINGS] as const) {
         if (!config[variable]) ctx.addIssue({ code: "custom", path: [variable], message: "is required in production" });
+      }
+    } else if (R2_SETTINGS.some((variable) => config[variable])) {
+      for (const variable of R2_SETTINGS) {
+        if (!config[variable]) ctx.addIssue({ code: "custom", path: [variable], message: "is missing: set every R2 setting, or none" });
       }
     }
     if (config.AUCTION_MIN_DURATION_MINUTES >= config.AUCTION_MAX_DURATION_DAYS * 24 * 60) {
@@ -77,8 +94,19 @@ const ConfigSchema = SettingsSchema
       });
     }
   })
-  .transform(({ WEB_APP_URL, EMAIL_FROM, JWT_SECRET, ...config }) => ({
+  .transform(({ WEB_APP_URL, EMAIL_FROM, JWT_SECRET, R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET, R2_PUBLIC_URL, ...config }) => ({
     ...config,
+    /** Photo storage in Cloudflare R2; null means in-memory storage (never in production). */
+    r2:
+      R2_ACCOUNT_ID && R2_ACCESS_KEY_ID && R2_SECRET_ACCESS_KEY && R2_BUCKET && R2_PUBLIC_URL
+        ? {
+            endpoint: `https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
+            accessKeyId: R2_ACCESS_KEY_ID,
+            secretAccessKey: R2_SECRET_ACCESS_KEY,
+            bucket: R2_BUCKET,
+            publicUrl: R2_PUBLIC_URL,
+          }
+        : null,
     JWT_SECRET: JWT_SECRET ?? randomBytes(32).toString("base64url"),
     WEB_APP_URL: (WEB_APP_URL ?? config.CORS_ORIGINS[0] ?? "http://localhost:5173").replace(/\/+$/, ""),
     EMAIL_FROM: EMAIL_FROM ?? "CarDealer <onboarding@resend.dev>",

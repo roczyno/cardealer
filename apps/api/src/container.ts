@@ -3,6 +3,7 @@ import { ConsoleEmailSender } from "./adapters/email/console-email-sender.ts";
 import { RecordingEmailOutbox } from "./adapters/email/recording-email-outbox.ts";
 import { ResendEmailSender } from "./adapters/email/resend-email-sender.ts";
 import { InMemoryStorage } from "./adapters/storage/in-memory-storage.ts";
+import { R2Storage } from "./adapters/storage/r2-storage.ts";
 import type { Config } from "./config.ts";
 import { createDatabaseClient, type Database } from "./db/client.ts";
 import { createLogger, type Logger } from "./logger.ts";
@@ -34,7 +35,7 @@ export function buildContainer(config: Config, overrides: Partial<Omit<Dependenc
     db: overrides.db ?? createDatabaseClient(config.DATABASE_URL),
     email: overrides.email ?? emailSender(config, logger),
     clock,
-    storage: overrides.storage ?? objectStorage(clock),
+    storage: overrides.storage ?? objectStorage(config, clock),
   };
 }
 
@@ -48,6 +49,8 @@ function emailSender(config: Config, logger: Logger): EmailSender {
 /** Where `InMemoryStorage` is served (see `createApp`). */
 export const IN_MEMORY_STORAGE_PATH = "/api/v1/__storage__";
 
-function objectStorage(clock: Clock): ObjectStorage {
+/** R2 when configured (always in production); otherwise in memory, served by the API itself. */
+function objectStorage(config: Config, clock: Clock): ObjectStorage {
+  if (config.r2) return new R2Storage(config.r2);
   return new InMemoryStorage({ clock, basePath: IN_MEMORY_STORAGE_PATH });
 }
