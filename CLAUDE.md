@@ -16,11 +16,14 @@ pnpm e2e                # Playwright: starts its own API + web on API_PORT+2 / W
 pnpm generate           # contracts -> packages/contracts/openapi.json -> apps/web/src/api/schema.gen.ts
 pnpm generate:check     # CI freshness check: fails if generated files are stale
 pnpm --filter @cardealer/api db:migrate --name <change>   # create + apply a migration after editing schema.prisma
+pnpm db:seed            # sample users (verified, unverified, Google-only, Admin; password "sample-password"); re-runnable
+pnpm admin:create --email <email> [--first-name X --last-name Y]   # promote or create an Admin (the only way to get the ADMIN role)
 ```
 
 - Layout: `apps/api` (Express, Prisma), `apps/web` (React/Vite), `packages/contracts` (zod schemas + OpenAPI paths), `packages/tsconfig`, `packages/eslint-config`.
 - API runs TypeScript natively on Node (no build step): relative imports end in `.ts`, no enums/parameter properties/namespaces (`erasableSyntaxOnly`).
 - API tests go through HTTP only: `createTestApp()` in `apps/api/test/support/test-app.ts` builds the real app via the composition root with a recording email outbox, controllable clock and captured logs. Each vitest worker gets its own database copied from the migrated `TEST_DATABASE_URL` template; tables are truncated before every test.
+- Operator commands live in `apps/api/src/cli/` (`runCommand` in `command.ts`); tests run them as processes via `runCli()` in `test/support/cli.ts`.
 - Test-only API routes live in `apps/api/src/modules/testing/` under `/api/v1/__test__`, mounted only when `NODE_ENV=test`.
 - Conventions for adding endpoints, ports/adapters and migrations: see `README.md#development`.
 
