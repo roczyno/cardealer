@@ -18,6 +18,7 @@ import { registerRatingPaths } from "./ratings.ts";
 import { registerSalePaths } from "./sales.ts";
 import { registerSearchPaths } from "./search.ts";
 import { registerSessionPaths } from "./sessions.ts";
+import { registerWatchlistPaths } from "./watchlist.ts";
 
 /**
  * One line per feature module. Each module registers its own paths next to its schemas.
@@ -43,6 +44,7 @@ const pathRegistrars: Array<(registry: OpenAPIRegistry) => void> = [
   registerSearchPaths,
   registerRatingPaths,
   registerAskAboutCarPaths,
+  registerWatchlistPaths,
 ];
 
 export function buildOpenApiDocument() {
