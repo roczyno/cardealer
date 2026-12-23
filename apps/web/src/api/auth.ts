@@ -1,6 +1,7 @@
 import type { LoginRequest, RegisterRequest } from "@cardealer/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { clearSession, setSession } from "@/auth/session";
+import { accountKeys } from "./account";
 import { api, ApiError, unwrap } from "./client";
 
 export const authKeys = {
@@ -24,9 +25,15 @@ export function useResendVerification() {
  * once per token (StrictMode remounts and re-renders share the cached result).
  */
 export function useVerifyEmail(token: string) {
+  const queryClient = useQueryClient();
   return useQuery({
     queryKey: authKeys.verifyEmail(token),
-    queryFn: () => unwrap(api.POST("/api/v1/auth/verify-email", { body: { token } })),
+    queryFn: async () => {
+      const result = await unwrap(api.POST("/api/v1/auth/verify-email", { body: { token } }));
+      // A signed-in user's verified flag (and the site-wide banner) catches up straight away.
+      void queryClient.invalidateQueries({ queryKey: accountKeys.profile });
+      return result;
+    },
     enabled: token.length > 0,
     retry: false,
     staleTime: Infinity,
