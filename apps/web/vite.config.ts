@@ -8,6 +8,9 @@ import { defineConfig } from "vite";
 const rootEnv = new URL("../../.env", import.meta.url);
 if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
 
+// Vercel builds tag the web app's Sentry events with the commit unless a release is given.
+process.env.VITE_SENTRY_RELEASE ??= process.env.VERCEL_GIT_COMMIT_SHA;
+
 const apiPort = Number(process.env.API_PORT ?? 41000);
 const webPort = Number(process.env.WEB_PORT ?? 41001);
 // In development the browser talks to the web origin and Vite forwards /api to the API, WebSockets

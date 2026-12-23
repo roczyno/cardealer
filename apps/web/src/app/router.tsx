@@ -15,6 +15,7 @@ import { MyAuctionsPage } from "@/pages/my-auctions-page";
 import { MyBidsPage } from "@/pages/my-bids-page";
 import { NotFoundPage } from "@/pages/not-found-page";
 import { ProfilePage } from "@/pages/profile-page";
+import { RouteErrorPage } from "@/pages/route-error-page";
 import { ResetPasswordPage } from "@/pages/reset-password-page";
 import { SellPage } from "@/pages/sell-page";
 import { SalePage } from "@/pages/sale-page";
@@ -29,6 +30,8 @@ import { VerifyEmailPage } from "@/pages/verify-email-page";
 export const router = createBrowserRouter([
   {
     element: <RootLayout />,
+    // A page that crashes while rendering: reported, and replaced by a way out.
+    errorElement: <RouteErrorPage />,
     children: [
       { index: true, element: <HomePage /> },
       {

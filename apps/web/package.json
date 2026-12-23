@@ -16,6 +16,7 @@
     "@cardealer/contracts": "workspace:*",
     "@fontsource/poppins": "5.3.1",
     "@hookform/resolvers": "7.0.26",
+    "@sentry/react": "11.29.0",
     "@tanstack/react-query": "5.108.9",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
@@ -30,6 +31,7 @@
     "tailwind-merge": "3.7.3"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@cardealer/eslint-config": "workspace:*",
     "@cardealer/tsconfig": "workspace:*",
     "@playwright/test": "1.66.1",
