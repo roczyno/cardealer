@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { z } from "zod";
 
 const LogLevel = z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]);
@@ -33,19 +34,34 @@ const ConfigSchema = z
     EMAIL_FROM: z.string().min(3).optional(),
     /** Turns rate limiting off. Only for end-to-end test servers, whose database outlives a run; refused in production. */
     DISABLE_RATE_LIMITS: z.stringbool().default(false),
+    /**
+     * Secret that signs access tokens (HS256), at least 32 characters. Required in production; elsewhere a
+     * random one is generated at startup (so restarting the API ends access tokens, and the web app refreshes).
+     */
+    JWT_SECRET: z.string().min(32, "must be at least 32 characters").optional(),
+    /** Lifetime of an access token. */
+    ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().min(60).max(24 * 60 * 60).default(15 * 60),
+    /** Lifetime of each refresh token; refreshing issues a new one, so a session lasts while it is used. */
+    REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+    /**
+     * SameSite attribute of the refresh cookie. "strict" needs the web app and the API on the same site
+     * (e.g. the web host proxying /api); "none" allows a cross-site API but relies on third-party cookies.
+     */
+    REFRESH_COOKIE_SAME_SITE: z.enum(["strict", "lax", "none"]).default("strict"),
   })
   .superRefine((config, ctx) => {
     if (config.NODE_ENV === "production") {
       if (config.DISABLE_RATE_LIMITS) {
         ctx.addIssue({ code: "custom", path: ["DISABLE_RATE_LIMITS"], message: "cannot be used in production" });
       }
-      for (const variable of ["WEB_APP_URL", "RESEND_API_KEY", "EMAIL_FROM"] as const) {
+      for (const variable of ["WEB_APP_URL", "RESEND_API_KEY", "EMAIL_FROM", "JWT_SECRET"] as const) {
         if (!config[variable]) ctx.addIssue({ code: "custom", path: [variable], message: "is required in production" });
       }
     }
   })
-  .transform(({ WEB_APP_URL, EMAIL_FROM, ...config }) => ({
+  .transform(({ WEB_APP_URL, EMAIL_FROM, JWT_SECRET, ...config }) => ({
     ...config,
+    JWT_SECRET: JWT_SECRET ?? randomBytes(32).toString("base64url"),
     WEB_APP_URL: (WEB_APP_URL ?? config.CORS_ORIGINS[0] ?? "http://localhost:5173").replace(/\/+$/, ""),
     EMAIL_FROM: EMAIL_FROM ?? "CarDealer <onboarding@resend.dev>",
   }));

@@ -1,16 +1,23 @@
 import {
+  LoginRequestSchema,
+  REFRESH_COOKIE_NAME,
+  REFRESH_PATH,
   RegisterRequestSchema,
   ResendVerificationRequestSchema,
   VerifyEmailRequestSchema,
   type AcceptedResponse,
   type VerifyEmailResponse,
 } from "@cardealer/contracts";
-import { Router, type Request } from "express";
+import { Router, type CookieOptions, type Request, type Response } from "express";
 import type { Dependencies } from "../../container.ts";
+import { AppError } from "../../http/errors.ts";
 import { createRateLimiter, type RateLimitRule } from "../../http/rate-limit.ts";
+import { authGuards, currentUser } from "./authenticate.ts";
 import { registrationService } from "./registration.ts";
+import { sessionExpired, sessionService, type IssuedSession } from "./sessions.ts";
 
-const HOUR = 60 * 60 * 1000;
+const MINUTE = 60 * 1000;
+const HOUR = 60 * MINUTE;
 
 /**
  * Per-IP limits are generous because many people share one IP (mobile carrier NAT);
@@ -21,6 +28,11 @@ export const authRateLimits = {
   registerPerEmail: { name: "register:email", limit: 5, windowMs: HOUR },
   resendPerIp: { name: "resend-verification:ip", limit: 20, windowMs: HOUR },
   resendPerEmail: { name: "resend-verification:email", limit: 5, windowMs: HOUR },
+  loginPerIp: { name: "login:ip", limit: 100, windowMs: HOUR },
+  /** Slows password guessing against one account. */
+  loginPerEmail: { name: "login:email", limit: 10, windowMs: 15 * MINUTE },
+  /** A tab refreshes about every 15 minutes; this only stops floods. */
+  refreshPerIp: { name: "refresh:ip", limit: 300, windowMs: HOUR },
 } satisfies Record<string, RateLimitRule>;
 
 // Identical for every outcome, so the response never reveals whether an email is registered.
@@ -33,10 +45,37 @@ const RESEND_ACCEPTED: AcceptedResponse = {
 
 const clientIp = (req: Request) => req.ip ?? "unknown";
 
+/** The value of one cookie from the Cookie header. */
+function readCookie(req: Request, name: string): string | undefined {
+  for (const pair of (req.get("cookie") ?? "").split(";")) {
+    const separator = pair.indexOf("=");
+    if (separator > 0 && pair.slice(0, separator).trim() === name) return decodeURIComponent(pair.slice(separator + 1).trim());
+  }
+  return undefined;
+}
+
 export function authRoutes(deps: Dependencies): Router {
   const router = Router();
   const limiter = createRateLimiter(deps);
   const registration = registrationService(deps);
+  const sessions = sessionService(deps);
+  const auth = authGuards(deps);
+
+  // The refresh token is only ever sent to the refresh endpoint, and is unreadable by scripts.
+  const refreshCookie: CookieOptions = {
+    httpOnly: true,
+    secure: true,
+    sameSite: deps.config.REFRESH_COOKIE_SAME_SITE,
+    path: REFRESH_PATH,
+  };
+  function sendSession(res: Response, session: IssuedSession) {
+    res.cookie(REFRESH_COOKIE_NAME, session.refreshToken, {
+      ...refreshCookie,
+      maxAge: session.refreshTokenExpiresAt.getTime() - deps.clock.now().getTime(),
+    });
+    res.set("Cache-Control", "no-store").json(session.body);
+  }
+  const clearRefreshCookie = (res: Response) => res.clearCookie(REFRESH_COOKIE_NAME, refreshCookie);
 
   router.post("/auth/register", async (req, res) => {
     await limiter.hit(authRateLimits.registerPerIp, clientIp(req));
@@ -58,6 +97,36 @@ export function authRoutes(deps: Dependencies): Router {
     await limiter.hit(authRateLimits.resendPerEmail, email);
     await registration.resendVerification(email);
     res.status(202).json(RESEND_ACCEPTED);
+  });
+
+  router.post("/auth/login", async (req, res) => {
+    await limiter.hit(authRateLimits.loginPerIp, clientIp(req));
+    const { email, password } = LoginRequestSchema.parse(req.body);
+    await limiter.hit(authRateLimits.loginPerEmail, email);
+    sendSession(res, await sessions.login(email, password));
+  });
+
+  router.post(REFRESH_PATH.replace("/api/v1", ""), async (req, res) => {
+    await limiter.hit(authRateLimits.refreshPerIp, clientIp(req));
+    const token = readCookie(req, REFRESH_COOKIE_NAME);
+    try {
+      if (!token) throw sessionExpired();
+      sendSession(res, await sessions.refresh(token));
+    } catch (error) {
+      // Only a refused token clears the cookie; a transient failure must not sign the user out.
+      if (error instanceof AppError && error.status === 401) clearRefreshCookie(res);
+      throw error;
+    }
+  });
+
+  router.post("/auth/logout", auth.requireAuth, async (req, res) => {
+    await sessions.revoke(currentUser(req).sessionId, "LOGOUT");
+    clearRefreshCookie(res).status(204).end();
+  });
+
+  router.post("/auth/logout-everywhere", auth.requireAuth, async (req, res) => {
+    await sessions.revokeAll(currentUser(req).id, "LOGOUT_EVERYWHERE");
+    clearRefreshCookie(res).status(204).end();
   });
 
   return router;
