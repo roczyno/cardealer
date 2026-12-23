@@ -14,6 +14,17 @@ const navItems = [
   { to: "/auctions", label: "Auctions" },
   { to: "/sell", label: "Sell a car" },
 ];
+/** Shown only to signed-in users. */
+const memberNavItems = [
+  { to: "/my-auctions", label: "My Auctions" },
+  { to: "/my-bids", label: "My Bids" },
+];
+
+/** The main navigation for the current session. */
+function useNavItems() {
+  const session = useSession();
+  return session.status === "signed-in" ? [...navItems, ...memberNavItems] : navItems;
+}
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   cn(
@@ -122,6 +133,7 @@ function SessionActions({ mobile = false }: { mobile?: boolean }) {
 }
 
 export function SiteHeader() {
+  const items = useNavItems();
   const [open, setOpen] = useState(false);
   const location = useLocation();
   // Close the mobile menu whenever the route changes.
@@ -137,22 +149,22 @@ export function SiteHeader() {
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4">
         <Logo />
 
-        <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
-          {navItems.map((item) => (
+        <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
+          {items.map((item) => (
             <NavLink key={item.to} to={item.to} className={navLinkClass}>
               {item.label}
             </NavLink>
           ))}
         </nav>
 
-        <div className="hidden items-center gap-2 md:flex">
+        <div className="hidden items-center gap-2 lg:flex">
           <SessionActions />
         </div>
 
         <Button
           variant="ghost"
           size="icon"
-          className="md:hidden"
+          className="lg:hidden"
           aria-label={open ? "Close menu" : "Open menu"}
           aria-expanded={open}
           aria-controls="mobile-nav"
@@ -163,9 +175,9 @@ export function SiteHeader() {
       </div>
 
       {open && (
-        <nav id="mobile-nav" aria-label="Mobile" className="border-t px-4 pb-4 md:hidden">
+        <nav id="mobile-nav" aria-label="Mobile" className="border-t px-4 pb-4 lg:hidden">
           <ul className="flex flex-col gap-1 pt-2">
-            {navItems.map((item) => (
+            {items.map((item) => (
               <li key={item.to}>
                 <NavLink to={item.to} className={(state) => cn(navLinkClass(state), "block")}>
                   {item.label}

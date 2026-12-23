@@ -20,8 +20,12 @@ function e2eDatabaseUrl(): string {
   return url.toString();
 }
 
+const HOME_RAIL_JOURNEYS = ["home-auctions.spec.ts", "featured-auctions.spec.ts"];
+
 export default defineConfig({
   testDir: "./e2e",
+  // Starts every run from an empty database (after the servers below are up).
+  globalSetup: "./e2e/global-setup.ts",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
@@ -30,7 +34,13 @@ export default defineConfig({
     baseURL: webOrigin,
     trace: "retain-on-failure",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    // Journeys that check the home page's rails ("Ending soon", "Newly listed", Featured) show only the
+    // first few Auctions, so other journeys' Auctions could push theirs out: they run first, on the
+    // empty database, before everything else starts.
+    { name: "home-rails", testMatch: HOME_RAIL_JOURNEYS, use: { ...devices["Desktop Chrome"] } },
+    { name: "chromium", testIgnore: HOME_RAIL_JOURNEYS, dependencies: ["home-rails"], use: { ...devices["Desktop Chrome"] } },
+  ],
   webServer: [
     {
       name: "api",
@@ -44,7 +54,7 @@ export default defineConfig({
         DATABASE_URL: e2eDatabaseUrl(),
         CORS_ORIGINS: webOrigin,
         WEB_APP_URL: webOrigin,
-        // The e2e database outlives a run, and every journey comes from 127.0.0.1.
+        // Every journey comes from 127.0.0.1.
         DISABLE_RATE_LIMITS: "true",
         // Shows the Google button. A test-mode API accepts fake Google tokens; journeys stub Google's
         // script with e2e/support/google.ts (other journeys load the real one, which never signs in).

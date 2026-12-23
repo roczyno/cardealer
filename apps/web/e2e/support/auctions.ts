@@ -26,24 +26,31 @@ export interface ListAuctionOptions {
   plan?: "STANDARD" | "PREMIUM";
   /** A Buy Now Price in pesewas (default: none). */
   buyNowPrice?: number;
+  /** Request fields to replace (`vehicle` is merged into the default Vehicle). */
+  input?: AuctionInput;
 }
 
-/**
- * Lists an Active Auction through the API as a new Verified User (a Free Seller may have one open at a
- * time). Returns the Auction and its Seller (credentials and access token).
- */
-export async function listAuction(request: APIRequestContext, title: string, endsInMs = 24 * HOUR, options: ListAuctionOptions = {}) {
-  const seller = await createVerifiedUser(request, "seller");
-  const login = await request.post("/api/v1/auth/login", { data: seller });
+export type AuctionInput = Record<string, unknown> & { vehicle?: Record<string, unknown> };
+
+/** Logs a user in through the API and returns their access token. */
+export async function accessTokenFor(request: APIRequestContext, user: { email: string; password: string }): Promise<string> {
+  const login = await request.post("/api/v1/auth/login", { data: user });
   expect(login.ok()).toBe(true);
-  const { accessToken } = (await login.json()) as { accessToken: string };
-  if (options.plan) {
-    const subscribed = await request.post("/api/v1/__test__/me/subscription", {
-      headers: { Authorization: `Bearer ${accessToken}` },
-      data: { plan: options.plan },
-    });
-    expect(subscribed.status(), await subscribed.text()).toBe(204);
-  }
+  return ((await login.json()) as { accessToken: string }).accessToken;
+}
+
+/** Puts the user on a paid Plan (test-only route), e.g. so they can have many Auctions open. */
+export async function subscribe(request: APIRequestContext, accessToken: string, plan: "STANDARD" | "PREMIUM") {
+  const subscribed = await request.post("/api/v1/__test__/me/subscription", {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    data: { plan },
+  });
+  expect(subscribed.status(), await subscribed.text()).toBe(204);
+}
+
+/** Creates an Active Auction (ending in 24 hours unless `input` says otherwise) as the user with this token. */
+export async function createAuctionAs(request: APIRequestContext, accessToken: string, title: string, input: AuctionInput = {}) {
+  const { vehicle, ...rest } = input;
   const created = await request.post("/api/v1/auctions", {
     headers: { Authorization: `Bearer ${accessToken}` },
     data: {
@@ -59,14 +66,31 @@ export async function listAuction(request: APIRequestContext, title: string, end
         fuelType: "PETROL",
         bodyType: "SEDAN",
         description: "Well maintained, full service history, new tyres last year.",
+        ...vehicle,
       },
       location: { region: "ASHANTI", city: "Kumasi" },
       photoIds: [await uploadPhoto(request, accessToken)],
       startingBid: 5_000_000,
-      ...(options.buyNowPrice ? { buyNowPrice: options.buyNowPrice } : {}),
-      endsAt: new Date(Date.now() + endsInMs).toISOString(),
+      endsAt: new Date(Date.now() + 24 * HOUR).toISOString(),
+      ...rest,
     },
   });
   expect(created.status(), await created.text()).toBe(201);
-  return { ...((await created.json()) as { id: string; title: string }), seller: { ...seller, accessToken } };
+  return (await created.json()) as { id: string; title: string };
+}
+
+/**
+ * Lists an Active Auction through the API as a new Verified User (a Free Seller may have one open at a
+ * time). Returns the Auction and its Seller (credentials and access token).
+ */
+export async function listAuction(request: APIRequestContext, title: string, endsInMs = 24 * HOUR, options: ListAuctionOptions = {}) {
+  const seller = await createVerifiedUser(request, "seller");
+  const accessToken = await accessTokenFor(request, seller);
+  if (options.plan) await subscribe(request, accessToken, options.plan);
+  const auction = await createAuctionAs(request, accessToken, title, {
+    endsAt: new Date(Date.now() + endsInMs).toISOString(),
+    ...(options.buyNowPrice ? { buyNowPrice: options.buyNowPrice } : {}),
+    ...options.input,
+  });
+  return { ...auction, seller: { ...seller, accessToken } };
 }

@@ -1,4 +1,4 @@
-import { expect, type APIRequestContext } from "@playwright/test";
+import { expect, type APIRequestContext, type Page } from "@playwright/test";
 
 export const PASSWORD = "correct horse battery";
 
@@ -31,4 +31,13 @@ export async function createVerifiedUser(request: APIRequestContext, name = "ama
   const token = new URL(await lastVerificationLink(request, email)).searchParams.get("token");
   expect((await request.post("/api/v1/auth/verify-email", { data: { token } })).ok()).toBe(true);
   return { email, password: PASSWORD };
+}
+
+/** Logs in through the log-in page and waits to land on the home page (or `returnTo`). */
+export async function logIn(page: Page, user: { email: string; password: string }) {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(user.email);
+  await page.getByLabel("Password", { exact: true }).fill(user.password);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page.getByRole("link", { name: "Ama" })).toBeVisible();
 }

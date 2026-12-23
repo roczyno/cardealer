@@ -2,12 +2,14 @@ import { OpenAPIRegistry, OpenApiGeneratorV31 } from "@asteasolutions/zod-to-ope
 import { registerAccountPaths } from "./account.ts";
 import { registerAiPaths } from "./ai.ts";
 import { registerAuctionPaths } from "./auctions.ts";
+import { registerAskAboutCarPaths } from "./ask-about-car.ts";
 import { registerAuthPaths } from "./auth.ts";
 import { registerBidPaths } from "./bids.ts";
 import { registerBrowsePaths } from "./browse.ts";
 import { registerConversationPaths } from "./conversations.ts";
 import { registerGooglePaths } from "./google.ts";
 import { registerHealthPaths } from "./health.ts";
+import { registerMyListPaths } from "./my-lists.ts";
 import { registerNotificationPaths } from "./notifications.ts";
 import { registerPasswordPaths } from "./passwords.ts";
 import { registerPhotoPaths } from "./photos.ts";
@@ -31,12 +33,14 @@ const pathRegistrars: Array<(registry: OpenAPIRegistry) => void> = [
   registerBrowsePaths,
   registerAuctionPaths,
   registerBidPaths,
+  registerMyListPaths,
   registerPlanPaths,
   registerSalePaths,
   registerConversationPaths,
   registerNotificationPaths,
   registerAiPaths,
   registerSearchPaths,
+  registerAskAboutCarPaths,
 ];
 
 export function buildOpenApiDocument() {

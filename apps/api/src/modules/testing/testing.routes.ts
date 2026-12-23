@@ -33,7 +33,7 @@ const AiProbeBody = z.object({
 const AiProbeAnswer = z.object({ answer: z.string(), confidence: z.number().min(0).max(1) });
 /** One scripted step for the fake AI client: a reply (any JSON), a refusal, a failure, or forget everything. */
 const AiScriptBody = z.union([
-  z.object({ reply: z.unknown().refine((value) => value !== undefined, "required") }),
+  z.object({ reply: z.unknown().refine((value) => value !== undefined, "required"), feature: AiFeatureSchema.optional() }),
   z.object({ refuse: z.literal(true), category: z.string().optional() }),
   z.object({ fail: z.literal(true) }),
   z.object({ reset: z.literal(true) }),
@@ -87,7 +87,7 @@ export function testingRoutes(deps: Dependencies): Router {
     const step = AiScriptBody.parse(req.body);
     const fake = deps.ai;
     if (!(fake instanceof FakeAiClient)) throw new AppError(404, CommonErrorCode.NotFound, "AI is not faked");
-    if ("reply" in step) fake.replyWith(step.reply);
+    if ("reply" in step) fake.replyWith(step.reply, { feature: step.feature });
     else if ("refuse" in step) fake.refuse(step.category ?? null);
     else if ("fail" in step) fake.fail();
     else fake.reset();
@@ -105,6 +105,20 @@ export function testingRoutes(deps: Dependencies): Router {
     const endsAt = new Date(startsAt.getTime() + paidPlanTerms(config, plan).durationDays * 24 * 60 * 60 * 1000);
     const period = { plan, startsAt, endsAt };
     await db.subscription.upsert({ where: { userId }, create: { userId, ...period }, update: period });
+    res.status(204).end();
+  });
+
+  /**
+   * Empties every application table (not migrations, not pg-boss's own schema): Playwright's global
+   * setup calls it so each e2e run starts from a clean database. Queued jobs for vanished rows no-op.
+   */
+  router.post("/database/reset", async (_req, res) => {
+    const tables = await db.$queryRaw<Array<{ tablename: string }>>`
+      SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`;
+    if (tables.length > 0) {
+      const list = tables.map(({ tablename }) => `"public"."${tablename}"`).join(", ");
+      await db.$executeRawUnsafe(`TRUNCATE ${list} RESTART IDENTITY CASCADE`);
+    }
     res.status(204).end();
   });
 
