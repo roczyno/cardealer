@@ -410,12 +410,14 @@ describe("reminders", () => {
 
     app.clock.set(at(second.sale, 7));
     await app.jobs.runScheduled();
+    await app.jobs.runDue(); // the email copies (Notifications)
     expect(remindersTo(app, first.seller)).toHaveLength(1);
     expect(remindersTo(app, second.winner)).toHaveLength(1);
 
     app.clock.set(at(first.sale, 20));
     await app.jobs.runScheduled();
     await app.jobs.runScheduled();
+    await app.jobs.runDue();
     expect(remindersTo(app, first.seller)).toHaveLength(2);
     expect(remindersTo(app, second.winner)).toHaveLength(2);
   });
@@ -427,6 +429,7 @@ describe("reminders", () => {
 
     app.clock.set(at(sale, 15));
     await app.jobs.runScheduled();
+    await app.jobs.runDue();
 
     expect(remindersTo(app, seller)).toHaveLength(1);
     expect(remindersTo(app, winner)).toHaveLength(1);

@@ -1,10 +1,8 @@
 import { SaleErrorCode } from "@cardealer/contracts";
 import type { Dependencies } from "../../container.ts";
-import { emailDelivery } from "../../emails/deliver.ts";
-import { saleReminderTemplate } from "../../emails/templates.ts";
 import { AppError } from "../../http/errors.ts";
 import type { SaleEvent } from "./sale-events.ts";
-import { roleOf, salePartiesInclude, saleViewInclude, toSaleSnapshot, toSaleView } from "./sale-view.ts";
+import { roleOf, saleViewInclude, toSaleSnapshot, toSaleView } from "./sale-view.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -43,8 +41,7 @@ interface LockedSale {
 
 /** Sales (ADR-0006): opened when an Auction closes with a Winner, then resolved by its two parties. */
 export function saleService(deps: Dependencies) {
-  const { db, clock, logger, storage, saleEvents, jobs, config } = deps;
-  const deliver = emailDelivery(deps);
+  const { db, clock, logger, storage, saleEvents, jobs } = deps;
 
   /**
    * Opens the Sale of a Closed Auction that has a Winner, at the winning amount. Idempotent: an
@@ -164,7 +161,8 @@ export function saleService(deps: Dependencies) {
 
   /**
    * Reminds both parties if the Sale is still unresolved and a reminder (7 or 14 days) is due that has
-   * not gone out. Claims the reminder with a conditional update before sending, so a duplicate, late or
+   * not gone out: publishes SALE_REMINDER, which Notifications turns into a notification and email for
+   * each party (#28). Claims the reminder with a conditional update first, so a duplicate, late or
    * sweep run sends it at most once; a Sale first seen after 14 days gets only the 14-day reminder.
    * Returns whether it sent one.
    */
@@ -177,28 +175,9 @@ export function saleService(deps: Dependencies) {
     const [claimed] = await db.sale.updateManyAndReturn({
       where: { id: saleId, status: "PENDING", remindersSent: { lt: due } },
       data: { remindersSent: due, updatedAt: now },
-      include: salePartiesInclude,
     });
     if (!claimed) return false;
     const daysUnresolved = SALE_REMINDER_DAYS[due - 1] as number;
-    const saleUrl = `${config.WEB_APP_URL}/sales/${saleId}`;
-    for (const [role, party] of [
-      ["SELLER", claimed.seller],
-      ["WINNER", claimed.winner],
-    ] as const) {
-      const { email } = await db.user.findUniqueOrThrow({ where: { id: party.id }, select: { email: true } });
-      deliver(
-        email,
-        saleReminderTemplate({
-          firstName: party.firstName,
-          role,
-          auctionTitle: claimed.auction.title,
-          amount: claimed.amount,
-          daysUnresolved,
-          saleUrl,
-        }),
-      );
-    }
     logger.info({ saleId, daysUnresolved }, "Sale reminder sent");
     await saleEvents.publish({ type: "SALE_REMINDER", sale: toSaleSnapshot(claimed), daysUnresolved });
     return true;
