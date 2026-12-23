@@ -5179,6 +5179,338 @@
         "required": [
           "photoIds"
         ]
+      },
+      "SellerDashboard": {
+        "type": "object",
+        "properties": {
+          "totals": {
+            "type": "object",
+            "properties": {
+              "auctions": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Every Auction the caller listed (Removed ones excluded, as everywhere here)"
+              },
+              "views": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "bids": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "watchers": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Watchers of the caller's open (Scheduled or Active) Auctions"
+              },
+              "closed": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Auctions that have closed (past their end time, Buy Now or closed by the Seller)"
+              },
+              "sold": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Closed Auctions with a Winner"
+              },
+              "sellThroughRate": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 1,
+                "description": "sold / closed, from 0 to 1; null until an Auction has closed",
+                "example": 0.5
+              },
+              "completedSales": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "revenue": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Sum of the caller's Completed Sales, in pesewas"
+              }
+            },
+            "required": [
+              "auctions",
+              "views",
+              "bids",
+              "watchers",
+              "closed",
+              "sold",
+              "sellThroughRate",
+              "completedSales",
+              "revenue"
+            ]
+          },
+          "auctions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SellerDashboardAuction"
+            },
+            "description": "The 20 most recently created Auctions, newest first"
+          },
+          "salesAwaitingAction": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SaleAwaitingAction"
+            },
+            "description": "Pending Sales the caller (as Seller) has not confirmed yet, oldest first"
+          },
+          "serverTime": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "totals",
+          "auctions",
+          "salesAwaitingAction",
+          "serverTime"
+        ]
+      },
+      "SellerDashboardAuction": {
+        "type": "object",
+        "properties": {
+          "auction": {
+            "$ref": "#/components/schemas/AuctionSummary"
+          },
+          "views": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Views, each viewer counted once per UTC day; the Seller's own are not counted"
+          },
+          "bids": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "watchers": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Users with the Auction on their Watchlist now"
+          },
+          "daily": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DailyActivity"
+            },
+            "description": "Every day from the day it started to today (or the day it closed); empty while Scheduled"
+          }
+        },
+        "required": [
+          "auction",
+          "views",
+          "bids",
+          "watchers",
+          "daily"
+        ]
+      },
+      "DailyActivity": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "description": "UTC calendar day",
+            "example": "2026-01-01"
+          },
+          "views": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Distinct viewers that day"
+          },
+          "bids": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Bids placed that day"
+          }
+        },
+        "required": [
+          "day",
+          "views",
+          "bids"
+        ]
+      },
+      "SaleAwaitingAction": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Sale id"
+          },
+          "auction": {
+            "$ref": "#/components/schemas/SaleAuction"
+          },
+          "amount": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 1000000000,
+            "description": "Amount in pesewas (GHS 1 = 100 pesewas)",
+            "example": 5000000
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "SELLER",
+              "WINNER"
+            ],
+            "description": "The caller's side of the Sale"
+          },
+          "otherPartyConfirmed": {
+            "type": "boolean",
+            "description": "The other party has already confirmed it"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "auction",
+          "amount",
+          "role",
+          "otherPartyConfirmed",
+          "createdAt"
+        ]
+      },
+      "BidderDashboard": {
+        "type": "object",
+        "properties": {
+          "totals": {
+            "type": "object",
+            "properties": {
+              "winning": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Open Auctions where the caller holds the Current Bid"
+              },
+              "outbid": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Open Auctions the caller bid on where someone else holds the Current Bid"
+              },
+              "won": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "salesAwaitingAction": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "winning",
+              "outbid",
+              "won",
+              "salesAwaitingAction"
+            ]
+          },
+          "activeBids": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActiveBid"
+            },
+            "description": "Every open Auction the caller bid on, ending soonest first"
+          },
+          "won": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WonAuction"
+            },
+            "description": "The 20 most recently won, newest first"
+          },
+          "salesAwaitingAction": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SaleAwaitingAction"
+            },
+            "description": "Pending Sales the caller (as Winner) has not confirmed yet, oldest first"
+          },
+          "serverTime": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "totals",
+          "activeBids",
+          "won",
+          "salesAwaitingAction",
+          "serverTime"
+        ]
+      },
+      "ActiveBid": {
+        "type": "object",
+        "properties": {
+          "auction": {
+            "$ref": "#/components/schemas/AuctionSummary"
+          },
+          "myHighestBid": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 1000000000,
+            "description": "Amount in pesewas (GHS 1 = 100 pesewas)",
+            "example": 5000000
+          },
+          "standing": {
+            "type": "string",
+            "enum": [
+              "WINNING",
+              "OUTBID"
+            ],
+            "description": "WINNING when the caller holds the Current Bid"
+          }
+        },
+        "required": [
+          "auction",
+          "myHighestBid",
+          "standing"
+        ]
+      },
+      "WonAuction": {
+        "type": "object",
+        "properties": {
+          "auction": {
+            "$ref": "#/components/schemas/AuctionSummary"
+          },
+          "amount": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 1000000000,
+            "description": "The winning amount",
+            "example": 5000000
+          },
+          "sale": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "status": {
+                "$ref": "#/components/schemas/SaleStatus"
+              }
+            },
+            "required": [
+              "id",
+              "status"
+            ],
+            "description": "Null for the moment between the close and the Sale being opened"
+          }
+        },
+        "required": [
+          "auction",
+          "amount",
+          "sale"
+        ]
       }
     },
     "parameters": {}
@@ -10531,6 +10863,117 @@
           },
           "503": {
             "description": "AI_FEATURE_DISABLED or AI_UNAVAILABLE: hide the feature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auctions/{id}/views": {
+      "post": {
+        "operationId": "recordAuctionView",
+        "tags": [
+          "Dashboards"
+        ],
+        "summary": "Count a view of the Auction page",
+        "description": "The web app calls this once when the Auction page opens (after the session is known). Public; send the access token when signed in. Each viewer counts once per UTC day: a signed-in user by account, a visitor by IP address and browser. Only a daily-salted hash of that is kept, and each day's salt is deleted once the day is over. The Seller's own views, repeats and views of Removed Auctions are not counted (still 204).",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Auction id"
+            },
+            "required": true,
+            "description": "Auction id",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Counted (or not counted, see above)"
+          },
+          "404": {
+            "description": "AUCTION_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/dashboard/seller": {
+      "get": {
+        "operationId": "sellerDashboard",
+        "tags": [
+          "Dashboards"
+        ],
+        "summary": "Seller dashboard: views, Bids and watchers per Auction, sell-through rate and revenue",
+        "description": "Views are counted once per viewer per UTC day (POST /auctions/:id/views records them; the Seller's own views are not counted). Revenue is the sum of Completed Sales. Removed Auctions are left out entirely.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The caller's Seller dashboard",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerDashboard"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/dashboard/bidder": {
+      "get": {
+        "operationId": "bidderDashboard",
+        "tags": [
+          "Dashboards"
+        ],
+        "summary": "Bidder dashboard: active Bids (winning or outbid), Auctions won, Sales awaiting action",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The caller's Bidder dashboard",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BidderDashboard"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
             "content": {
               "application/json": {
                 "schema": {

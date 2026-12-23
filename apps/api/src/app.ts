@@ -18,6 +18,7 @@ import { bidRoutes } from "./modules/bids/bids.routes.ts";
 import { billingRoutes, PAYSTACK_WEBHOOK_PATH } from "./modules/billing/billing.routes.ts";
 import { conversationRoutes } from "./modules/conversations/conversations.routes.ts";
 import { authRoutes } from "./modules/auth/auth.routes.ts";
+import { dashboardRoutes } from "./modules/dashboards/dashboards.routes.ts";
 import { docsRoutes } from "./modules/docs/docs.routes.ts";
 import { healthRoutes } from "./modules/health/health.routes.ts";
 import { ratingRoutes } from "./modules/ratings/ratings.routes.ts";
@@ -60,6 +61,7 @@ export function createApp(deps: Dependencies): Express {
   api.use(bidRoutes(deps));
   api.use(myListRoutes(deps));
   api.use(watchlistRoutes(deps));
+  api.use(dashboardRoutes(deps));
   api.use(planRoutes(deps));
   api.use(billingRoutes(deps));
   api.use(saleRoutes(deps));

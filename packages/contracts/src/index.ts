@@ -24,5 +24,6 @@ export * from "./ask-about-car.ts";
 export * from "./my-lists.ts";
 export * from "./moderation.ts";
 export * from "./watchlist.ts";
+export * from "./dashboards.ts";
 export * from "./price-guidance.ts";
 export * from "./listing-assistant.ts";
