@@ -232,3 +232,62 @@ describe("photos of an Auction", () => {
     expect(response.body).toMatchObject(photoProblem(0, "This photo was not found or has expired. Upload it again."));
   });
 });
+
+describe("removing orphaned uploads", () => {
+  const runCleanup = async (app: App) =>
+    (await app.http.post("/api/v1/__test__/jobs/remove-orphaned-photos").expect(200)).body as { removed: number };
+  const viewable = async (app: App, url: string) => (await app.http.get(url)).status === 200;
+
+  it("removes uploads never used in an Auction once they are 24 hours old, and keeps the rest", async () => {
+    const app = createTestApp();
+    const ama = await signIn(app);
+    const used = await uploadPhoto(app, ama);
+    const orphan = await uploadPhoto(app, ama);
+    const abandoned = await uploadPhoto(app, ama, { upload: false });
+    await createWith(app, ama, [used.id]).expect(201);
+    app.clock.advanceBy(HOUR);
+    const seller = await logInAs(app, ama.user);
+    const recent = await uploadPhoto(app, seller);
+
+    app.clock.advanceBy(23 * HOUR - 1);
+    expect(await runCleanup(app)).toEqual({ removed: 0 });
+    expect(await viewable(app, orphan.url)).toBe(true);
+
+    app.clock.advanceBy(1);
+    expect(await runCleanup(app)).toEqual({ removed: 2 });
+    expect(await viewable(app, orphan.url)).toBe(false);
+    expect(await viewable(app, used.url)).toBe(true);
+    expect(await viewable(app, recent.url)).toBe(true);
+    const later = await logInAs(app, ama.user);
+    expect((await createWith(app, later, [abandoned.id])).body).toMatchObject(
+      photoProblem(0, "This photo was not found or has expired. Upload it again."),
+    );
+
+    app.clock.advanceBy(HOUR);
+    expect(await runCleanup(app)).toEqual({ removed: 1 });
+    expect(await viewable(app, recent.url)).toBe(false);
+    expect(await viewable(app, used.url)).toBe(true);
+  });
+
+  it("changes nothing when run again", async () => {
+    const app = createTestApp();
+    const ama = await signIn(app);
+    await uploadPhotos(app, ama, 3);
+    app.clock.advanceBy(24 * HOUR);
+
+    expect(await runCleanup(app)).toEqual({ removed: 3 });
+    expect(await runCleanup(app)).toEqual({ removed: 0 });
+  });
+
+  it("removes the photos of a deleted Auction", async () => {
+    const app = createTestApp();
+    const ama = await signIn(app);
+    const photo = await uploadPhoto(app, ama);
+    const created = await createWith(app, ama, [photo.id]).expect(201);
+    await app.http.delete(`/api/v1/auctions/${created.body.id}`).set(ama.auth).expect(204);
+
+    app.clock.advanceBy(24 * HOUR);
+    expect(await runCleanup(app)).toEqual({ removed: 1 });
+    expect(await viewable(app, photo.url)).toBe(false);
+  });
+});
