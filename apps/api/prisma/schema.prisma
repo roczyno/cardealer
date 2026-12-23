@@ -225,8 +225,9 @@ enum GhanaRegion {
   WESTERN_NORTH
 }
 
-/// Stored lifecycle state. Until the lifecycle jobs (#22) run, SCHEDULED rows past starts_at and
-/// non-CLOSED rows past ends_at are only *read* as Active / Closed (see auctionStatusAt).
+/// Stored lifecycle state, moved by the lifecycle jobs (auction-jobs.ts). Between a due time and its
+/// job running, SCHEDULED rows past starts_at and non-CLOSED rows past ends_at are *read* as Active /
+/// Closed (see auctionStatusAt).
 enum AuctionStatus {
   SCHEDULED
   ACTIVE

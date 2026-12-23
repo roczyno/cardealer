@@ -109,7 +109,9 @@ All settings come from the environment, loaded from the untracked repo-root `.en
 - Authentication: protect a route with a guard from `authGuards(deps)` (`requireAuth`, `requireVerified`, `requireAdmin`; in `src/modules/auth/authenticate.ts`) and read the user with `currentUser(req)`. Tests get a signed-in user with `signIn(app, { verified, role })` from `test/support/sessions.ts`.
 - Rate limits: `createRateLimiter(deps).hit(rule, subject)` throws a 429 `RATE_LIMITED` with `Retry-After`. Counters live in Postgres and follow the injected clock.
 - Photos: the browser uploads straight to storage through presigned URLs (`POST /photo-uploads`), so the API never handles image bytes; the database keeps object keys. Storage is the `storage` port (`src/ports/object-storage.ts`): R2 in production, in memory in tests.
-- Tests call the real app over HTTP (`createTestApp()`); only the outside world is replaced (recording email outbox, controllable clock, in-memory photo storage). No unit tests of internal modules.
+- Background jobs (ADR-0005): the `jobs` port (`src/ports/job-queue.ts`) is pg-boss in production, keeping its queue in the app's database (schema `pgboss`, created on start); the API process works the jobs. Declare a job as a `JobDefinition` (`name`, idempotent `handler`, optional `cron` / `runAtStartup`), list it in `src/jobs.ts`, and queue runs with `deps.jobs.send(name, data, { runAt })`. Tests use an in-memory queue on the test clock: `app.jobs.runDue()`, `runScheduled()`, `run(name, data)`.
+- Auction lifecycle: the server opens and closes Auctions with the `auction-start` / `auction-close` jobs, plus a recovery sweep at startup and every minute. Every close (end time, Buy Now, Seller) goes through `afterCommit` with an `AUCTION_CLOSED` event, which also queues the `auction-closed` job for after-close work.
+- Tests call the real app over HTTP (`createTestApp()`); only the outside world is replaced (recording email outbox, controllable clock, in-memory photo storage, in-memory job queue). No unit tests of internal modules.
 
 ## CI
 
