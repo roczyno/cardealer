@@ -3,8 +3,9 @@ import request from "supertest";
 import { createApp } from "../../src/app.ts";
 import { ControllableClock } from "../../src/adapters/clock/controllable-clock.ts";
 import { RecordingEmailOutbox } from "../../src/adapters/email/recording-email-outbox.ts";
+import { InMemoryStorage } from "../../src/adapters/storage/in-memory-storage.ts";
 import { loadConfig } from "../../src/config.ts";
-import { buildContainer, type Dependencies } from "../../src/container.ts";
+import { buildContainer, IN_MEMORY_STORAGE_PATH, type Dependencies } from "../../src/container.ts";
 import { createDatabaseClient, type Database } from "../../src/db/client.ts";
 import { createLogger } from "../../src/logger.ts";
 
@@ -58,7 +59,8 @@ export interface TestAppOptions {
 
 /**
  * Builds the real app through the composition root, with the outside world replaced by
- * test adapters: a recording email outbox, a controllable clock and captured logs.
+ * test adapters: a recording email outbox, a controllable clock, in-memory photo storage (served by the
+ * app, so tests PUT to presigned URLs like the browser) and captured logs.
  */
 export function createTestApp(options: TestAppOptions = {}) {
   const config = loadConfig({
@@ -74,13 +76,15 @@ export function createTestApp(options: TestAppOptions = {}) {
   const logs = new LogCapture();
   const outbox = new RecordingEmailOutbox();
   const clock = new ControllableClock(new Date("2026-01-01T09:00:00.000Z"));
+  const storage = new InMemoryStorage({ clock, basePath: IN_MEMORY_STORAGE_PATH });
   const deps = buildContainer(config, {
     db: testDatabase(),
     email: outbox,
     clock,
+    storage,
     logger: createLogger(config, logs.stream),
     ...options.deps,
   });
   const app = createApp(deps);
-  return { app, http: request(app), deps, outbox, clock, logs };
+  return { app, http: request(app), deps, outbox, clock, storage, logs };
 }

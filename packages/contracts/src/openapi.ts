@@ -3,6 +3,7 @@ import { registerAccountPaths } from "./account.ts";
 import { registerAuctionPaths } from "./auctions.ts";
 import { registerAuthPaths } from "./auth.ts";
 import { registerHealthPaths } from "./health.ts";
+import { registerPhotoPaths } from "./photos.ts";
 import { registerSessionPaths } from "./sessions.ts";
 
 /**
@@ -14,6 +15,7 @@ const pathRegistrars: Array<(registry: OpenAPIRegistry) => void> = [
   registerAuthPaths,
   registerSessionPaths,
   registerAccountPaths,
+  registerPhotoPaths,
   registerAuctionPaths,
 ];
 

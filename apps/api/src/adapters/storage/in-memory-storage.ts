@@ -1,0 +1,89 @@
+import { randomBytes } from "node:crypto";
+import express, { Router, type Request } from "express";
+import type { ObjectStorage, PresignedUpload, StoredObject } from "../../ports/object-storage.ts";
+import type { Clock } from "../../ports/clock.ts";
+
+interface Grant {
+  key: string;
+  contentType: string;
+  size: number;
+  expiresAt: Date;
+}
+
+/**
+ * Object storage kept in memory, served by the API itself (see `inMemoryStorageRoutes`), so tests,
+ * Playwright and development without R2 settings get the real browser flow: presigned PUT, then GET.
+ * Like R2, an upload URL only accepts the signed type and size until it expires. Objects are lost
+ * when the process stops.
+ */
+export class InMemoryStorage implements ObjectStorage {
+  readonly objects = new Map<string, StoredObject & { bytes: Buffer }>();
+  private readonly grants = new Map<string, Grant>();
+  private readonly clock: Clock;
+  private readonly basePath: string;
+
+  /** `basePath` is where `inMemoryStorageRoutes` are mounted, e.g. "/api/v1/__storage__". */
+  constructor(options: { clock: Clock; basePath: string }) {
+    this.clock = options.clock;
+    this.basePath = options.basePath;
+  }
+
+  async presignUpload({ key, contentType, size, expiresAt }: Parameters<ObjectStorage["presignUpload"]>[0]): Promise<PresignedUpload> {
+    const token = randomBytes(16).toString("base64url");
+    this.grants.set(token, { key, contentType, size, expiresAt });
+    return { url: `${this.publicUrl(key)}?upload=${token}`, headers: { "Content-Type": contentType } };
+  }
+
+  async head(key: string): Promise<StoredObject | null> {
+    const object = this.objects.get(key);
+    return object ? { contentType: object.contentType, size: object.size } : null;
+  }
+
+  async delete(key: string): Promise<void> {
+    this.objects.delete(key);
+  }
+
+  publicUrl(key: string): string {
+    return `${this.basePath}/${key}`;
+  }
+
+  /** Stores a PUT to a presigned URL, or says why storage refuses it. */
+  receive(key: string, token: unknown, contentType: string | undefined, bytes: Buffer): "ok" | "refused" {
+    const grant = typeof token === "string" ? this.grants.get(token) : undefined;
+    if (!grant || grant.key !== key || this.clock.now() >= grant.expiresAt) return "refused";
+    if (contentType !== grant.contentType || bytes.length !== grant.size) return "refused";
+    this.objects.set(key, { contentType, size: bytes.length, bytes });
+    return "ok";
+  }
+}
+
+function objectKey(req: Request): string {
+  const segments = (req.params as { key?: string[] }).key ?? [];
+  return segments.join("/");
+}
+
+/** Plays the storage service for `InMemoryStorage`: accepts presigned PUTs and serves objects. */
+export function inMemoryStorageRoutes(storage: InMemoryStorage): Router {
+  const router = Router();
+
+  router.put("/*key", express.raw({ type: () => true, limit: "50mb" }), (req, res) => {
+    const bytes = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+    const outcome = storage.receive(objectKey(req), req.query.upload, req.get("Content-Type"), bytes);
+    if (outcome === "refused") {
+      res.status(403).type("text/plain").send("Upload refused: the URL has expired or the type or size differs");
+      return;
+    }
+    res.status(200).end();
+  });
+
+  router.get("/*key", (req, res) => {
+    const object = storage.objects.get(objectKey(req));
+    if (!object) {
+      res.status(404).type("text/plain").send("Not found");
+      return;
+    }
+    res.status(200).type(object.contentType).send(object.bytes);
+  });
+
+  return router;
+}

@@ -2,11 +2,13 @@ import { SystemClock } from "./adapters/clock/system-clock.ts";
 import { ConsoleEmailSender } from "./adapters/email/console-email-sender.ts";
 import { RecordingEmailOutbox } from "./adapters/email/recording-email-outbox.ts";
 import { ResendEmailSender } from "./adapters/email/resend-email-sender.ts";
+import { InMemoryStorage } from "./adapters/storage/in-memory-storage.ts";
 import type { Config } from "./config.ts";
 import { createDatabaseClient, type Database } from "./db/client.ts";
 import { createLogger, type Logger } from "./logger.ts";
 import type { Clock } from "./ports/clock.ts";
 import type { EmailSender } from "./ports/email-sender.ts";
+import type { ObjectStorage } from "./ports/object-storage.ts";
 
 /**
  * Everything the app needs from the outside world. Add each new port here
@@ -18,17 +20,21 @@ export interface Dependencies {
   db: Database;
   email: EmailSender;
   clock: Clock;
+  /** Photos: presigned uploads straight from the browser. */
+  storage: ObjectStorage;
 }
 
 /** Composition root: picks an adapter for every port. Tests pass overrides. */
 export function buildContainer(config: Config, overrides: Partial<Omit<Dependencies, "config">> = {}): Dependencies {
   const logger = overrides.logger ?? createLogger(config);
+  const clock = overrides.clock ?? new SystemClock();
   return {
     config,
     logger,
     db: overrides.db ?? createDatabaseClient(config.DATABASE_URL),
     email: overrides.email ?? emailSender(config, logger),
-    clock: overrides.clock ?? new SystemClock(),
+    clock,
+    storage: overrides.storage ?? objectStorage(clock),
   };
 }
 
@@ -37,4 +43,11 @@ function emailSender(config: Config, logger: Logger): EmailSender {
   if (config.NODE_ENV === "test") return new RecordingEmailOutbox();
   if (config.RESEND_API_KEY) return new ResendEmailSender({ apiKey: config.RESEND_API_KEY, from: config.EMAIL_FROM });
   return new ConsoleEmailSender(logger);
+}
+
+/** Where `InMemoryStorage` is served (see `createApp`). */
+export const IN_MEMORY_STORAGE_PATH = "/api/v1/__storage__";
+
+function objectStorage(clock: Clock): ObjectStorage {
+  return new InMemoryStorage({ clock, basePath: IN_MEMORY_STORAGE_PATH });
 }

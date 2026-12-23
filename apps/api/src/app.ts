@@ -1,7 +1,8 @@
 import cors from "cors";
 import express, { type Express } from "express";
 import helmet from "helmet";
-import type { Dependencies } from "./container.ts";
+import { InMemoryStorage, inMemoryStorageRoutes } from "./adapters/storage/in-memory-storage.ts";
+import { IN_MEMORY_STORAGE_PATH, type Dependencies } from "./container.ts";
 import { errorHandler, notFoundHandler } from "./http/error-handler.ts";
 import { requestContext } from "./http/request-context.ts";
 import { requestLogger } from "./http/request-logger.ts";
@@ -10,6 +11,7 @@ import { auctionRoutes } from "./modules/auctions/auctions.routes.ts";
 import { authRoutes } from "./modules/auth/auth.routes.ts";
 import { docsRoutes } from "./modules/docs/docs.routes.ts";
 import { healthRoutes } from "./modules/health/health.routes.ts";
+import { photoRoutes } from "./modules/photos/photos.routes.ts";
 import { testingRoutes } from "./modules/testing/testing.routes.ts";
 
 /** Builds the Express app from its dependencies. Does not listen. */
@@ -34,9 +36,12 @@ export function createApp(deps: Dependencies): Express {
   api.use(healthRoutes(deps));
   api.use(authRoutes(deps));
   api.use(accountRoutes(deps));
+  api.use(photoRoutes(deps));
   api.use(auctionRoutes(deps));
   if (deps.config.NODE_ENV === "test") api.use("/__test__", testingRoutes(deps));
   app.use("/api/v1", api);
+  // Without R2 the API plays the storage service itself, so presigned uploads work end to end.
+  if (deps.storage instanceof InMemoryStorage) app.use(IN_MEMORY_STORAGE_PATH, inMemoryStorageRoutes(deps.storage));
 
   app.use(notFoundHandler);
   app.use(errorHandler(deps.logger));
