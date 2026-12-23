@@ -1,3 +1,5 @@
+import { NoOpAuctionEvents } from "./adapters/auction-events/no-op-auction-events.ts";
+import { NoOpAuctionScheduler } from "./adapters/auction-scheduler/no-op-auction-scheduler.ts";
 import { SystemClock } from "./adapters/clock/system-clock.ts";
 import { ConsoleEmailSender } from "./adapters/email/console-email-sender.ts";
 import { RecordingEmailOutbox } from "./adapters/email/recording-email-outbox.ts";
@@ -5,6 +7,8 @@ import { ResendEmailSender } from "./adapters/email/resend-email-sender.ts";
 import type { Config } from "./config.ts";
 import { createDatabaseClient, type Database } from "./db/client.ts";
 import { createLogger, type Logger } from "./logger.ts";
+import type { AuctionEvents } from "./ports/auction-events.ts";
+import type { AuctionScheduler } from "./ports/auction-scheduler.ts";
 import type { Clock } from "./ports/clock.ts";
 import type { EmailSender } from "./ports/email-sender.ts";
 
@@ -18,6 +22,10 @@ export interface Dependencies {
   db: Database;
   email: EmailSender;
   clock: Clock;
+  /** Post-commit announcements of Bids and closes (Socket.IO in 2.5). */
+  auctionEvents: AuctionEvents;
+  /** The Auction lifecycle jobs (pg-boss in #22), told when an end time moves. */
+  auctionScheduler: AuctionScheduler;
 }
 
 /** Composition root: picks an adapter for every port. Tests pass overrides. */
@@ -29,6 +37,8 @@ export function buildContainer(config: Config, overrides: Partial<Omit<Dependenc
     db: overrides.db ?? createDatabaseClient(config.DATABASE_URL),
     email: overrides.email ?? emailSender(config, logger),
     clock: overrides.clock ?? new SystemClock(),
+    auctionEvents: overrides.auctionEvents ?? new NoOpAuctionEvents(),
+    auctionScheduler: overrides.auctionScheduler ?? new NoOpAuctionScheduler(),
   };
 }
 

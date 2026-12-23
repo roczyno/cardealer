@@ -1,6 +1,7 @@
 import type { CreateAuctionRequest } from "@cardealer/contracts";
 import { describe, expect, it } from "vitest";
-import { auctionInput, createAuction, givenBidRecorded, reachEndTime } from "./support/auctions.ts";
+import { auctionInput, createAuction, reachEndTime } from "./support/auctions.ts";
+import { placeBid } from "./support/bids.ts";
 import { givenSubscription } from "./support/plans.ts";
 import { signIn } from "./support/sessions.ts";
 import { createTestApp } from "./support/test-app.ts";
@@ -108,7 +109,7 @@ describe("filtering Auctions", () => {
     const bidder = await signIn(app);
     await list(app, seller, "Starts at 40k", {}, { startingBid: 4_000_000, buyNowPrice: null });
     const { auction } = await list(app, seller, "Starts at 20k, bid up to 60k", {}, { startingBid: 2_000_000, buyNowPrice: null });
-    await givenBidRecorded(app, auction, bidder.user.id, 6_000_000);
+    await placeBid(app, auction, bidder, 6_000_000).expect(201);
     await list(app, seller, "Starts at 80k", {}, { startingBid: 8_000_000, buyNowPrice: null });
 
     expect(titles(await browse(app, { priceMin: 3_000_000, priceMax: 6_000_000, sort: "PRICE_ASC" }))).toEqual([
@@ -246,7 +247,7 @@ describe("sorting and paging Auctions", () => {
     await list(app, seller, "Oldest, 50k", {}, { startingBid: 5_000_000, buyNowPrice: null });
     app.clock.advanceBy(MINUTE);
     const { auction } = await list(app, seller, "Middle, 30k bid to 70k", {}, { startingBid: 3_000_000, buyNowPrice: null });
-    await givenBidRecorded(app, auction, bidder.user.id, 7_000_000);
+    await placeBid(app, auction, bidder, 7_000_000).expect(201);
     app.clock.advanceBy(MINUTE);
     await list(app, seller, "Newest, 60k", {}, { startingBid: 6_000_000, buyNowPrice: null });
 
@@ -309,7 +310,7 @@ describe("Similar Auctions", () => {
     await corolla("2020, 52k, lower case", { year: 2020, make: "toyota", model: "COROLLA" }, 5_200_000);
     await corolla("2018, 37k", {}, 3_700_000);
     const { auction: bidUp } = await corolla("2018, 30k bid to 64k", {}, 3_000_000);
-    await givenBidRecorded(app, bidUp, bidder.user.id, 6_400_000);
+    await placeBid(app, bidUp, bidder, 6_400_000).expect(201);
     await corolla("Too old: 2015", { year: 2015 }, 5_000_000);
     await corolla("Too new: 2021", { year: 2021 }, 5_000_000);
     await corolla("Too cheap: 34k", {}, 3_400_000);

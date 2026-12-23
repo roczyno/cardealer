@@ -741,6 +741,17 @@
             "type": "integer",
             "minimum": 0
           },
+          "minimumBid": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 1000000000,
+            "description": "The lowest amount the next Bid may be: the Starting Bid, or the Current Bid plus the Minimum Increment",
+            "example": 5000000
+          },
+          "buyNowAvailable": {
+            "type": "boolean",
+            "description": "Whether Buy Now can be used now: Active, with a Buy Now Price above the Current Bid"
+          },
           "seller": {
             "$ref": "#/components/schemas/PublicUser"
           },
@@ -802,6 +813,8 @@
           "buyNowPrice",
           "currentBid",
           "bidCount",
+          "minimumBid",
+          "buyNowAvailable",
           "seller",
           "startsAt",
           "endsAt",
@@ -1154,6 +1167,229 @@
           "fuelType",
           "bodyType",
           "description"
+        ]
+      },
+      "PlaceBidResponse": {
+        "type": "object",
+        "properties": {
+          "bid": {
+            "$ref": "#/components/schemas/Bid"
+          },
+          "auction": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "title": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "SCHEDULED",
+                  "ACTIVE",
+                  "CLOSED"
+                ],
+                "description": "Computed at read time from the clock: Active from `startsAt`, Closed from `endsAt` or once closed early"
+              },
+              "vehicle": {
+                "$ref": "#/components/schemas/Vehicle"
+              },
+              "location": {
+                "$ref": "#/components/schemas/Location"
+              },
+              "startingBid": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 1000000000,
+                "description": "Amount in pesewas (GHS 1 = 100 pesewas)",
+                "example": 5000000
+              },
+              "buyNowPrice": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "exclusiveMinimum": 0,
+                "maximum": 1000000000,
+                "description": "Amount in pesewas (GHS 1 = 100 pesewas)",
+                "example": 5000000
+              },
+              "currentBid": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "exclusiveMinimum": 0,
+                "maximum": 1000000000,
+                "description": "The highest Bid so far; null before the first Bid",
+                "example": 5000000
+              },
+              "bidCount": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "minimumBid": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 1000000000,
+                "description": "The lowest amount the next Bid may be: the Starting Bid, or the Current Bid plus the Minimum Increment",
+                "example": 5000000
+              },
+              "buyNowAvailable": {
+                "type": "boolean",
+                "description": "Whether Buy Now can be used now: Active, with a Buy Now Price above the Current Bid"
+              },
+              "seller": {
+                "$ref": "#/components/schemas/PublicUser"
+              },
+              "startsAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "endsAt": {
+                "type": "string",
+                "format": "date-time",
+                "description": "Can move later through Extensions"
+              },
+              "closedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time",
+                "description": "When the Auction was finalised as Closed"
+              },
+              "closeReason": {
+                "$ref": "#/components/schemas/AuctionCloseReason"
+              },
+              "outcome": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "WINNER",
+                  "UNSOLD",
+                  null
+                ],
+                "description": "Set once the Auction is finalised as Closed"
+              },
+              "timeLeft": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Milliseconds until `endsAt` at `serverTime`; 0 once Closed",
+                "example": 86400000
+              },
+              "serverTime": {
+                "type": "string",
+                "format": "date-time",
+                "description": "The server's clock when this was read, to correct countdowns"
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "status",
+              "vehicle",
+              "location",
+              "startingBid",
+              "buyNowPrice",
+              "currentBid",
+              "bidCount",
+              "minimumBid",
+              "buyNowAvailable",
+              "seller",
+              "startsAt",
+              "endsAt",
+              "closedAt",
+              "closeReason",
+              "outcome",
+              "timeLeft",
+              "serverTime",
+              "createdAt"
+            ],
+            "description": "The Auction after the Bid, with any Extension applied to `endsAt`"
+          },
+          "extended": {
+            "type": "boolean",
+            "description": "Whether this Bid, in the final minutes, pushed the end time back"
+          }
+        },
+        "required": [
+          "bid",
+          "auction",
+          "extended"
+        ]
+      },
+      "Bid": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 1000000000,
+            "description": "Amount in pesewas (GHS 1 = 100 pesewas)",
+            "example": 5000000
+          },
+          "bidder": {
+            "$ref": "#/components/schemas/PublicUser"
+          },
+          "buyNow": {
+            "type": "boolean",
+            "description": "True for the Bid recorded when the Bidder used Buy Now"
+          },
+          "placedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "amount",
+          "bidder",
+          "buyNow",
+          "placedAt"
+        ]
+      },
+      "PlaceBidRequest": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 1000000000,
+            "description": "The Bid in pesewas. The first Bid must be at least the Starting Bid; every later Bid at least the Current Bid plus the Minimum Increment (the Auction's `minimumBid`).",
+            "example": 5000000
+          }
+        },
+        "required": [
+          "amount"
+        ]
+      },
+      "BidHistory": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Bid"
+            },
+            "description": "Newest first"
+          }
+        },
+        "required": [
+          "items"
         ]
       },
       "PlanCatalogue": {
@@ -2508,6 +2744,281 @@
           },
           "409": {
             "description": "AUCTION_HAS_BIDS or AUCTION_CLOSED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auctions/{id}/bids": {
+      "post": {
+        "operationId": "placeBid",
+        "tags": [
+          "Bids"
+        ],
+        "summary": "Place a Bid",
+        "description": "Only Verified Users, never the Seller, and not while already holding the Current Bid. The Auction must be Active and before its end time (whether or not it has been closed yet). A Bid in the final minutes pushes the end time back (Extension). Bids are binding.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Auction id"
+            },
+            "required": true,
+            "description": "Auction id",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaceBidRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Bid accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceBidResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "EMAIL_NOT_VERIFIED or SELLER_CANNOT_BID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AUCTION_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ALREADY_HIGHEST_BIDDER, AUCTION_NOT_STARTED, AUCTION_CLOSED or BID_NOT_ACCEPTED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "BID_BELOW_STARTING_BID or BID_BELOW_MINIMUM_INCREMENT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: too many Bids; see Retry-After",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "listBids",
+        "tags": [
+          "Bids"
+        ],
+        "summary": "Bid history",
+        "description": "Public. Amount, Bidder display name and time, newest first.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Auction id"
+            },
+            "required": true,
+            "description": "Auction id",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "description": "How many of the newest Bids to return"
+            },
+            "required": false,
+            "description": "How many of the newest Bids to return",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The newest Bids",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BidHistory"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AUCTION_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auctions/{id}/buy-now": {
+      "post": {
+        "operationId": "buyNow",
+        "tags": [
+          "Bids"
+        ],
+        "summary": "Buy Now",
+        "description": "Buys the Vehicle at exactly the Buy Now Price: closes the Auction at once and makes the caller its Winner. Only while the Auction is Active and its Current Bid is below the Buy Now Price. Recorded as a Bid.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Auction id"
+            },
+            "required": true,
+            "description": "Auction id",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bought: the Auction is Closed with the caller as Winner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceBidResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "EMAIL_NOT_VERIFIED or SELLER_CANNOT_BID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AUCTION_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "BUY_NOW_UNAVAILABLE, AUCTION_NOT_STARTED, AUCTION_CLOSED or BID_NOT_ACCEPTED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: too many Bids; see Retry-After",
             "content": {
               "application/json": {
                 "schema": {
