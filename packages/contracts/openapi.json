@@ -1778,6 +1778,239 @@
           "remainingToday",
           "resetsAt"
         ]
+      },
+      "SearchInterpretation": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "The query as it was interpreted (trimmed)"
+          },
+          "filters": {
+            "$ref": "#/components/schemas/AuctionFilters"
+          },
+          "sort": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "ENDING_SOONEST",
+              "NEWEST",
+              "PRICE_ASC",
+              "PRICE_DESC",
+              null
+            ],
+            "description": "The order the query asked for, if any"
+          },
+          "unrecognized": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Parts of the query that could not be turned into filters, in the query's own words. Show them.",
+            "example": [
+              "good for a family of seven"
+            ]
+          },
+          "serverTime": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The clock relative phrases (\"ending this week\") were resolved against"
+          }
+        },
+        "required": [
+          "query",
+          "filters",
+          "sort",
+          "unrecognized",
+          "serverTime"
+        ]
+      },
+      "AuctionFilters": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Words to search for in the make, model, title and description (Postgres full-text search)",
+            "example": "corolla one owner"
+          },
+          "make": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "description": "Exact make, ignoring case",
+            "example": "Toyota"
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "description": "Exact model, ignoring case",
+            "example": "Corolla"
+          },
+          "yearMin": {
+            "type": "integer",
+            "description": "Model year from (inclusive)",
+            "example": 2015
+          },
+          "yearMax": {
+            "type": "integer",
+            "description": "Model year up to (inclusive)",
+            "example": 2020
+          },
+          "priceMin": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Price from, in pesewas (inclusive)",
+            "example": 3000000
+          },
+          "priceMax": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Price up to, in pesewas (inclusive)",
+            "example": 8000000
+          },
+          "mileageMin": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Mileage from, in km (inclusive)"
+          },
+          "mileageMax": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Mileage up to, in km (inclusive)",
+            "example": 100000
+          },
+          "transmission": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Transmission"
+            },
+            "minItems": 1
+          },
+          "fuelType": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FuelType"
+            },
+            "minItems": 1
+          },
+          "bodyType": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BodyType"
+            },
+            "minItems": 1
+          },
+          "region": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GhanaRegion"
+            },
+            "minItems": 1
+          },
+          "status": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuctionStatus"
+            },
+            "minItems": 1,
+            "description": "Status at the time of the request. Omit for every status."
+          },
+          "endsFrom": {
+            "type": "string",
+            "format": "date-time",
+            "description": "End time from (inclusive), e.g. auctions ending tomorrow",
+            "example": "2026-01-02T00:00:00.000Z"
+          },
+          "endsBy": {
+            "type": "string",
+            "format": "date-time",
+            "description": "End time up to (inclusive), e.g. auctions ending this week",
+            "example": "2026-01-04T23:59:59.999Z"
+          }
+        }
+      },
+      "AiQuotaExceededError": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "example": "Route not found"
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "AI_QUOTA_EXCEEDED"
+            ]
+          },
+          "details": {
+            "$ref": "#/components/schemas/AiQuotaExceededDetails"
+          }
+        },
+        "required": [
+          "message",
+          "code",
+          "details"
+        ]
+      },
+      "AiQuotaExceededDetails": {
+        "type": "object",
+        "properties": {
+          "plan": {
+            "$ref": "#/components/schemas/Plan"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "AI requests per day on this Plan"
+          },
+          "used": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "resetsAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the daily quota resets (next midnight UTC, which is Ghana time)"
+          },
+          "upgradeTo": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Plan"
+            },
+            "description": "Plans with a higher daily quota, cheapest first"
+          },
+          "upgradePath": {
+            "type": "string",
+            "example": "/billing"
+          }
+        },
+        "required": [
+          "plan",
+          "limit",
+          "used",
+          "resetsAt",
+          "upgradeTo",
+          "upgradePath"
+        ]
+      },
+      "InterpretSearchRequest": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300,
+            "example": "automatic SUV under 80k near Accra ending this week"
+          }
+        },
+        "required": [
+          "query"
+        ]
       }
     },
     "parameters": {}
@@ -2925,6 +3158,30 @@
           },
           {
             "schema": {
+              "type": "string",
+              "format": "date-time",
+              "description": "End time from (inclusive), e.g. auctions ending tomorrow",
+              "example": "2026-01-02T00:00:00.000Z"
+            },
+            "required": false,
+            "description": "End time from (inclusive), e.g. auctions ending tomorrow",
+            "name": "endsFrom",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "description": "End time up to (inclusive), e.g. auctions ending this week",
+              "example": "2026-01-04T23:59:59.999Z"
+            },
+            "required": false,
+            "description": "End time up to (inclusive), e.g. auctions ending this week",
+            "name": "endsBy",
+            "in": "query"
+          },
+          {
+            "schema": {
               "$ref": "#/components/schemas/AuctionSort"
             },
             "required": false,
@@ -3705,6 +3962,113 @@
           },
           "401": {
             "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/search/interpretations": {
+      "post": {
+        "operationId": "interpretSearch",
+        "tags": [
+          "Auctions",
+          "AI"
+        ],
+        "summary": "Turn a natural-language search into browse filters",
+        "description": "AI feature NATURAL_LANGUAGE_SEARCH (counts against the daily AI quota). Reads a query such as \"automatic SUV under 80k near Accra ending this week\" and returns the `AuctionFilters` it stands for, with places resolved to regions and relative times resolved on the server's clock. Nothing is dropped silently: words that fit no filter come back in `unrecognized`. Run the filters with `GET /auctions`.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InterpretSearchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "How the query was understood",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchInterpretation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "EMAIL_NOT_VERIFIED: only Verified Users can do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AI_DECLINED: the model declined the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "AI_QUOTA_EXCEEDED: daily AI quota used; see Retry-After",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiQuotaExceededError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "AI_INVALID_OUTPUT: the model's reply was unusable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AI_FEATURE_DISABLED or AI_UNAVAILABLE: hide the feature",
             "content": {
               "application/json": {
                 "schema": {

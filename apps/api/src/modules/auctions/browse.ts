@@ -42,6 +42,8 @@ export function filterConditions(filters: AuctionFilters, now: Date): Prisma.Sql
   if (filters.fuelType) conditions.push(anyOf("fuel_type", "FuelType", filters.fuelType));
   if (filters.bodyType) conditions.push(anyOf("body_type", "BodyType", filters.bodyType));
   if (filters.region) conditions.push(anyOf("region", "GhanaRegion", filters.region));
+  if (filters.endsFrom) conditions.push(sql`"ends_at" >= ${new Date(filters.endsFrom)}`);
+  if (filters.endsBy) conditions.push(sql`"ends_at" <= ${new Date(filters.endsBy)}`);
   if (filters.status) {
     conditions.push(sql`(${join(filters.status.map((status) => statusSql(status, now)), " OR ")})`);
   }
