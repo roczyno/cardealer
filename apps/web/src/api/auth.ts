@@ -1,4 +1,4 @@
-import type { LoginRequest, RegisterRequest } from "@cardealer/contracts";
+import type { LoginRequest, RegisterRequest, ResetPasswordRequest } from "@cardealer/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { clearSession, setSession } from "@/auth/session";
 import { accountKeys } from "./account";
@@ -48,6 +48,25 @@ export function useLogin() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: LoginRequest) => unwrap(api.POST("/api/v1/auth/login", { body })),
+    onSuccess: (session) => {
+      setSession(session);
+      void queryClient.resetQueries();
+    },
+  });
+}
+
+/** Emails a password reset link. The answer is the same whether or not the email has an account. */
+export function useForgotPassword() {
+  return useMutation({
+    mutationFn: (email: string) => unwrap(api.POST("/api/v1/auth/forgot-password", { body: { email } })),
+  });
+}
+
+/** Sets a new password with a reset link's token. The API signs the user in, like log in. */
+export function useResetPassword() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: ResetPasswordRequest) => unwrap(api.POST("/api/v1/auth/reset-password", { body })),
     onSuccess: (session) => {
       setSession(session);
       void queryClient.resetQueries();
