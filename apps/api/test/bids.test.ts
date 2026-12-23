@@ -206,10 +206,12 @@ describe("Bid history", () => {
     const response = await app.http.get(`/api/v1/auctions/${auction.id}/bids`);
 
     expect(response.status).toBe(200);
+    const kofiB = { id: kofi.user.id, displayName: "Kofi B." };
+    const esiO = { id: esi.user.id, displayName: "Esi O." };
     expect(response.body.items).toEqual([
-      { id: expect.any(String), amount: 6_000_000, bidder: { id: kofi.user.id, displayName: "Kofi B." }, buyNow: false, placedAt: "2026-01-01T09:02:00.000Z" },
-      { id: expect.any(String), amount: 5_500_000, bidder: { id: esi.user.id, displayName: "Esi O." }, buyNow: false, placedAt: "2026-01-01T09:01:00.000Z" },
-      { id: expect.any(String), amount: 5_000_000, bidder: { id: kofi.user.id, displayName: "Kofi B." }, buyNow: false, placedAt: "2026-01-01T09:00:00.000Z" },
+      { id: expect.any(String), amount: 6_000_000, bidder: kofiB, buyNow: false, placedAt: "2026-01-01T09:02:00.000Z" },
+      { id: expect.any(String), amount: 5_500_000, bidder: esiO, buyNow: false, placedAt: "2026-01-01T09:01:00.000Z" },
+      { id: expect.any(String), amount: 5_000_000, bidder: kofiB, buyNow: false, placedAt: "2026-01-01T09:00:00.000Z" },
     ]);
     expect(JSON.stringify(response.body)).not.toContain(kofi.user.email);
     expect(JSON.stringify(response.body)).not.toContain("Boateng");
@@ -419,8 +421,10 @@ describe("concurrency (ADR-0004)", () => {
       expect(refused.status).toBe(422);
       expect(refused.body.code).toBe("BID_BELOW_MINIMUM_INCREMENT");
     }
-    const winner = accepted[0]!.body.bid.bidder.id;
-    expect(await bidHistory(app, auction)).toEqual([expect.objectContaining({ amount: 5_000_000, bidder: expect.objectContaining({ id: winner }) })]);
+    const winner = accepted[0]?.body.bid.bidder.id;
+    expect(await bidHistory(app, auction)).toEqual([
+      expect.objectContaining({ amount: 5_000_000, bidder: expect.objectContaining({ id: winner }) }),
+    ]);
     expect((await app.http.get(`/api/v1/auctions/${auction.id}`)).body).toMatchObject({ currentBid: 5_000_000, bidCount: 1 });
   });
 
@@ -441,10 +445,13 @@ describe("concurrency (ADR-0004)", () => {
     expect(read.bidCount).toBe(history.length);
     expect(read.currentBid).toBe(amounts[0]);
     // Oldest to newest, each accepted Bid beat the one before by at least the Minimum Increment, from a new Bidder.
-    const chronological = history.toReversed();
-    for (let i = 1; i < chronological.length; i++) {
-      expect(chronological[i]!.amount - chronological[i - 1]!.amount).toBeGreaterThanOrEqual(10_000);
-      expect(chronological[i]!.bidder.id).not.toBe(chronological[i - 1]!.bidder.id);
+    let previous: (typeof history)[number] | undefined;
+    for (const bid of history.toReversed()) {
+      if (previous) {
+        expect(bid.amount - previous.amount).toBeGreaterThanOrEqual(10_000);
+        expect(bid.bidder.id).not.toBe(previous.bidder.id);
+      }
+      previous = bid;
     }
   });
 
@@ -489,5 +496,48 @@ describe("concurrency (ADR-0004)", () => {
 
     expect(responses.filter((response) => response.status === 200)).toHaveLength(1);
     expect(responses.filter((response) => response.status === 409 && response.body.code === "AUCTION_CLOSED")).toHaveLength(BIDDERS - 1);
+  });
+});
+
+describe("after a Bid commits", () => {
+  it("announces the Bid placed with the new Current Bid and Bid count", async () => {
+    const app = createTestApp();
+    const { auction } = await createAuction(app, { input: { startingBid: 5_000_000, buyNowPrice: 9_000_000 } });
+    const kofi = await signIn(app);
+    await placeBid(app, auction, await signIn(app), 100).expect(422);
+    expect(app.auctionEvents.published).toEqual([]);
+
+    const response = await placeBid(app, auction, kofi, 5_000_000).expect(201);
+
+    expect(app.auctionEvents.published).toEqual([
+      {
+        type: "BID_PLACED",
+        auctionId: auction.id,
+        bid: response.body.bid,
+        currentBid: 5_000_000,
+        bidCount: 1,
+        minimumBid: 5_010_000,
+        buyNowAvailable: true,
+        endsAt: new Date(auction.endsAt),
+        extended: false,
+      },
+    ]);
+  });
+
+  it("still accepts the Bid when announcing it or rescheduling the close job fails, and logs the failure", async () => {
+    const failing = async () => {
+      throw new Error("socket server down");
+    };
+    const app = createTestApp({ deps: { auctionEvents: { publish: failing }, auctionScheduler: { endTimeChanged: failing } } });
+    const { auction } = await createAuction(app, { input: { startingBid: 5_000_000 } });
+    const kofi = await signIn(app);
+    app.clock.set(new Date(new Date(auction.endsAt).getTime() - 1000));
+
+    const response = await placeBid(app, auction, await logInAs(app, kofi.user), 5_000_000);
+
+    expect(response.status).toBe(201);
+    expect(response.body.extended).toBe(true);
+    expect(app.logs.raw).toContain("Could not reschedule the Auction's close job");
+    expect(app.logs.raw).toContain("Could not publish an Auction event");
   });
 });

@@ -27,7 +27,10 @@ export function minimumBidFor(auction: BidState, config: AuctionViewConfig): num
 }
 
 /** Buy Now is open while the Auction is Active and its Current Bid is below the Buy Now Price. */
-export function buyNowAvailableAt(auction: BidState & Pick<AuctionRow, "buyNowPrice" | "status" | "startsAt" | "endsAt">, now: Date) {
+export function buyNowAvailableAt(
+  auction: BidState & Pick<AuctionRow, "buyNowPrice" | "status" | "startsAt" | "endsAt">,
+  now: Date,
+): boolean {
   return (
     auction.buyNowPrice !== null &&
     auctionStatusAt(auction, now) === "ACTIVE" &&

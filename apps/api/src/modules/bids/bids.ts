@@ -3,6 +3,7 @@ import type { Dependencies } from "../../container.ts";
 import type { Prisma } from "../../generated/prisma/client.ts";
 import { AppError } from "../../http/errors.ts";
 import type { AuctionEvent } from "../../ports/auction-events.ts";
+import { afterCommit } from "../auctions/after-commit.ts";
 import { auctionStatusAt, statusAt } from "../auctions/auction-status.ts";
 import { auctionViewInclude, buyNowAvailableAt, minimumBidFor, publicUser, toAuctionView } from "../auctions/auction-view.ts";
 
@@ -25,6 +26,7 @@ export function toBidView(row: BidRow): Bid {
 }
 
 const notFound = () => new AppError(404, AuctionErrorCode.NotFound, "There is no such Auction.");
+const notAccepted = (message: string) => new AppError(409, BidErrorCode.NotAccepted, message);
 
 /** What a refused attempt needs to explain itself. */
 type AuctionState = Prisma.AuctionGetPayload<{
@@ -61,7 +63,7 @@ function commonRefusal(row: AuctionState | null, userId: string, now: Date): App
  * by reading the Auction again. Events and job rescheduling happen only after commit.
  */
 export function biddingService(deps: Dependencies) {
-  const { db, clock, config, logger, auctionEvents, auctionScheduler } = deps;
+  const { db, clock, config } = deps;
   const increment = config.MINIMUM_INCREMENT_PESEWAS;
   const extensionWindow = config.AUCTION_EXTENSION_WINDOW_MINUTES * MINUTE;
   const extension = config.AUCTION_EXTENSION_MINUTES * MINUTE;
@@ -104,27 +106,13 @@ export function biddingService(deps: Dependencies) {
       return new AppError(409, BidErrorCode.BuyNowUnavailable, "This Auction has no Buy Now Price.");
     }
     if (row.currentBid !== null && row.currentBid >= row.buyNowPrice) {
-      return new AppError(409, BidErrorCode.BuyNowUnavailable, "Bidding has reached the Buy Now Price, so Buy Now is no longer available.");
+      return new AppError(
+        409,
+        BidErrorCode.BuyNowUnavailable,
+        "Bidding has reached the Buy Now Price, so Buy Now is no longer available.",
+      );
     }
     return null;
-  }
-
-  /** Post-commit side effects: their failures are logged, never returned, because the change has happened. */
-  async function afterCommit(events: AuctionEvent[], endTimeChange?: { auctionId: string; endsAt: Date }) {
-    if (endTimeChange) {
-      try {
-        await auctionScheduler.endTimeChanged(endTimeChange.auctionId, endTimeChange.endsAt);
-      } catch (error) {
-        logger.error({ err: error, auctionId: endTimeChange.auctionId }, "Could not reschedule the Auction's close job");
-      }
-    }
-    for (const event of events) {
-      try {
-        await auctionEvents.publish(event);
-      } catch (error) {
-        logger.error({ err: error, auctionId: event.auctionId, event: event.type }, "Could not publish an Auction event");
-      }
-    }
   }
 
   /** The committed Auction after a Bid or Buy Now, as the response and the Bid placed event. */
@@ -154,7 +142,7 @@ export function biddingService(deps: Dependencies) {
         closedAt: row.closedAt,
       });
     }
-    await afterCommit(events, extended ? { auctionId: row.id, endsAt: row.endsAt } : undefined);
+    await afterCommit(deps, { events, endTimeChanged: extended ? { auctionId: row.id, endsAt: row.endsAt } : undefined });
     return response;
   }
 
@@ -226,7 +214,10 @@ export function biddingService(deps: Dependencies) {
         },
       });
       if (count !== 1) return null;
-      return tx.bid.create({ data: { auctionId, bidderId: buyerId, amount: price, buyNow: true, placedAt: now }, include: bidInclude });
+      return tx.bid.create({
+        data: { auctionId, bidderId: buyerId, amount: price, buyNow: true, placedAt: now },
+        include: bidInclude,
+      });
     });
   }
 
@@ -238,7 +229,7 @@ export function biddingService(deps: Dependencies) {
         if (accepted) return settle(accepted.bid, now, accepted.extended);
         const refusal = bidRefusal(await readState(auctionId), bidderId, amount, now);
         if (refusal) throw refusal;
-        if (attempt === MAX_ATTEMPTS) throw new AppError(409, BidErrorCode.NotAccepted, "Your Bid could not be placed. Please try again.");
+        if (attempt === MAX_ATTEMPTS) throw notAccepted("Your Bid could not be placed. Please try again.");
       }
     },
 
@@ -249,7 +240,7 @@ export function biddingService(deps: Dependencies) {
         if (bid) return settle(bid, now, false);
         const refusal = buyNowRefusal(await readState(auctionId), buyerId, now);
         if (refusal) throw refusal;
-        if (attempt === MAX_ATTEMPTS) throw new AppError(409, BidErrorCode.NotAccepted, "Buy Now could not be completed. Please try again.");
+        if (attempt === MAX_ATTEMPTS) throw notAccepted("Buy Now could not be completed. Please try again.");
       }
     },
 
