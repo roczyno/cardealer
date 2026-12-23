@@ -36,6 +36,11 @@ test("a Seller gets suggested prices from comparable sales, labelled low confide
   await logIn(page, seller);
   await page.goto("/sell");
 
+  await expect(page.getByRole("heading", { name: "Step 1 of 4: Photos" })).toBeVisible();
+  await page.getByLabel("Add photos").setInputFiles({ name: "car.png", mimeType: "image/png", buffer: PHOTO });
+  await expect(page.getByRole("list", { name: "Photos" }).getByRole("img")).toHaveCount(1);
+  await page.getByRole("button", { name: "Next: Vehicle details" }).click();
+  await expect(page.getByRole("heading", { name: "Step 2 of 4: Vehicle details" })).toBeVisible();
   await page.getByLabel("Listing title", { exact: true }).fill(`2018 Proton ${model}`);
   await page.getByLabel("Make", { exact: true }).fill("Proton");
   await page.getByLabel("Model", { exact: true }).fill(model);
@@ -49,10 +54,8 @@ test("a Seller gets suggested prices from comparable sales, labelled low confide
   await page.getByLabel("Description", { exact: true }).fill("Reliable family saloon, serviced every 10,000 km.");
   await page.getByLabel("Region", { exact: true }).selectOption({ label: "Greater Accra" });
   await page.getByLabel("City or town", { exact: true }).selectOption("Tema");
-  await page.getByRole("button", { name: "Next: Photos" }).click();
-  await page.getByLabel("Add photos").setInputFiles({ name: "car.png", mimeType: "image/png", buffer: PHOTO });
-  await expect(page.getByRole("list", { name: "Photos" }).getByRole("img")).toHaveCount(1);
   await page.getByRole("button", { name: "Next: Pricing and timing" }).click();
+  await expect(page.getByRole("heading", { name: "Step 3 of 4: Pricing and timing" })).toBeVisible();
 
   const guidance = page.getByRole("region", { name: "Price guidance" });
   await scriptEstimate(request, { estimatedPrice: 60_000, reasoning: "Two similar Sagas sold here for GHS 55,000 and GHS 65,000." });

@@ -12,8 +12,8 @@ import {
 } from "@cardealer/contracts";
 import type { Dependencies } from "../../container.ts";
 import { AppError } from "../../http/errors.ts";
-import type { AiImageMediaType } from "../../ports/ai-client.ts";
 import { aiPlatform, image, instructions, userWritten, type AiInput, type AiRequest } from "../ai/ai.ts";
+import { readAiPhotos, type AiPhoto } from "../ai/photos.ts";
 import { auctionViewInclude, toAuctionView } from "../auctions/auction-view.ts";
 import { reputationOf } from "../ratings/reputation.ts";
 
@@ -66,16 +66,8 @@ Reply: {"outcome":"OFF_TOPIC","answer":"I can only answer questions about this c
 
 /** The most photos sent with a question: enough to see the car from every side, while keeping each question cheap. */
 export const MAX_PHOTOS_PER_QUESTION = 8;
-/** Larger photos are skipped: the model accepts at most 5 MB per image once base64-encoded. */
-const MAX_PHOTO_BYTES = 3_750_000;
-const PHOTO_MEDIA_TYPES: readonly string[] = ["image/jpeg", "image/png", "image/webp", "image/gif"];
-
 /** A photo sent to the model: its number in the Auction's photos (from 1) and its bytes, base64-encoded. */
-export interface QuestionPhoto {
-  number: number;
-  mediaType: AiImageMediaType;
-  data: string;
-}
+export type QuestionPhoto = AiPhoto;
 
 /** What a question is asked about: the Auction as the API shows it, the photos sent, and the time. */
 export interface AuctionQuestionContext {
@@ -225,29 +217,6 @@ export function resolveAuctionAnswer(
 }
 
 /**
- * Reads the photos to send (in order, numbered by their position) from storage and base64-encodes them,
- * so the model sees them even where storage isn't public (in-memory storage in development and tests).
- * A photo that can't be read or is too large is left out, and the input says which ones were sent.
- */
-async function questionPhotos(deps: Dependencies, photos: Array<{ key: string }>): Promise<QuestionPhoto[]> {
-  const read = await Promise.all(
-    photos.map(async ({ key }, index): Promise<QuestionPhoto | null> => {
-      const object = await deps.storage.read(key).catch((error: unknown) => {
-        deps.logger.warn({ err: error, key }, "Could not read a photo for Ask about this car");
-        return null;
-      });
-      if (!object || !PHOTO_MEDIA_TYPES.includes(object.contentType) || object.bytes.length > MAX_PHOTO_BYTES) return null;
-      return {
-        number: index + 1,
-        mediaType: object.contentType as AiImageMediaType,
-        data: Buffer.from(object.bytes).toString("base64"),
-      };
-    }),
-  );
-  return read.filter((photo) => photo !== null);
-}
-
-/**
  * Asks one question about an Auction for a user: one AI call (counts against their quota). A refusal by
  * the model is answered like a question the Auction can't answer: ask the Seller.
  */
@@ -266,7 +235,11 @@ export async function askAboutAuction(
   const platform = aiPlatform(deps);
   // Photos are only fetched when the call can be made; otherwise `run` refuses at once (503).
   const photos = platform.isAvailable("ASK_ABOUT_CAR")
-    ? await questionPhotos(deps, row.photos.slice(0, MAX_PHOTOS_PER_QUESTION))
+    ? await readAiPhotos(
+        deps,
+        row.photos.slice(0, MAX_PHOTOS_PER_QUESTION).map((photo) => photo.key),
+        "Ask about this car",
+      )
     : [];
   const auction = toAuctionView(row, now, deps, await reputationOf(deps.db, row.sellerId));
   const context: AuctionQuestionContext = { auction, photos, now };

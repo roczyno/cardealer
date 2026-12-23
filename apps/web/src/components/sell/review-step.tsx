@@ -4,7 +4,7 @@ import { useFormContext, useWatch } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { formatMileage, formatPesewas, parseWhole } from "@/lib/format";
 import { bodyTypeLabel, CONDITION_ISSUE_LABELS, fuelTypeLabel, transmissionLabel } from "@/lib/vehicle-labels";
-import { fromLocalInput, type AuctionFormValues } from "./auction-form";
+import { fromLocalInput, stepIndex, type AuctionFormValues } from "./auction-form";
 
 const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
@@ -51,7 +51,7 @@ export function ReviewStep({ goTo }: { goTo: (step: number) => void }) {
 
   return (
     <div className="grid gap-6">
-      <ReviewSection title="Vehicle details" onEdit={() => goTo(0)}>
+      <ReviewSection title="Vehicle details" onEdit={() => goTo(stepIndex("vehicle"))}>
         <p className="text-base font-semibold">{values.title}</p>
         <Facts
           rows={[
@@ -71,7 +71,7 @@ export function ReviewStep({ goTo }: { goTo: (step: number) => void }) {
         <p className="text-sm whitespace-pre-line text-muted-foreground">{vehicle.description}</p>
       </ReviewSection>
 
-      <ReviewSection title="Photos" onEdit={() => goTo(1)}>
+      <ReviewSection title="Photos" onEdit={() => goTo(stepIndex("photos"))}>
         <ul className="flex gap-2 overflow-x-auto pb-1" aria-label="Photos to publish">
           {photos.map((photo, index) => (
             <li key={photo.id} className="shrink-0">
@@ -88,7 +88,7 @@ export function ReviewStep({ goTo }: { goTo: (step: number) => void }) {
         </p>
       </ReviewSection>
 
-      <ReviewSection title="Pricing and timing" onEdit={() => goTo(2)}>
+      <ReviewSection title="Pricing and timing" onEdit={() => goTo(stepIndex("pricing"))}>
         <Facts
           rows={[
             ["Starting Bid", cedis(values.startingBid)],
