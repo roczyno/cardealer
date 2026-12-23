@@ -2,6 +2,7 @@ import { createBrowserRouter } from "react-router";
 import { GuestOnly, RequireAuth } from "@/auth/route-guards";
 import { RootLayout } from "@/components/layout/root-layout";
 import { AccountPage } from "@/pages/account-page";
+import { AuctionPage } from "@/pages/auction-page";
 import { CheckInboxPage } from "@/pages/check-inbox-page";
 import { ForgotPasswordPage } from "@/pages/forgot-password-page";
 import { HomePage } from "@/pages/home-page";
@@ -36,6 +37,7 @@ export const router = createBrowserRouter([
       // Open to everyone: a signed-in user may also follow a reset link.
       { path: "forgot-password", element: <ForgotPasswordPage /> },
       { path: "reset-password", element: <ResetPasswordPage /> },
+      { path: "auctions/:id", element: <AuctionPage /> },
       { path: "*", element: <NotFoundPage /> },
     ],
   },

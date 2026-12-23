@@ -9,10 +9,12 @@ import { aiPlatform, image, instructions, userWritten } from "../ai/ai.ts";
 import { authGuards, currentUser } from "../auth/authenticate.ts";
 import { removeOrphanedPhotosJob } from "../photos/orphaned-photos.ts";
 import { paidPlanTerms } from "../plans/plans.ts";
+import { realtimeTransaction } from "../../realtime/realtime-transaction.ts";
 
 const ProbeBody = z.object({ name: z.string() });
 const LastEmailQuery = z.object({ to: z.string().min(1) });
 const SubscriptionBody = z.object({ plan: z.enum(["STANDARD", "PREMIUM"]) });
+const EmitInTransactionBody = z.object({ room: z.string(), event: z.string(), message: z.unknown(), rollback: z.boolean() });
 
 /** The AI probe: one question (and optional photos) asked through the AI platform as `feature`. */
 const AiProbeBody = z.object({
@@ -114,6 +116,17 @@ export function testingRoutes(deps: Dependencies): Router {
   // Scheduled jobs, run on demand so tests can drive them over the clock (pg-boss schedules them, #22).
   router.post("/jobs/remove-orphaned-photos", async (_req, res) => {
     res.json(await removeOrphanedPhotosJob.run(deps));
+  });
+
+  // Probe for realtimeTransaction: emits inside a transaction that commits or (rollback) throws.
+  router.post("/realtime/emit-in-transaction", async (req, res) => {
+    const { room, event, message, rollback } = EmitInTransactionBody.parse(req.body);
+    await realtimeTransaction(deps, async (tx, emit) => {
+      await tx.$executeRaw`SELECT 1`;
+      emit(room, event, message);
+      if (rollback) throw new AppError(409, "ROLLED_BACK", "The transaction was rolled back.");
+    });
+    res.status(204).end();
   });
 
   return router;

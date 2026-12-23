@@ -1,4 +1,4 @@
-import type { AuctionPage, BrowseAuctionsQuery, FeaturedAuctions, SimilarAuctions } from "@cardealer/contracts";
+import type { Auction, AuctionPage, BidHistory, BrowseAuctionsQuery, FeaturedAuctions, SimilarAuctions } from "@cardealer/contracts";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { api, unwrap } from "./client";
 
@@ -17,6 +17,8 @@ const withClockOffset = <T extends { serverTime: string }>(body: T): T & ServerC
 
 export const auctionKeys = {
   all: ["auctions"] as const,
+  detail: (id: string) => ["auctions", id] as const,
+  bids: (id: string) => ["auctions", id, "bids"] as const,
   browse: (query: BrowseAuctionsQuery) => ["auctions", "browse", query] as const,
   featured: ["auctions", "featured"] as const,
   similar: (id: string) => ["auctions", id, "similar"] as const,
@@ -47,5 +49,22 @@ export function useFeaturedAuctions() {
     queryKey: auctionKeys.featured,
     queryFn: async (): Promise<FeaturedAuctions & ServerClock> =>
       withClockOffset(await unwrap(api.GET("/api/v1/auctions/featured"))),
+  });
+}
+
+/** One Auction (`GET /auctions/:id`). Keep it live with `useAuctionLive(id)`. */
+export function useAuction(id: string) {
+  return useQuery({
+    queryKey: auctionKeys.detail(id),
+    queryFn: async (): Promise<Auction & ServerClock> =>
+      withClockOffset(await unwrap(api.GET("/api/v1/auctions/{id}", { params: { path: { id } } }))),
+  });
+}
+
+/** The Auction's newest Bids, newest first (`GET /auctions/:id/bids`). Kept live by `useAuctionLive(id)`. */
+export function useBidHistory(id: string) {
+  return useQuery({
+    queryKey: auctionKeys.bids(id),
+    queryFn: (): Promise<BidHistory> => unwrap(api.GET("/api/v1/auctions/{id}/bids", { params: { path: { id } } })),
   });
 }

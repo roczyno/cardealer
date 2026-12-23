@@ -1,6 +1,6 @@
 import { AnthropicAiClient } from "./adapters/ai/anthropic-ai-client.ts";
 import { FakeAiClient } from "./adapters/ai/fake-ai-client.ts";
-import { NoOpAuctionEvents } from "./adapters/auction-events/no-op-auction-events.ts";
+import { SocketIoAuctionEvents } from "./adapters/auction-events/socket-io-auction-events.ts";
 import { SystemClock } from "./adapters/clock/system-clock.ts";
 import { ConsoleEmailSender } from "./adapters/email/console-email-sender.ts";
 import { RecordingEmailOutbox } from "./adapters/email/recording-email-outbox.ts";
@@ -15,6 +15,7 @@ import { createDatabaseClient, type Database } from "./db/client.ts";
 import { jobDefinitions } from "./jobs.ts";
 import { createLogger, type Logger } from "./logger.ts";
 import { auctionJobScheduler } from "./modules/auctions/auction-jobs.ts";
+import { RealtimeServer } from "./realtime/realtime-server.ts";
 import type { AiClient } from "./ports/ai-client.ts";
 import type { AuctionEvents } from "./ports/auction-events.ts";
 import type { AuctionScheduler } from "./ports/auction-scheduler.ts";
@@ -38,7 +39,12 @@ export interface Dependencies {
   google: GoogleIdTokenVerifier | null;
   /** Photos: presigned uploads straight from the browser. */
   storage: ObjectStorage;
-  /** Post-commit announcements of Bids and closes (Socket.IO in 2.5). */
+  /**
+   * Socket.IO (2.5, ADR-0003): `emit(room, event, message)` only after commit (`realtimeTransaction`).
+   * `createServer` attaches it to the HTTP server; until then emits reach nobody.
+   */
+  realtime: RealtimeServer;
+  /** Post-commit announcements of Bids, starts and closes, sent to the Auction's Socket.IO room. */
   auctionEvents: AuctionEvents;
   /** Background jobs (pg-boss, ADR-0005). Every job is defined in `src/jobs.ts`; `main.ts` starts it. */
   jobs: JobQueue;
@@ -56,6 +62,7 @@ export function buildContainer(config: Config, overrides: Partial<Omit<Dependenc
   const logger = overrides.logger ?? createLogger(config);
   const clock = overrides.clock ?? new SystemClock();
   const jobs = overrides.jobs ?? new PgBossJobQueue({ connectionString: config.DATABASE_URL, logger });
+  const realtime = overrides.realtime ?? new RealtimeServer({ config, logger });
   const deps: Dependencies = {
     config,
     logger,
@@ -64,7 +71,8 @@ export function buildContainer(config: Config, overrides: Partial<Omit<Dependenc
     clock,
     google: overrides.google !== undefined ? overrides.google : googleVerifier(config, clock),
     storage: overrides.storage ?? objectStorage(config, clock),
-    auctionEvents: overrides.auctionEvents ?? new NoOpAuctionEvents(),
+    realtime,
+    auctionEvents: overrides.auctionEvents ?? new SocketIoAuctionEvents({ realtime, clock }),
     jobs,
     auctionScheduler: overrides.auctionScheduler ?? auctionJobScheduler(jobs),
     ai: overrides.ai !== undefined ? overrides.ai : aiClient(config),
