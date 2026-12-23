@@ -11,7 +11,9 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "e2e": "playwright test",
-    "lighthouse": "lhci autorun"
+    "lighthouse": "lhci autorun",
+    "media": "playwright test -c playwright.media.config.ts",
+    "media:photos": "node media/render-demo-photos.ts"
   },
   "dependencies": {
     "@cardealer/contracts": "workspace:*",
