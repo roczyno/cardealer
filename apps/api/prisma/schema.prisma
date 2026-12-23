@@ -54,6 +54,7 @@ model User {
   notifications           Notification[]
   notificationPreferences NotificationPreference[]
   payments                Payment[]
+  watchlistEntries        WatchlistEntry[]
 
   @@map("users")
 }
@@ -312,6 +313,7 @@ model Auction {
   bids          Bid[]
   sale          Sale?
   conversations Conversation[]
+  watchers      WatchlistEntry[]
 
   @@index([sellerId])
   @@index([status, endsAt])
@@ -706,4 +708,22 @@ model NotificationPreference {
 
   @@id([userId, type])
   @@map("notification_preferences")
+}
+
+/// An Auction on a user's Watchlist (#29). Bidding adds one automatically. Watching drives the
+/// "ends in 1 hour" and "closed" notifications.
+model WatchlistEntry {
+  userId           String    @map("user_id") @db.Uuid
+  auctionId        String    @map("auction_id") @db.Uuid
+  /// When the user started watching (app clock). Only those watching at the 1-hour mark get "ends in 1 hour".
+  createdAt        DateTime  @map("created_at") @db.Timestamptz(3)
+  /// Set once "ends in 1 hour" went to this watcher, so the minute sweep skips them.
+  endingNotifiedAt DateTime? @map("ending_notified_at") @db.Timestamptz(3)
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  auction Auction @relation(fields: [auctionId], references: [id], onDelete: Cascade)
+
+  @@id([userId, auctionId])
+  @@index([auctionId])
+  @@map("watchlist_entries")
 }

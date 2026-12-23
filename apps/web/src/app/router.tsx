@@ -25,6 +25,7 @@ import { SalePage } from "@/pages/sale-page";
 import { SalesPage } from "@/pages/sales-page";
 import { SignUpPage } from "@/pages/sign-up-page";
 import { VerifyEmailPage } from "@/pages/verify-email-page";
+import { WatchlistPage } from "@/pages/watchlist-page";
 
 /**
  * Every page is a child of the root layout. Add new routes above the catch-all: pages that need a
@@ -49,6 +50,7 @@ export const router = createBrowserRouter([
           { path: "sell", element: <SellPage /> },
           { path: "my-auctions", element: <MyAuctionsPage /> },
           { path: "my-bids", element: <MyBidsPage /> },
+          { path: "watchlist", element: <WatchlistPage /> },
           { path: "sales", element: <SalesPage /> },
           { path: "sales/:id", element: <SalePage /> },
           { path: "notifications", element: <NotificationsPage /> },

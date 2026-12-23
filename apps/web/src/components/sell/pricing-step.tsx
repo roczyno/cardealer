@@ -4,6 +4,7 @@ import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { fromLocalInput, toLocalInput, type AuctionFormValues } from "./auction-form";
+import { PriceGuidancePanel } from "./price-guidance";
 import { StepSection } from "./step-section";
 
 const HOUR = 60 * 60 * 1000;
@@ -25,7 +26,7 @@ function CedisInput(props: React.ComponentProps<typeof Input>) {
 
 const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-/** Step 3: Starting Bid, optional Buy Now Price, and when bidding opens and closes. */
+/** Step 3: Starting Bid, optional Buy Now Price (with AI price guidance), and when bidding opens and closes. */
 export function PricingStep() {
   const form = useFormContext<AuctionFormValues>();
   const { errors } = form.formState;
@@ -54,6 +55,7 @@ export function PricingStep() {
             {(control) => <CedisInput {...control} placeholder="90,000" {...register("buyNowPrice")} />}
           </FormField>
         </div>
+        <PriceGuidancePanel />
       </StepSection>
 
       <StepSection title="Timing" description={`Times are in your time zone (${timeZone}). Auctions run from 1 hour to 30 days.`}>

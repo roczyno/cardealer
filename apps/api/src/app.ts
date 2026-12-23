@@ -11,6 +11,7 @@ import { requestLogger } from "./http/request-logger.ts";
 import { accountRoutes } from "./modules/account/account.routes.ts";
 import { aiRoutes } from "./modules/ai/ai.routes.ts";
 import { askAboutCarRoutes } from "./modules/ask-about-car/ask-about-car.routes.ts";
+import { listingAssistantRoutes } from "./modules/listing-assistant/listing-assistant.routes.ts";
 import { auctionRoutes } from "./modules/auctions/auctions.routes.ts";
 import { bidRoutes } from "./modules/bids/bids.routes.ts";
 import { billingRoutes, PAYSTACK_WEBHOOK_PATH } from "./modules/billing/billing.routes.ts";
@@ -20,10 +21,12 @@ import { docsRoutes } from "./modules/docs/docs.routes.ts";
 import { healthRoutes } from "./modules/health/health.routes.ts";
 import { ratingRoutes } from "./modules/ratings/ratings.routes.ts";
 import { myListRoutes } from "./modules/my-lists/my-lists.routes.ts";
+import { watchlistRoutes } from "./modules/watchlist/watchlist.routes.ts";
 import { notificationRoutes } from "./modules/notifications/notifications.routes.ts";
 import { photoRoutes } from "./modules/photos/photos.routes.ts";
 import { planRoutes } from "./modules/plans/plans.routes.ts";
 import { saleRoutes } from "./modules/sales/sales.routes.ts";
+import { priceGuidanceRoutes } from "./modules/price-guidance/price-guidance.routes.ts";
 import { searchRoutes } from "./modules/search/search.routes.ts";
 import { testingRoutes } from "./modules/testing/testing.routes.ts";
 
@@ -55,6 +58,7 @@ export function createApp(deps: Dependencies): Express {
   api.use(auctionRoutes(deps));
   api.use(bidRoutes(deps));
   api.use(myListRoutes(deps));
+  api.use(watchlistRoutes(deps));
   api.use(planRoutes(deps));
   api.use(billingRoutes(deps));
   api.use(saleRoutes(deps));
@@ -64,6 +68,8 @@ export function createApp(deps: Dependencies): Express {
   api.use(aiRoutes(deps));
   api.use(searchRoutes(deps));
   api.use(askAboutCarRoutes(deps));
+  api.use(priceGuidanceRoutes(deps));
+  api.use(listingAssistantRoutes(deps));
   if (deps.config.NODE_ENV === "test") api.use("/__test__", testingRoutes(deps));
   app.use("/api/v1", api);
   // Without a Paystack key the API also plays Paystack's checkout page (never in production).

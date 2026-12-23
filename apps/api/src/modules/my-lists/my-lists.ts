@@ -3,6 +3,7 @@ import type { Dependencies } from "../../container.ts";
 import { auctionStatusAt } from "../auctions/auction-status.ts";
 import { auctionViewInclude, toAuctionSummary, toAuctionView } from "../auctions/auction-view.ts";
 import { reputationOf } from "../ratings/reputation.ts";
+import { watcherCounts } from "../watchlist/watchlist.ts";
 
 const paging = (page: number, pageSize: number, total: number) => ({ page, pageSize, total, totalPages: Math.ceil(total / pageSize) });
 
@@ -38,10 +39,12 @@ export function myListsService(deps: Dependencies) {
         // Every row has the same Seller: the caller.
         reputationOf(db, userId),
       ]);
+      const watchers = await watcherCounts(db, rows.map((row) => row.id));
       return {
         items: rows.map((row) => {
           const { outcome, closeReason } = toAuctionView(row, now, deps, reputation);
-          return { ...toAuctionSummary(row, now, deps), outcome, closeReason };
+          const watcherCount = watchers.get(row.id) ?? 0;
+          return { ...toAuctionSummary(row, now, deps), outcome, closeReason, watcherCount };
         }),
         ...paging(page, pageSize, total),
         serverTime: now.toISOString(),

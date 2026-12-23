@@ -5,6 +5,7 @@ import { conversationJobs } from "./modules/conversations/conversation-jobs.ts";
 import { notificationJobs } from "./modules/notifications/notification-jobs.ts";
 import { removeOrphanedPhotosJob } from "./modules/photos/orphaned-photos.ts";
 import { saleJobs } from "./modules/sales/sale-jobs.ts";
+import { watchlistJobs } from "./modules/watchlist/watchlist-jobs.ts";
 import type { JobDefinition } from "./ports/job-queue.ts";
 
 /**
@@ -18,6 +19,7 @@ export function jobDefinitions(deps: Dependencies): JobDefinition[] {
     ...conversationJobs(deps),
     ...notificationJobs(deps),
     ...subscriptionJobs(deps),
+    ...watchlistJobs(deps),
     {
       name: removeOrphanedPhotosJob.name,
       cron: removeOrphanedPhotosJob.cron,

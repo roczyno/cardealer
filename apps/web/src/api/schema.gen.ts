@@ -1081,6 +1081,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auctions/{id}/watch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether I watch this Auction (and, for its Seller, how many users do) */
+        get: operations["watchStatus"];
+        /**
+         * Add the Auction to my Watchlist
+         * @description Idempotent. Watchers are notified when the Auction ends in 1 hour and when it closes. Bidding adds the Auction to the Bidder's Watchlist automatically. Not for the Seller, nor once the Auction is Closed.
+         */
+        put: operations["watchAuction"];
+        post?: never;
+        /**
+         * Remove the Auction from my Watchlist
+         * @description Idempotent; also for Closed Auctions.
+         */
+        delete: operations["unwatchAuction"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/watchlist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Watchlist
+         * @description Open Auctions first, ending soonest first; then Closed ones, latest first.
+         */
+        get: operations["myWatchlist"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auctions/price-guidance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suggest a Starting Bid and Buy Now Price
+         * @description AI feature PRICE_GUIDANCE (counts against the daily AI quota). Finds comparable sales (Closed Auctions with a Winner, same make and model, year ±2, similar mileage, closed in the last 12 months), asks the model for its estimate, and blends the two: the more comparables, the more they weigh. Below 5 comparables the guidance is LOW confidence and `confidenceNote` says why. The prices are Suggestions for the Seller to accept; nothing is stored.
+         */
+        post: operations["getPriceGuidance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/listing-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suggest a Vehicle's details from its photos
+         * @description AI feature LISTING_ASSISTANT (counts against the daily AI quota). Looks at photos the Seller uploaded for a new Auction and suggests the make, model, likely year range, body type, colour, notes on visible condition and a drafted description. Each field has a confidence, and says so when the photos don't settle it. Nothing is saved: the Seller accepts or dismisses each Suggestion in the wizard, and a field they already filled in is never replaced.
+         */
+        post: operations["suggestListing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1771,6 +1856,8 @@ export interface components {
              */
             outcome: "WINNER" | "UNSOLD" | null;
             closeReason: components["schemas"]["AuctionCloseReason"];
+            /** @description How many users have this Auction on their Watchlist */
+            watcherCount: number;
         };
         MyBidsPage: {
             /** @description Most recently bid on first */
@@ -2485,6 +2572,250 @@ export interface components {
         AskAboutAuctionRequest: {
             /** @example Has the timing belt been replaced? */
             question: string;
+        };
+        WatchStatus: {
+            /** @description Whether the Auction is on the caller's Watchlist */
+            watching: boolean;
+            /** @description How many users watch the Auction: only for its Seller, null for everyone else */
+            watcherCount: number | null;
+        };
+        WatchlistPage: {
+            /** @description Open Auctions first, ending soonest first; then Closed ones (or past their end time), latest first */
+            items: components["schemas"]["WatchlistItem"][];
+            page: number;
+            pageSize: number;
+            total: number;
+            totalPages: number;
+            /**
+             * Format: date-time
+             * @description The server's clock when this was read, to correct countdowns
+             */
+            serverTime: string;
+        };
+        WatchlistItem: {
+            auction: components["schemas"]["AuctionSummary"];
+            /**
+             * Format: date-time
+             * @description When the user started watching (or first bid on) the Auction
+             */
+            watchedAt: string;
+        };
+        PriceGuidance: {
+            /**
+             * @description Suggested Starting Bid
+             * @example 5000000
+             */
+            startingBid: number;
+            /**
+             * @description Suggested Buy Now Price (above the Starting Bid)
+             * @example 5000000
+             */
+            buyNowPrice: number;
+            /**
+             * @description The likely winning price: the comparables' median blended with the model's estimate
+             * @example 5000000
+             */
+            expectedPrice: number;
+            /** @description Why: the model's explanation of its estimate, in plain text */
+            reasoning: string;
+            confidence: components["schemas"]["PriceConfidence"];
+            /**
+             * @description What the confidence rests on; for LOW, why the suggestion is uncertain. Show it with the label.
+             * @example Only 2 comparable sales in the last 12 months (at least 5 are needed), so this leans on the AI's estimate.
+             */
+            confidenceNote: string;
+            estimate: {
+                /**
+                 * @description The model's own estimate of the winning price
+                 * @example 5000000
+                 */
+                model: number;
+                /**
+                 * @description Median winning price of the comparables
+                 * @example 5000000
+                 */
+                comparablesMedian: number | null;
+                /** @description Share of `expectedPrice` that comes from the comparables (the rest is the model's estimate) */
+                comparablesWeight: number;
+            };
+            /** @description The comparables used, most recent first */
+            comparables: components["schemas"]["ComparableSale"][];
+            criteria: components["schemas"]["ComparableCriteria"];
+            /** Format: date-time */
+            serverTime: string;
+        };
+        /** @enum {string} */
+        PriceConfidence: "LOW" | "MEDIUM" | "HIGH";
+        ComparableSale: {
+            /** Format: uuid */
+            auctionId: string;
+            title: string;
+            year: number;
+            mileageKm: number;
+            /**
+             * @description The winning amount (final Current Bid or Buy Now Price)
+             * @example 5000000
+             */
+            price: number;
+            /** Format: date-time */
+            closedAt: string;
+        };
+        ComparableCriteria: {
+            make: string;
+            model: string;
+            yearMin: number;
+            yearMax: number;
+            mileageMinKm: number;
+            mileageMaxKm: number;
+            /**
+             * Format: date-time
+             * @description 12 months before `closedTo`
+             */
+            closedFrom: string;
+            /**
+             * Format: date-time
+             * @description When the guidance was made (server clock)
+             */
+            closedTo: string;
+        };
+        PriceGuidanceRequest: {
+            vehicle: components["schemas"]["PriceGuidanceVehicle"];
+        };
+        PriceGuidanceVehicle: {
+            /** @example Toyota */
+            make: string;
+            /** @example Corolla */
+            model: string;
+            /** @example 2018 */
+            year: number;
+            /** @example 84000 */
+            mileageKm: number;
+            engineSizeCc?: number | null;
+            colour?: string | null;
+            transmission?: components["schemas"]["Transmission"];
+            fuelType?: components["schemas"]["FuelType"];
+            bodyType?: components["schemas"]["BodyType"];
+            conditionIssues?: components["schemas"]["ConditionIssue"][];
+            conditionNotes?: string | null;
+            description?: string | null;
+        };
+        ListingSuggestions: {
+            /** @description How many of the photos the assistant looked at */
+            photosUsed: number;
+            suggestions: {
+                make: components["schemas"]["TextSuggestion"];
+                model: components["schemas"]["TextSuggestion"];
+                year: components["schemas"]["YearSuggestion"];
+                bodyType: components["schemas"]["BodyTypeSuggestion"];
+                colour: components["schemas"]["TextSuggestion"];
+                /** @description Notes on visible condition */
+                conditionNotes: {
+                    /**
+                     * @description The suggested value; null when the photos don't show it
+                     * @example Toyota
+                     */
+                    value: string | null;
+                    /**
+                     * @description Null when there is no value
+                     * @enum {string|null}
+                     */
+                    confidence: "HIGH" | "MEDIUM" | "LOW" | null;
+                    /**
+                     * @description What the assistant isn't sure about, in plain words. Always set when `value` is null or confidence is LOW.
+                     * @example Can't determine the year from the photos.
+                     */
+                    uncertainty: string | null;
+                };
+                /** @description A drafted description */
+                description: {
+                    /**
+                     * @description The suggested value; null when the photos don't show it
+                     * @example Toyota
+                     */
+                    value: string | null;
+                    /**
+                     * @description Null when there is no value
+                     * @enum {string|null}
+                     */
+                    confidence: "HIGH" | "MEDIUM" | "LOW" | null;
+                    /**
+                     * @description What the assistant isn't sure about, in plain words. Always set when `value` is null or confidence is LOW.
+                     * @example Can't determine the year from the photos.
+                     */
+                    uncertainty: string | null;
+                };
+            };
+        };
+        TextSuggestion: {
+            /**
+             * @description The suggested value; null when the photos don't show it
+             * @example Toyota
+             */
+            value: string | null;
+            /**
+             * @description Null when there is no value
+             * @enum {string|null}
+             */
+            confidence: "HIGH" | "MEDIUM" | "LOW" | null;
+            /**
+             * @description What the assistant isn't sure about, in plain words. Always set when `value` is null or confidence is LOW.
+             * @example Can't determine the year from the photos.
+             */
+            uncertainty: string | null;
+        };
+        YearSuggestion: {
+            /**
+             * @description The suggested value; null when the photos don't show it
+             * @example {
+             *       "from": 2014,
+             *       "to": 2016
+             *     }
+             */
+            value: {
+                from: number;
+                to: number;
+            } | null;
+            /**
+             * @description Null when there is no value
+             * @enum {string|null}
+             */
+            confidence: "HIGH" | "MEDIUM" | "LOW" | null;
+            /**
+             * @description What the assistant isn't sure about, in plain words. Always set when `value` is null or confidence is LOW.
+             * @example Can't determine the year from the photos.
+             */
+            uncertainty: string | null;
+        };
+        BodyTypeSuggestion: {
+            /**
+             * @description The suggested value; null when the photos don't show it
+             * @example SEDAN
+             * @enum {string|null}
+             */
+            value: "SEDAN" | "HATCHBACK" | "SUV" | "PICKUP" | "VAN" | "MINIBUS" | "COUPE" | "CONVERTIBLE" | "WAGON" | "TRUCK" | null;
+            /**
+             * @description Null when there is no value
+             * @enum {string|null}
+             */
+            confidence: "HIGH" | "MEDIUM" | "LOW" | null;
+            /**
+             * @description What the assistant isn't sure about, in plain words. Always set when `value` is null or confidence is LOW.
+             * @example Can't determine the year from the photos.
+             */
+            uncertainty: string | null;
+        };
+        ListingSuggestionsRequest: {
+            /** @description Your own uploads from POST /photo-uploads that aren't in an Auction yet, in display order. The assistant looks at the first 8. */
+            photoIds: string[];
+            /** @description Details the Seller already entered, so the drafted description agrees with them. Optional; they are never changed by the Suggestions. */
+            known?: {
+                make?: string;
+                model?: string;
+                year?: number;
+                mileageKm?: number;
+                transmission?: components["schemas"]["Transmission"];
+                fuelType?: components["schemas"]["FuelType"];
+            };
         };
     };
     responses: never;
@@ -5110,6 +5441,363 @@ export interface operations {
             };
             /** @description AUCTION_NOT_FOUND */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description AI_DECLINED: the model declined the request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description AI_QUOTA_EXCEEDED: daily AI quota used; see Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiQuotaExceededError"];
+                };
+            };
+            /** @description AI_INVALID_OUTPUT: the model's reply was unusable */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description AI_FEATURE_DISABLED or AI_UNAVAILABLE: hide the feature */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    watchStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Auction id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's watch status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchStatus"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description AUCTION_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    watchAuction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Auction id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Watching */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchStatus"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SELLER_CANNOT_WATCH */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description AUCTION_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description AUCTION_CLOSED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    unwatchAuction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Auction id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Not watching */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchStatus"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description AUCTION_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    myWatchlist: {
+        parameters: {
+            query?: {
+                /** @description 1-based page number */
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of the caller's Watchlist */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchlistPage"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getPriceGuidance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PriceGuidanceRequest"];
+            };
+        };
+        responses: {
+            /** @description Suggested prices and what they are based on */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceGuidance"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description EMAIL_NOT_VERIFIED: only Verified Users can do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description AI_DECLINED: the model declined the request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description AI_QUOTA_EXCEEDED: daily AI quota used; see Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiQuotaExceededError"];
+                };
+            };
+            /** @description AI_INVALID_OUTPUT: the model's reply was unusable */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description AI_FEATURE_DISABLED or AI_UNAVAILABLE: hide the feature */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    suggestListing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ListingSuggestionsRequest"];
+            };
+        };
+        responses: {
+            /** @description The Suggestions, one per field */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListingSuggestions"];
+                };
+            };
+            /** @description VALIDATION_FAILED; a photo that isn't the caller's usable upload is reported at `photoIds.<i>` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description EMAIL_NOT_VERIFIED: only Verified Users can do this */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

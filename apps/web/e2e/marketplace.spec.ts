@@ -31,20 +31,20 @@ test("a Seller lists a car with photos, a second user bids live, and Buy Now clo
   const seller = await createVerifiedUser(request, "seller");
   await logIn(page, seller);
 
-  // Step 1: Vehicle details.
+  // Step 1: two photos, resized and uploaded in the browser; the second becomes the cover.
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Sell a car" }).click();
-  await expect(page.getByRole("heading", { name: "Step 1 of 4: Vehicle details" })).toBeVisible();
-  await fillVehicleDetails(page, title);
-  await page.getByRole("button", { name: "Next: Photos" }).click();
-
-  // Step 2: two photos, resized and uploaded in the browser; the second becomes the cover.
-  await expect(page.getByRole("heading", { name: "Step 2 of 4: Photos" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Step 1 of 4: Photos" })).toBeVisible();
   await page.getByLabel("Add photos").setInputFiles([photo("front.png"), photo("side.png")]);
   const photos = page.getByRole("list", { name: "Photos" }).getByRole("img");
   await expect(photos).toHaveCount(2);
   const second = await photos.nth(1).getAttribute("src");
   await page.getByRole("button", { name: "Make photo 2 the cover" }).click();
   await expect(photos.first()).toHaveAttribute("src", second as string);
+  await page.getByRole("button", { name: "Next: Vehicle details" }).click();
+
+  // Step 2: Vehicle details.
+  await expect(page.getByRole("heading", { name: "Step 2 of 4: Vehicle details" })).toBeVisible();
+  await fillVehicleDetails(page, title);
   await page.getByRole("button", { name: "Next: Pricing and timing" }).click();
 
   // Step 3: pricing; the default timing (open now, close in 7 days) stands.
