@@ -1,6 +1,7 @@
 import { Gavel, ShieldCheck, Timer } from "lucide-react";
 import { Link } from "react-router";
 import { ApiStatus } from "@/components/api-status";
+import { AuctionRail } from "@/components/auctions/auction-rail";
 import { Button } from "@/components/ui/button";
 
 const highlights = [
@@ -31,6 +32,23 @@ export function HomePage() {
           </div>
         </div>
       </section>
+
+      <AuctionRail
+        id="ending-soon"
+        title="Ending soon"
+        description="Last chance to bid on these cars."
+        query={{ status: ["ACTIVE"], sort: "ENDING_SOONEST", pageSize: 4 }}
+        seeAllTo="/auctions?status=ACTIVE&sort=ENDING_SOONEST"
+        empty="No Auctions are open for bidding right now. Check back soon."
+      />
+      <AuctionRail
+        id="newly-listed"
+        title="Newly listed"
+        description="The latest cars put up for auction."
+        query={{ status: ["ACTIVE", "SCHEDULED"], sort: "NEWEST", pageSize: 4 }}
+        seeAllTo="/auctions?status=ACTIVE,SCHEDULED&sort=NEWEST"
+        empty="Nothing new yet. Be the first to list a car."
+      />
 
       <section aria-labelledby="why-heading" className="mx-auto max-w-6xl px-4 py-16">
         <h2 id="why-heading" className="sr-only">Why CarDealer</h2>
