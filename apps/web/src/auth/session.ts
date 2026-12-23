@@ -39,6 +39,18 @@ export function setSession(session: SessionResponse) {
   publish({ status: "signed-in", user: session.user });
 }
 
+/**
+ * Brings the signed-in user up to date with fresher data from the API (e.g. the profile after an edit,
+ * or after the email was verified in another tab). Ignored when signed out or for another user.
+ */
+export function updateSessionUser(changes: Partial<Pick<SessionUser, "firstName" | "lastName" | "verified">> & { id: string }) {
+  const current = state;
+  if (current.status !== "signed-in" || current.user.id !== changes.id) return;
+  const user = { ...current.user, ...changes };
+  const changed = (["firstName", "lastName", "verified"] as const).some((key) => user[key] !== current.user[key]);
+  if (changed) publish({ status: "signed-in", user });
+}
+
 export function clearSession() {
   accessToken = null;
   publish({ status: "signed-out" });

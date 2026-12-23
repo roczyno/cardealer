@@ -175,6 +175,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get your profile
+         * @description The signed-in user's profile, verification status and sign-in methods.
+         */
+        get: operations["getProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update your profile
+         * @description Changes your names and phone number. Fields left out are unchanged. Email and role can't be changed.
+         */
+        patch: operations["updateProfile"];
+        trace?: never;
+    };
     "/api/v1/auctions": {
         parameters: {
             query?: never;
@@ -325,6 +349,42 @@ export interface components {
              */
             email: string;
             password: string;
+        };
+        Profile: {
+            /** Format: uuid */
+            id: string;
+            /** @description Can't be changed */
+            email: string;
+            firstName: string;
+            lastName: string;
+            /**
+             * @description E.164, e.g. +233241234567
+             * @example +233241234567
+             */
+            phone: string | null;
+            role: components["schemas"]["Role"];
+            /** @description Whether the user is a Verified User */
+            verified: boolean;
+            /**
+             * Format: date-time
+             * @description When the email was verified
+             */
+            emailVerifiedAt: string | null;
+            /** @description How the user can sign in, e.g. ["PASSWORD"] */
+            signInMethods: components["schemas"]["SignInMethod"][];
+        };
+        /** @enum {string} */
+        SignInMethod: "PASSWORD" | "GOOGLE";
+        UpdateProfileRequest: {
+            /** @example Ama */
+            firstName?: string;
+            /** @example Mensah */
+            lastName?: string;
+            /**
+             * @description A Ghana phone number, local or international; stored as +233XXXXXXXXX. Empty or null removes it.
+             * @example 024 123 4567
+             */
+            phone?: string | null;
         };
         Auction: {
             /** Format: uuid */
@@ -806,6 +866,77 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Your profile */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Profile"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    updateProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["UpdateProfileRequest"];
+            };
+        };
+        responses: {
+            /** @description Your updated profile */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Profile"];
+                };
+            };
+            /** @description VALIDATION_FAILED, including for fields that can't be changed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
             };
             /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
             401: {

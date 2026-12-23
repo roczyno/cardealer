@@ -5,6 +5,7 @@ import type { Dependencies } from "./container.ts";
 import { errorHandler, notFoundHandler } from "./http/error-handler.ts";
 import { requestContext } from "./http/request-context.ts";
 import { requestLogger } from "./http/request-logger.ts";
+import { accountRoutes } from "./modules/account/account.routes.ts";
 import { auctionRoutes } from "./modules/auctions/auctions.routes.ts";
 import { authRoutes } from "./modules/auth/auth.routes.ts";
 import { docsRoutes } from "./modules/docs/docs.routes.ts";
@@ -32,6 +33,7 @@ export function createApp(deps: Dependencies): Express {
   api.use(docsRoutes());
   api.use(healthRoutes(deps));
   api.use(authRoutes(deps));
+  api.use(accountRoutes(deps));
   api.use(auctionRoutes(deps));
   if (deps.config.NODE_ENV === "test") api.use("/__test__", testingRoutes(deps));
   app.use("/api/v1", api);

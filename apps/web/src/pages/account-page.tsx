@@ -1,47 +1,127 @@
-import { UserRound } from "lucide-react";
+import type { Profile, SignInMethod } from "@cardealer/contracts";
+import { KeyRound, LoaderCircle } from "lucide-react";
 import { useNavigate } from "react-router";
-import { useLogout } from "@/api/auth";
-import { useSession } from "@/auth/session";
-import { AuthCard } from "@/components/auth/auth-card";
+import { useProfile } from "@/api/account";
+import { describeError, useLogout } from "@/api/auth";
+import { AccountSection, StatusBadge } from "@/components/account/account-section";
+import { ProfileForm } from "@/components/account/profile-form";
+import { VerificationBanner } from "@/components/account/verification-banner";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 
-/** The signed-in user's account. Behind RequireAuth. (The profile form and verification banner come with #16.) */
-export function AccountPage() {
-  const session = useSession();
+const signInMethodLabels: Record<SignInMethod, string> = {
+  PASSWORD: "Email and password",
+  GOOGLE: "Google",
+};
+
+function ProfileDetails({ profile }: { profile: Profile }) {
+  const verifiedOn = profile.emailVerifiedAt ? new Date(profile.emailVerifiedAt).toLocaleDateString() : null;
+  return (
+    <dl className="grid gap-3 text-sm sm:grid-cols-[8rem_1fr]">
+      <dt className="text-muted-foreground">Email</dt>
+      <dd className="flex flex-wrap items-center gap-2">
+        <span className="font-medium break-all">{profile.email}</span>
+        {profile.verified ? (
+          <StatusBadge tone="positive">Verified</StatusBadge>
+        ) : (
+          <StatusBadge tone="warning">Not verified</StatusBadge>
+        )}
+        <span className="basis-full text-muted-foreground">
+          {verifiedOn ? `Verified on ${verifiedOn}. ` : ""}Your email can't be changed.
+        </span>
+      </dd>
+      {profile.role === "ADMIN" && (
+        <>
+          <dt className="text-muted-foreground">Role</dt>
+          <dd>
+            <StatusBadge tone="neutral">Admin</StatusBadge>
+          </dd>
+        </>
+      )}
+    </dl>
+  );
+}
+
+function SignInMethods({ methods }: { methods: SignInMethod[] }) {
+  return (
+    <ul className="grid gap-2">
+      {(Object.keys(signInMethodLabels) as SignInMethod[]).map((method) => {
+        const linked = methods.includes(method);
+        return (
+          <li key={method} className="flex items-center justify-between gap-3 rounded-lg border px-4 py-3 text-sm">
+            <span className="flex items-center gap-2 font-medium">
+              <KeyRound className="size-4 text-muted-foreground" aria-hidden />
+              {signInMethodLabels[method]}
+            </span>
+            <StatusBadge tone={linked ? "positive" : "neutral"}>{linked ? "In use" : "Not set up"}</StatusBadge>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function Sessions() {
   const logout = useLogout();
   const navigate = useNavigate();
-  if (session.status !== "signed-in") return null;
-  const { user } = session;
-
   const logOut = (everywhere: boolean) =>
     logout.mutate({ everywhere }, { onSettled: () => void navigate("/", { replace: true }) });
+  return (
+    <div className="grid gap-2 sm:grid-cols-2">
+      <Button variant="outline" disabled={logout.isPending} onClick={() => logOut(false)}>
+        Log out
+      </Button>
+      <Button variant="outline" disabled={logout.isPending} onClick={() => logOut(true)}>
+        Log out everywhere
+      </Button>
+    </div>
+  );
+}
+
+/**
+ * The signed-in user's account (behind RequireAuth): a stack of sections. Add a feature's section
+ * (change password, Google, ...) as another `AccountSection` in the list below.
+ */
+export function AccountPage() {
+  const profile = useProfile();
 
   return (
-    <AuthCard title="Your account" icon={<UserRound className="size-6" aria-hidden />}>
-      <dl className="grid gap-3 text-sm">
-        <div>
-          <dt className="text-muted-foreground">Name</dt>
-          <dd className="font-medium">
-            {user.firstName} {user.lastName}
-          </dd>
+    <div className="mx-auto grid w-full max-w-2xl gap-6 px-4 py-12 sm:py-16">
+      <h1 className="text-2xl font-semibold tracking-tight">Your account</h1>
+
+      {profile.isPending ? (
+        <div className="grid place-items-center py-12 text-muted-foreground" role="status" aria-label="Loading your profile">
+          <LoaderCircle className="size-6 animate-spin" aria-hidden />
         </div>
-        <div>
-          <dt className="text-muted-foreground">Email</dt>
-          <dd className="font-medium break-all">{user.email}</dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">Status</dt>
-          <dd className="font-medium">{user.verified ? "Verified" : "Not verified yet"}</dd>
-        </div>
-      </dl>
-      <div className="grid gap-2 sm:grid-cols-2">
-        <Button variant="outline" disabled={logout.isPending} onClick={() => logOut(false)}>
-          Log out
-        </Button>
-        <Button variant="outline" disabled={logout.isPending} onClick={() => logOut(true)}>
-          Log out everywhere
-        </Button>
-      </div>
-    </AuthCard>
+      ) : profile.isError ? (
+        <Alert role="alert" variant="destructive" className="grid gap-3">
+          <p>We couldn't load your profile. {describeError(profile.error)}</p>
+          <Button variant="outline" className="justify-self-start" onClick={() => void profile.refetch()}>
+            Try again
+          </Button>
+        </Alert>
+      ) : (
+        <>
+          {!profile.data.verified && <VerificationBanner email={profile.data.email} />}
+
+          <AccountSection id="profile" title="Profile" description="Your name as buyers and sellers see it.">
+            <ProfileDetails profile={profile.data} />
+            <ProfileForm profile={profile.data} />
+          </AccountSection>
+
+          <AccountSection id="sign-in-methods" title="Sign-in methods" description="The ways you can log in to CarDealer.">
+            <SignInMethods methods={profile.data.signInMethods} />
+          </AccountSection>
+        </>
+      )}
+
+      <AccountSection
+        id="sessions"
+        title="Sessions"
+        description="Log out everywhere ends your session on every device, including this one."
+      >
+        <Sessions />
+      </AccountSection>
+    </div>
   );
 }

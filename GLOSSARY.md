@@ -118,6 +118,10 @@ _Avoid_: Promoted, sponsored
 **Verified User**:
 A user whose email address has been confirmed; only Verified Users can bid or sell.
 
+**Sign-in Method**:
+A way a user can log in to their account: email and password, or Google. An account has at least one, and may have both.
+_Avoid_: Provider, login type
+
 **Conversation**:
 A private message thread about one Auction between its Seller and one other user.
 _Avoid_: Chat, thread, DM
