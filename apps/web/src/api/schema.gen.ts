@@ -1950,6 +1950,10 @@ export interface operations {
                 region?: components["schemas"]["GhanaRegion"][];
                 /** @description Status at the time of the request. Omit for every status. */
                 status?: components["schemas"]["AuctionStatus"][];
+                /** @description End time from (inclusive), e.g. auctions ending tomorrow */
+                endsFrom?: string;
+                /** @description End time up to (inclusive), e.g. auctions ending this week */
+                endsBy?: string;
                 sort?: components["schemas"]["AuctionSort"];
                 /** @description 1-based page number */
                 page?: number;

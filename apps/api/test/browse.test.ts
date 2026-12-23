@@ -189,6 +189,23 @@ describe("filtering Auctions", () => {
     expect(titles(await browse(app, { status: "ACTIVE,SCHEDULED" }))).toEqual(["Ends tomorrow", "Starts in two hours"]);
   });
 
+  it("by end time range, inclusive", async () => {
+    const app = createTestApp();
+    const seller = await premiumSeller(app);
+    await list(app, seller, "Ends in two hours", {}, { endsAt: "2026-01-01T11:00:00.000Z" });
+    await list(app, seller, "Ends Sunday night", {}, { endsAt: "2026-01-04T23:00:00.000Z" });
+    await list(app, seller, "Ends next Monday", {}, { endsAt: "2026-01-05T10:00:00.000Z" });
+
+    expect(titles(await browse(app, { endsBy: "2026-01-04T23:00:00.000Z" }))).toEqual(["Ends in two hours", "Ends Sunday night"]);
+    expect(titles(await browse(app, { endsFrom: "2026-01-04T23:00:00Z" }))).toEqual(["Ends Sunday night", "Ends next Monday"]);
+    expect(
+      titles(await browse(app, { endsFrom: "2026-01-02T00:00:00.000Z", endsBy: "2026-01-04T23:59:59.999Z" })),
+    ).toEqual(["Ends Sunday night"]);
+    const invalid = await app.http.get("/api/v1/auctions").query({ endsBy: "this week" });
+    expect(invalid.status).toBe(400);
+    expect(invalid.body.details.map((detail: { path: string }) => detail.path)).toEqual(["endsBy"]);
+  });
+
   it("ignores empty parameters and rejects invalid ones, naming the field", async () => {
     const app = createTestApp();
     const seller = await premiumSeller(app);

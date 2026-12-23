@@ -2891,6 +2891,30 @@
           },
           {
             "schema": {
+              "type": "string",
+              "format": "date-time",
+              "description": "End time from (inclusive), e.g. auctions ending tomorrow",
+              "example": "2026-01-02T00:00:00.000Z"
+            },
+            "required": false,
+            "description": "End time from (inclusive), e.g. auctions ending tomorrow",
+            "name": "endsFrom",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "description": "End time up to (inclusive), e.g. auctions ending this week",
+              "example": "2026-01-04T23:59:59.999Z"
+            },
+            "required": false,
+            "description": "End time up to (inclusive), e.g. auctions ending this week",
+            "name": "endsBy",
+            "in": "query"
+          },
+          {
+            "schema": {
               "$ref": "#/components/schemas/AuctionSort"
             },
             "required": false,
