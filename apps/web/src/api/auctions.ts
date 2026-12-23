@@ -1,0 +1,41 @@
+import type { AuctionPage, BrowseAuctionsQuery, SimilarAuctions } from "@cardealer/contracts";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { api, unwrap } from "./client";
+
+/**
+ * How far the server's clock is ahead of this browser's, in ms, measured when a response arrived.
+ * Countdowns use `Date.now() + clockOffset` so they agree with the server.
+ */
+export interface ServerClock {
+  clockOffset: number;
+}
+
+const withClockOffset = <T extends { serverTime: string }>(body: T): T & ServerClock => ({
+  ...body,
+  clockOffset: Date.parse(body.serverTime) - Date.now(),
+});
+
+export const auctionKeys = {
+  all: ["auctions"] as const,
+  browse: (query: BrowseAuctionsQuery) => ["auctions", "browse", query] as const,
+  similar: (id: string) => ["auctions", id, "similar"] as const,
+};
+
+/** A page of Auctions (`GET /auctions`): filters, search, sort and paging, as in `BrowseAuctionsQuerySchema`. */
+export function useBrowseAuctions(query: BrowseAuctionsQuery) {
+  return useQuery({
+    queryKey: auctionKeys.browse(query),
+    queryFn: async (): Promise<AuctionPage & ServerClock> =>
+      withClockOffset(await unwrap(api.GET("/api/v1/auctions", { params: { query } }))),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Up to 6 open Auctions like this one, for the Auction page. */
+export function useSimilarAuctions(id: string) {
+  return useQuery({
+    queryKey: auctionKeys.similar(id),
+    queryFn: async (): Promise<SimilarAuctions & ServerClock> =>
+      withClockOffset(await unwrap(api.GET("/api/v1/auctions/{id}/similar", { params: { path: { id } } }))),
+  });
+}
