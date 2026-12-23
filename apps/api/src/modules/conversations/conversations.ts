@@ -27,6 +27,8 @@ import {
 } from "./conversation-view.ts";
 
 const conversationNotFound = () => new AppError(404, ConversationErrorCode.NotFound, "There is no such Conversation.");
+const participantDeleted = () =>
+  new AppError(409, ConversationErrorCode.ParticipantDeleted, "This user has deleted their account and can't receive messages.");
 
 const ghs = new Intl.NumberFormat("en-GH", { style: "currency", currency: "GHS" });
 
@@ -79,10 +81,13 @@ export function conversationService(deps: Dependencies) {
   /**
    * "Ask the Seller": opens `userId`'s Conversation with the Seller of the Auction, or finds the one
    * they already have (one per Auction per user). 404 for an unknown Auction, 403 for its own Seller,
-   * 409 AUCTION_REMOVED for a Removed one.
+   * 409 AUCTION_REMOVED for a Removed one, 409 PARTICIPANT_DELETED when the Seller deleted their account.
    */
   async function start(auctionId: string, userId: string): Promise<{ conversation: Conversation; created: boolean }> {
-    const auction = await db.auction.findUnique({ where: { id: auctionId }, select: { sellerId: true, status: true } });
+    const auction = await db.auction.findUnique({
+      where: { id: auctionId },
+      select: { sellerId: true, status: true, seller: { select: { deletedAt: true } } },
+    });
     if (!auction) throw new AppError(404, AuctionErrorCode.NotFound, "There is no such Auction.");
     if (auction.sellerId === userId) {
       throw new AppError(403, ConversationErrorCode.OwnAuction, "You can't start a Conversation about your own Auction.");
@@ -91,6 +96,7 @@ export function conversationService(deps: Dependencies) {
     if (auction.status === "REMOVED") {
       throw new AppError(409, AuctionErrorCode.Removed, "CarDealer removed this Auction, so the Seller can't be asked about it.");
     }
+    if (auction.seller.deletedAt) throw participantDeleted();
     const { row, created } = await openBetween(auctionId, auction.sellerId, userId);
     return { conversation: await viewFor(row, userId), created };
   }
@@ -133,6 +139,11 @@ export function conversationService(deps: Dependencies) {
       const conversation = await lock(tx, conversationId);
       const role = conversation && roleIn(conversation, userId);
       if (!conversation || !role) throw conversationNotFound();
+      const recipient = await tx.user.findUniqueOrThrow({
+        where: { id: role === "SELLER" ? conversation.buyerId : conversation.sellerId },
+        select: { deletedAt: true },
+      });
+      if (recipient.deletedAt) throw participantDeleted();
       const row = await tx.message.create({
         data: { conversationId, kind: "USER", senderId: userId, body, createdAt: now },
         include: messageViewInclude,

@@ -26,7 +26,7 @@ function usePrefersReducedMotion(): boolean {
  */
 export function FeaturedCarousel() {
   const { data } = useFeaturedAuctions();
-  const trackRef = useRef<HTMLUListElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
   const reducedMotion = usePrefersReducedMotion();
   const [paused, setPaused] = useState(false);
   const [hovered, setHovered] = useState(false);
@@ -102,14 +102,15 @@ export function FeaturedCarousel() {
           </div>
         )}
       </div>
-      <ul
+      {/* Slides are groups (the ARIA carousel pattern), so the track is not a list. */}
+      <div
         ref={trackRef}
         onTouchStart={() => setPaused(true)}
         aria-live={rotating ? "off" : "polite"}
         className="flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth pb-2 [scrollbar-width:none] motion-reduce:scroll-auto [&::-webkit-scrollbar]:hidden"
       >
         {data.items.map((auction, index) => (
-          <li
+          <div
             key={auction.id}
             role="group"
             aria-roledescription="slide"
@@ -117,9 +118,9 @@ export function FeaturedCarousel() {
             className="shrink-0 basis-[85%] snap-start sm:basis-[calc((100%-1rem)/2)] lg:basis-[calc((100%-3rem)/4)]"
           >
             <AuctionCard auction={auction} clockOffset={data.clockOffset} />
-          </li>
+          </div>
         ))}
-      </ul>
+      </div>
     </section>
   );
 }

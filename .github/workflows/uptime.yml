@@ -1,0 +1,46 @@
+name: Uptime
+
+# Checks the production API's readiness endpoint (which also checks the database) every 10 minutes.
+# A failed run is the alert: GitHub emails the repository's watchers about failed scheduled workflows.
+# Set the repository variable READINESS_URL (Settings > Secrets and variables > Actions > Variables),
+# e.g. https://api.example.com/api/v1/health/ready. Until it is set, every run is skipped cleanly.
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  readiness:
+    name: Readiness check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      READINESS_URL: ${{ vars.READINESS_URL }}
+    steps:
+      - name: Skip when no readiness URL is configured
+        if: env.READINESS_URL == ''
+        run: echo "::notice title=Uptime check skipped::Set the READINESS_URL repository variable to enable it."
+
+      # Three attempts 20 s apart, so a single blip (or a cold start on the host) doesn't page anyone.
+      - name: Check readiness
+        if: env.READINESS_URL != ''
+        run: |
+          for attempt in 1 2 3; do
+            status=$(curl --silent --show-error --output response.json --write-out "%{http_code}" \
+              --max-time 15 --header "X-Request-Id: uptime-${GITHUB_RUN_ID}-${attempt}" "$READINESS_URL" || echo "000")
+            if [ "$status" = "200" ]; then
+              echo "Ready (attempt $attempt)"
+              exit 0
+            fi
+            echo "::warning::Attempt $attempt: HTTP $status $(head -c 300 response.json 2>/dev/null)"
+            [ "$attempt" -lt 3 ] && sleep 20
+          done
+          echo "::error title=API not ready::$READINESS_URL did not answer 200 after 3 attempts (request ids uptime-${GITHUB_RUN_ID}-1..3)."
+          exit 1

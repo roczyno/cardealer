@@ -122,6 +122,8 @@ export const ConversationErrorCode = {
   NotFound: "CONVERSATION_NOT_FOUND",
   /** 403: a Seller can't start a Conversation about their own Auction. */
   OwnAuction: "OWN_AUCTION",
+  /** 409: the other participant (or the Seller you'd ask) deleted their account; the history stays readable. */
+  ParticipantDeleted: "PARTICIPANT_DELETED",
 } as const;
 export type ConversationErrorCode = (typeof ConversationErrorCode)[keyof typeof ConversationErrorCode];
 
@@ -148,6 +150,7 @@ export function registerConversationPaths(registry: OpenAPIRegistry) {
       ...verifiedOnlyResponses,
       403: jsonContent(ErrorResponseSchema, `EMAIL_NOT_VERIFIED, or ${ConversationErrorCode.OwnAuction}: the caller is the Seller`),
       404: jsonContent(ErrorResponseSchema, AuctionErrorCode.NotFound),
+      409: jsonContent(ErrorResponseSchema, `${ConversationErrorCode.ParticipantDeleted}: the Seller deleted their account`),
     },
   });
 
@@ -216,6 +219,7 @@ export function registerConversationPaths(registry: OpenAPIRegistry) {
       201: jsonContent(MessageSchema, "The message"),
       400: jsonContent(ErrorResponseSchema, CommonErrorCode.ValidationFailed),
       ...conversationResponses,
+      409: jsonContent(ErrorResponseSchema, `${ConversationErrorCode.ParticipantDeleted}: the other participant deleted their account`),
     },
   });
 

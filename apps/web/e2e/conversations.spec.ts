@@ -32,7 +32,7 @@ test("a buyer asks the Seller from the Auction page and they talk live, on a pho
 
   // The Seller, on a desktop: the unread badge, the inbox grouped by Auction, then the Conversation.
   const sellerPage = await logInAs(browser, auction.seller);
-  await sellerPage.getByRole("banner").getByRole("link", { name: "Messages, 1 unread" }).click();
+  await sellerPage.getByRole("banner").getByRole("link", { name: "Messages 1 unread" }).click();
   const group = sellerPage.getByRole("region", { name: title });
   await expect(group).toBeVisible();
   await expect(group).toContainText("Is the price negotiable?");

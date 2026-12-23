@@ -40,7 +40,7 @@ test("an outbid Bidder is told live, opens the notification and finds the Auctio
 
   // Esi outbids Kofi while he is on the home page: the badge updates without a reload.
   await bid(request, auction.id, await accessTokenOf(request, esi), 5_100_000);
-  await banner.getByRole("link", { name: "Notifications, 1 unread" }).click();
+  await banner.getByRole("link", { name: "Notifications 1 unread" }).click();
 
   const list = page.getByRole("list", { name: "Notifications" });
   await expect(list).toContainText(`You were outbid on ${title}`);

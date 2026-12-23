@@ -5,6 +5,19 @@
 @import "@fontsource/poppins/600.css";
 @import "@fontsource/poppins/700.css";
 
+/*
+ * A local stand-in sized like Poppins, used until Poppins has loaded, so swapping fonts doesn't move the
+ * page (layout shift is part of the Lighthouse budget). Metric overrides as computed for Poppins over Arial.
+ */
+@font-face {
+  font-family: "Poppins Fallback";
+  src: local("Arial"), local("Helvetica"), local("Liberation Sans");
+  ascent-override: 92.83%;
+  descent-override: 30.94%;
+  line-gap-override: 8.84%;
+  size-adjust: 113.11%;
+}
+
 @custom-variant dark (&:is(.dark *));
 
 /* Brand: teal #57b3ac, yellow #ffba02. Light theme only. */
@@ -29,11 +42,11 @@
   --input: #e2e8e7;
   --ring: #57b3ac;
   /* Teal dark enough for text on white (WCAG AA). */
-  --brand-ink: #2b7a73;
+  --brand-ink: #276f69;
 }
 
 @theme inline {
-  --font-sans: "Poppins", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Poppins", "Poppins Fallback", ui-sans-serif, system-ui, sans-serif;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);

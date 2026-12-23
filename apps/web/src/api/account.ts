@@ -1,4 +1,4 @@
-import type { ChangePasswordRequest, Profile, SetPasswordRequest, UpdateProfileRequest } from "@cardealer/contracts";
+import type { ChangePasswordRequest, DeleteAccountRequest, Profile, SetPasswordRequest, UpdateProfileRequest } from "@cardealer/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { updateSessionUser, useSession } from "@/auth/session";
 import { api, unwrap } from "./client";
@@ -58,5 +58,16 @@ export function useSetPassword() {
     onSuccess: (profile) => {
       queryClient.setQueryData(accountKeys.profile, syncSession(profile));
     },
+  });
+}
+
+/**
+ * Deletes the account (`DELETE /me`): it is anonymised, every session ends and the refresh cookie is
+ * cleared. A 409 ACCOUNT_HAS_OPEN_COMMITMENTS lists what to settle first in `details.blockers`. On
+ * success the caller reloads the app (dropping the in-memory session, caches and live connections).
+ */
+export function useDeleteAccount() {
+  return useMutation({
+    mutationFn: (body: DeleteAccountRequest) => unwrap(api.DELETE("/api/v1/me", { body })),
   });
 }

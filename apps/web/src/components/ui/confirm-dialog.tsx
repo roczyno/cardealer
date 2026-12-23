@@ -1,4 +1,5 @@
 import { AlertDialog } from "radix-ui";
+import { useLayoutEffect, useRef } from "react";
 import type * as React from "react";
 import { cn } from "@/lib/utils";
 import { Button } from "./button";
@@ -31,11 +32,25 @@ export function ConfirmDialog({
   children,
   destructive = false,
 }: ConfirmDialogProps) {
+  // Opened without a Radix Trigger, so remember what had focus (the button that opened it) and return
+  // focus there on close; otherwise keyboard users are dropped at the top of the page.
+  const returnFocusTo = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (open && document.activeElement instanceof HTMLElement) returnFocusTo.current = document.activeElement;
+  }, [open]);
+
   return (
     <AlertDialog.Root open={open} onOpenChange={onOpenChange}>
       <AlertDialog.Portal>
         <AlertDialog.Overlay className="fixed inset-0 z-50 bg-black/40 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
         <AlertDialog.Content
+          onCloseAutoFocus={(event) => {
+            const target = returnFocusTo.current;
+            if (target?.isConnected) {
+              event.preventDefault();
+              target.focus();
+            }
+          }}
           className={cn(
             "fixed top-1/2 left-1/2 z-50 grid w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl border bg-card p-6 shadow-lg",
             "data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",

@@ -60,6 +60,30 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
 
+  lighthouse:
+    name: Lighthouse budgets
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build the web app
+        run: pnpm --filter @cardealer/web build
+      # Performance and accessibility budgets (apps/web/lighthouserc.json) against the built app, served
+      # statically (the public pages render their shell without the API). Uses the runner's Chrome.
+      - name: Check Lighthouse budgets
+        run: pnpm --filter @cardealer/web lighthouse
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lighthouse-report
+          path: apps/web/lighthouse-report/
+          retention-days: 7
+
   e2e:
     name: Playwright
     runs-on: ubuntu-latest

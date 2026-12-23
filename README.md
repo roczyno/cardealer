@@ -102,9 +102,11 @@ All settings come from the environment, loaded from the untracked repo-root `.en
 | `AI_FEATURE_LISTING_ASSISTANT`, `AI_FEATURE_NATURAL_LANGUAGE_SEARCH`, `AI_FEATURE_PRICE_GUIDANCE`, `AI_FEATURE_ASK_ABOUT_CAR` | Feature flags, `on` (default) or `off`. An off feature is hidden and its routes answer 503. |
 | `AI_MONTHLY_BUDGET_USD` | Monthly AI spend that raises the budget alarm: an error log and an email to every Admin, once a month (default 50). |
 | `AI_TIMEOUT_SECONDS` | Per-attempt timeout of an AI request; the SDK retries twice (default 120). |
+| `SENTRY_DSN`, `SENTRY_RELEASE`, `SENTRY_ENVIRONMENT` | Error reporting for the API (see [Operations](#operations)). Unset DSN = off. Release defaults to `RENDER_GIT_COMMIT`, environment to `NODE_ENV`. |
 | `LOG_LEVEL`, `NODE_ENV` | Logging; `NODE_ENV=test` also enables test-only routes, the recording email outbox and the fake AI client. |
 | `E2E_API_PORT`, `E2E_WEB_PORT`, `E2E_DATABASE_URL` | Optional overrides for Playwright's servers. |
 | `VITE_API_URL` | Web build only: absolute API origin when the web app is not served behind the `/api` proxy. |
+| `VITE_SENTRY_DSN`, `VITE_SENTRY_RELEASE`, `VITE_SENTRY_ENVIRONMENT` | Web build only: error reporting for the web app. Unset DSN = off (and Sentry is not even bundled). Release defaults to `VERCEL_GIT_COMMIT_SHA` on Vercel. |
 
 ### API conventions
 
@@ -123,4 +125,17 @@ All settings come from the environment, loaded from the untracked repo-root `.en
 
 ## CI
 
-GitHub Actions on every push and pull request: lint, typecheck, generated-files freshness and web build; API tests against a Postgres service; Playwright. When a prompt or AI code changes, the AI evals workflow runs the evaluation suites and fails below their thresholds (skipped, with a notice, when the `ANTHROPIC_API_KEY` secret isn't set).
+GitHub Actions on every push and pull request: lint, typecheck, generated-files freshness and web build; API tests against a Postgres service; Playwright (including axe accessibility checks and keyboard-only journeys of the main flows); Lighthouse budgets. When a prompt or AI code changes, the AI evals workflow runs the evaluation suites and fails below their thresholds (skipped, with a notice, when the `ANTHROPIC_API_KEY` secret isn't set).
+
+- **Lighthouse** (`pnpm --filter @cardealer/web lighthouse`, config `apps/web/lighthouserc.json`): builds the web app and runs Lighthouse three times on the home, browse, log-in and sign-up pages, served statically. The median run must score at least 0.85 for performance and 0.95 for accessibility, with LCP under 3 s, TBT under 300 ms, CLS under 0.1 and at most 450 kB of script. Reports are uploaded as the `lighthouse-report` artifact. Locally, point `CHROME_PATH` at a Chrome (e.g. Playwright's Chromium) if none is installed.
+- **Accessibility**: `apps/web/e2e/accessibility.spec.ts` runs axe (WCAG 2.1 A/AA) on the main pages, signed out and in, and on the Buy Now dialog, a Sale and a Conversation; `keyboard.spec.ts` walks the main flows with the keyboard alone and checks every focused control shows a focus indicator.
+
+## Operations
+
+Turned on by the deploy (#12); everything below is off until its settings exist.
+
+- **Error reporting (Sentry).** Create two Sentry projects (Node for the API, React for the web app).
+  - API: set `SENTRY_DSN` on Render. Events carry the release (`SENTRY_RELEASE`, else Render's `RENDER_GIT_COMMIT`), the environment and a `request_id` tag equal to the response's `X-Request-Id`, so an event, the API's log lines (`requestId`) and a user's report can be matched. Everything logged at error level with an `err` is reported (unexpected 500s, failed jobs, failed event subscribers), through the `ErrorReporter` port (`apps/api/src/ports/error-reporter.ts`). No cookies, headers, bodies or user data are sent.
+  - Web: set `VITE_SENTRY_DSN` (and optionally `VITE_SENTRY_ENVIRONMENT`, e.g. `preview` for preview deploys) in Vercel's build environment. Sentry is loaded on demand only when configured. Failed queries and mutations (5xx and network errors, not 4xx answers) and pages that crash while rendering are reported; API failures carry the failed response's `X-Request-Id` as `request_id`.
+- **Uptime check.** `.github/workflows/uptime.yml` calls the readiness endpoint every 10 minutes (three attempts, 20 s apart) and fails when it doesn't answer 200; GitHub emails about failed scheduled runs. Set the repository variable `READINESS_URL` to `<API origin>/api/v1/health/ready`. Until then each run is skipped with a notice. It can also be run by hand (Actions > Uptime > Run workflow).
+- **Account deletion** (ADR-0008): `DELETE /api/v1/me` anonymises the account to "Deleted user" and ends its sessions. It is refused while the user sells an open Auction, holds a Current Bid or is party to a Pending Sale; a checkout left open is marked failed (if Paystack still charges it, refund it from the Paystack dashboard).

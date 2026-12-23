@@ -39,15 +39,22 @@ const navLinkClass = ({ isActive }: { isActive: boolean }) =>
     isActive && "text-brand-ink",
   );
 
+/**
+ * The unread count: drawn as a badge, spoken as "N unread". Links are named from their content
+ * ("Messages 3 unread"), not aria-label, so the visible text stays part of the accessible name.
+ */
 function UnreadBadge({ count }: { count: number }) {
   if (count <= 0) return null;
   return (
-    <span
-      className="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1.5 text-xs font-semibold text-accent-foreground"
-      aria-hidden
-    >
-      {count > 99 ? "99+" : count}
-    </span>
+    <>
+      <span
+        className="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1.5 text-xs font-semibold text-accent-foreground"
+        aria-hidden
+      >
+        {count > 99 ? "99+" : count}
+      </span>
+      <span className="sr-only">{count} unread</span>
+    </>
   );
 }
 
@@ -56,7 +63,7 @@ function MessagesLink({ mobile }: { mobile: boolean }) {
   const unread = useUnreadMessageCount().data ?? 0;
   return (
     <Button variant={mobile ? "outline" : "ghost"} asChild>
-      <NavLink to="/conversations" aria-label={unread > 0 ? `Messages, ${unread} unread` : "Messages"}>
+      <NavLink to="/conversations">
         <MessageCircle aria-hidden />
         Messages
         <UnreadBadge count={unread} />
@@ -68,12 +75,11 @@ function MessagesLink({ mobile }: { mobile: boolean }) {
 /** The notification centre, with the number of unread notifications (live through the user's room). */
 function NotificationsLink({ mobile }: { mobile: boolean }) {
   const unread = useNotificationUnreadCount().data ?? 0;
-  const label = unread > 0 ? `Notifications, ${unread} unread` : "Notifications";
   return (
     <Button variant={mobile ? "outline" : "ghost"} size={mobile ? "default" : "icon"} className="relative" asChild>
-      <NavLink to="/notifications" aria-label={label} title="Notifications">
+      <NavLink to="/notifications" title="Notifications">
         <Bell aria-hidden />
-        {mobile ? "Notifications" : null}
+        {mobile ? "Notifications" : <span className="sr-only">Notifications</span>}
         {mobile ? (
           <UnreadBadge count={unread} />
         ) : (

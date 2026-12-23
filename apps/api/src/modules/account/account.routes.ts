@@ -1,5 +1,6 @@
 import {
   ChangePasswordRequestSchema,
+  DeleteAccountRequestSchema,
   SetPasswordRequestSchema,
   UpdateProfileRequestSchema,
   type Profile,
@@ -11,10 +12,14 @@ import type { ExternalIdentity, User } from "../../generated/prisma/client.ts";
 import { createRateLimiter, type RateLimitRule } from "../../http/rate-limit.ts";
 import { authGuards, currentUser } from "../auth/authenticate.ts";
 import { passwordService } from "../auth/passwords.ts";
+import { clearRefreshCookie } from "../auth/refresh-cookie.ts";
+import { accountDeletion } from "./account-deletion.ts";
 
 export const accountRateLimits = {
   /** Slows guessing the current password with a stolen session. */
   changePasswordPerUser: { name: "change-password:user", limit: 10, windowMs: 15 * 60 * 1000 },
+  /** Deleting the account also confirms the password. */
+  deleteAccountPerUser: { name: "delete-account:user", limit: 10, windowMs: 15 * 60 * 1000 },
 } satisfies Record<string, RateLimitRule>;
 
 /** A user with what the profile needs to list their sign-in methods. Load with `withIdentities`. */
@@ -50,6 +55,7 @@ export function accountRoutes(deps: Dependencies): Router {
   const auth = authGuards(deps);
   const limiter = createRateLimiter(deps);
   const passwords = passwordService(deps);
+  const deletion = accountDeletion(deps);
 
   router.get("/me", auth.requireAuth, async (req, res) => {
     const user = await db.user.findUniqueOrThrow({ where: { id: currentUser(req).id }, include: withIdentities });
@@ -80,6 +86,14 @@ export function accountRoutes(deps: Dependencies): Router {
     const { currentPassword, newPassword } = ChangePasswordRequestSchema.parse(req.body);
     await passwords.changePassword({ userId, sessionId, currentPassword, newPassword });
     res.status(204).end();
+  });
+
+  router.delete("/me", auth.requireAuth, async (req, res) => {
+    const { id: userId } = currentUser(req);
+    await limiter.hit(accountRateLimits.deleteAccountPerUser, userId);
+    const { currentPassword } = DeleteAccountRequestSchema.parse(req.body ?? {});
+    await deletion.delete(userId, currentPassword);
+    clearRefreshCookie(res, deps.config).status(204).end();
   });
 
   return router;

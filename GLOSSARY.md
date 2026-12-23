@@ -140,6 +140,10 @@ A user whose email address has been confirmed; only Verified Users can bid or se
 A way a user can log in to their account: email and password, or Google. An account has at least one, and may have both.
 _Avoid_: Provider, login type
 
+**Deleted user**:
+What everyone sees in place of a user who deleted their account. The account is anonymised, not erased, so the Bids, Sales, Ratings and messages it took part in stay as they were.
+_Avoid_: Removed user, former user, anonymous
+
 **Conversation**:
 A private message thread about one Auction between its Seller and one other user.
 _Avoid_: Chat, thread, DM

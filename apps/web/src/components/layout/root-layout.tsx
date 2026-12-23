@@ -22,7 +22,8 @@ export function RootLayout() {
       </a>
       <SiteHeader />
       <UnverifiedBanner />
-      <main id="main" className="flex-1">
+      {/* Focusable (not tabbable) so the skip link moves focus, not only the scroll position. */}
+      <main id="main" tabIndex={-1} className="flex-1 outline-none">
         <Outlet />
       </main>
       <SiteFooter />

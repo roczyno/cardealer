@@ -37,6 +37,7 @@ async function shutdown(signal: string) {
   await deps.realtime.close();
   await deps.jobs.stop();
   await deps.db.$disconnect();
+  await deps.errorReporter.flush(2000);
   process.exit(0);
 }
 process.on("SIGTERM", () => void shutdown("SIGTERM"));

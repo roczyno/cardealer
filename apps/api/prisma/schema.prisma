@@ -36,6 +36,9 @@ model User {
   suspendedAt      DateTime? @map("suspended_at") @db.Timestamptz(3)
   /// The Admin's reason, kept with the suspension (shown to Admins only).
   suspensionReason String?   @map("suspension_reason")
+  /// Set when the user deleted their account. The row stays (Bids, Sales, Ratings and Messages point at it)
+  /// but is anonymised: name "Deleted user", a placeholder email, no password, phone or sign-in identities.
+  deletedAt        DateTime? @map("deleted_at") @db.Timestamptz(3)
   createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -143,6 +146,8 @@ enum SessionRevocationReason {
   UNVERIFIED_ACCOUNT_CLAIMED
   /// An Admin suspended the account: every session ends.
   SUSPENDED
+  /// The user deleted their account.
+  ACCOUNT_DELETED
 }
 
 /// One signed-in device: the chain of refresh tokens that started with one log in.

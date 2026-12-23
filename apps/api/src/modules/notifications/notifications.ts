@@ -57,11 +57,13 @@ export function notificationService(deps: Dependencies) {
   /**
    * Notifies `event.userId` of `event`: stores the notification (or merges a repeat into their latest
    * unread one of the same group while it is recent), pushes it to their room after commit, and queues
-   * its email copy if they want one. A repeat of an event with a dedupe key creates nothing. Returns the
-   * notification, or null when it was a duplicate.
+   * its email copy if they want one. A repeat of an event with a dedupe key creates nothing, and a
+   * deleted account gets nothing. Returns the notification, or null when none was stored.
    */
   async function notify(event: NotificationEvent): Promise<Notification | null> {
     const { userId, type } = event;
+    const recipient = await db.user.findUnique({ where: { id: userId }, select: { deletedAt: true } });
+    if (!recipient || recipient.deletedAt) return null;
     const rendered = renderNotification(event);
     const now = clock.now();
     const result = await realtimeTransaction(deps, async (tx, emit) => {

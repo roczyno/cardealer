@@ -1,9 +1,10 @@
 import { Gavel, ShieldCheck, Timer } from "lucide-react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { ApiStatus } from "@/components/api-status";
 import { AuctionRail } from "@/components/auctions/auction-rail";
 import { FeaturedCarousel } from "@/components/auctions/featured-carousel";
 import { HomeSearch } from "@/components/search/home-search";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 
 const highlights = [
@@ -13,10 +14,16 @@ const highlights = [
 ];
 
 export function HomePage() {
+  const [params] = useSearchParams();
   return (
     <>
       <section className="bg-linear-to-b from-secondary to-background">
         <div className="mx-auto flex max-w-6xl flex-col items-start gap-6 px-4 py-16 sm:py-24">
+          {params.get("account") === "deleted" && (
+            <Alert role="status" className="w-full">
+              Your account has been deleted and you have been signed out everywhere.
+            </Alert>
+          )}
           <ApiStatus />
           <h1 className="max-w-3xl text-4xl font-bold tracking-tight text-balance sm:text-5xl">
             Buy and sell cars across Ghana, <span className="text-brand-ink">one live auction</span> at a time.
