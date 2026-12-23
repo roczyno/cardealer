@@ -1,4 +1,4 @@
-import type { Profile, UpdateProfileRequest } from "@cardealer/contracts";
+import type { ChangePasswordRequest, Profile, SetPasswordRequest, UpdateProfileRequest } from "@cardealer/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { updateSessionUser, useSession } from "@/auth/session";
 import { api, unwrap } from "./client";
@@ -37,6 +37,24 @@ export function useUpdateProfile() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: UpdateProfileRequest) => unwrap(api.PATCH("/api/v1/me", { body })),
+    onSuccess: (profile) => {
+      queryClient.setQueryData(accountKeys.profile, syncSession(profile));
+    },
+  });
+}
+
+/** Changes the password (needs the current one). Other devices are signed out; this one stays signed in. */
+export function useChangePassword() {
+  return useMutation({
+    mutationFn: (body: ChangePasswordRequest) => unwrap(api.POST("/api/v1/me/password", { body })),
+  });
+}
+
+/** Adds a first password to an account without one (Google-only users). */
+export function useSetPassword() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: SetPasswordRequest) => unwrap(api.POST("/api/v1/me/set-password", { body })),
     onSuccess: (profile) => {
       queryClient.setQueryData(accountKeys.profile, syncSession(profile));
     },

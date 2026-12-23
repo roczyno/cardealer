@@ -8,6 +8,7 @@ import { requestLogger } from "./http/request-logger.ts";
 import { accountRoutes } from "./modules/account/account.routes.ts";
 import { aiRoutes } from "./modules/ai/ai.routes.ts";
 import { auctionRoutes } from "./modules/auctions/auctions.routes.ts";
+import { bidRoutes } from "./modules/bids/bids.routes.ts";
 import { authRoutes } from "./modules/auth/auth.routes.ts";
 import { docsRoutes } from "./modules/docs/docs.routes.ts";
 import { healthRoutes } from "./modules/health/health.routes.ts";
@@ -37,6 +38,7 @@ export function createApp(deps: Dependencies): Express {
   api.use(authRoutes(deps));
   api.use(accountRoutes(deps));
   api.use(auctionRoutes(deps));
+  api.use(bidRoutes(deps));
   api.use(planRoutes(deps));
   api.use(aiRoutes(deps));
   if (deps.config.NODE_ENV === "test") api.use("/__test__", testingRoutes(deps));

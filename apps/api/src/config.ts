@@ -47,10 +47,25 @@ const SettingsSchema = z.object({
    * (e.g. the web host proxying /api); "none" allows a cross-site API but relies on third-party cookies.
    */
   REFRESH_COOKIE_SAME_SITE: z.enum(["strict", "lax", "none"]).default("strict"),
+  /**
+   * OAuth client id of the Google Cloud web client. Turns Google sign-in on: the API accepts ID tokens
+   * issued to it and tells the web app to show the button. Unset (or empty) turns Google sign-in off.
+   */
+  GOOGLE_CLIENT_ID: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => value || undefined),
   /** Shortest Auction allowed, from its start to its end. */
   AUCTION_MIN_DURATION_MINUTES: z.coerce.number().int().min(1).default(60),
   /** Longest Auction allowed, from its start to its end. */
   AUCTION_MAX_DURATION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+  /** How much every Bid after the first must exceed the Current Bid, in pesewas (default GHS 100). */
+  MINIMUM_INCREMENT_PESEWAS: z.coerce.number().int().min(1).max(100_000_000).default(10_000),
+  /** A Bid accepted this close to the end time triggers an Extension. */
+  AUCTION_EXTENSION_WINDOW_MINUTES: z.coerce.number().int().min(0).max(60).default(2),
+  /** How far an Extension pushes the end time back. */
+  AUCTION_EXTENSION_MINUTES: z.coerce.number().int().min(1).max(60).default(2),
   /** Price of one Standard Plan purchase, in pesewas (default GHS 150). */
   PLAN_STANDARD_PRICE_PESEWAS: z.coerce.number().int().positive().default(15_000),
   /** Price of one Premium Plan purchase, in pesewas (default GHS 400). */

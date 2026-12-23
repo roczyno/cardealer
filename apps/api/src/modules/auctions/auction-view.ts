@@ -1,4 +1,5 @@
-import type { Auction, PublicUser } from "@cardealer/contracts";
+import type { Auction, AuctionSummary, PublicUser } from "@cardealer/contracts";
+import type { Config } from "../../config.ts";
 import type { Auction as AuctionRow, User } from "../../generated/prisma/client.ts";
 import { auctionStatusAt, timeLeftAt } from "./auction-status.ts";
 
@@ -15,8 +16,30 @@ export const auctionViewInclude = {
 
 export type AuctionWithSeller = AuctionRow & { seller: Pick<User, "id" | "firstName" | "lastName"> };
 
-/** The API representation of an Auction, with `status` and `timeLeft` computed at `now`. */
-export function toAuctionView(row: AuctionWithSeller, now: Date): Auction {
+/** The settings the view needs (pass `deps.config`). */
+export type AuctionViewConfig = Pick<Config, "MINIMUM_INCREMENT_PESEWAS">;
+
+type BidState = Pick<AuctionRow, "startingBid" | "currentBid">;
+
+/** The lowest amount the next Bid may be: the Starting Bid, then the Current Bid plus the Minimum Increment. */
+export function minimumBidFor(auction: BidState, config: AuctionViewConfig): number {
+  return auction.currentBid === null ? auction.startingBid : auction.currentBid + config.MINIMUM_INCREMENT_PESEWAS;
+}
+
+/** Buy Now is open while the Auction is Active and its Current Bid is below the Buy Now Price. */
+export function buyNowAvailableAt(
+  auction: BidState & Pick<AuctionRow, "buyNowPrice" | "status" | "startsAt" | "endsAt">,
+  now: Date,
+): boolean {
+  return (
+    auction.buyNowPrice !== null &&
+    auctionStatusAt(auction, now) === "ACTIVE" &&
+    (auction.currentBid === null || auction.currentBid < auction.buyNowPrice)
+  );
+}
+
+/** The API representation of an Auction, with `status`, `timeLeft` and the bidding fields computed at `now`. */
+export function toAuctionView(row: AuctionWithSeller, now: Date, config: AuctionViewConfig): Auction {
   const status = auctionStatusAt(row, now);
   const finalised = row.status === "CLOSED";
   return {
@@ -43,6 +66,8 @@ export function toAuctionView(row: AuctionWithSeller, now: Date): Auction {
     buyNowPrice: row.buyNowPrice,
     currentBid: row.currentBid,
     bidCount: row.bidCount,
+    minimumBid: minimumBidFor(row, config),
+    buyNowAvailable: buyNowAvailableAt(row, now),
     seller: publicUser(row.seller),
     startsAt: row.startsAt.toISOString(),
     endsAt: row.endsAt.toISOString(),
@@ -52,5 +77,26 @@ export function toAuctionView(row: AuctionWithSeller, now: Date): Auction {
     timeLeft: timeLeftAt(row, now),
     serverTime: now.toISOString(),
     createdAt: row.createdAt.toISOString(),
+  };
+}
+
+/** An Auction as a result card (browse, home page, Similar Auctions): the fields of `toAuctionView` a card shows. */
+export function toAuctionSummary(row: AuctionWithSeller, now: Date, config: AuctionViewConfig): AuctionSummary {
+  const view = toAuctionView(row, now, config);
+  const { make, model, year, mileageKm, transmission, fuelType, bodyType } = view.vehicle;
+  return {
+    id: view.id,
+    title: view.title,
+    status: view.status,
+    vehicle: { make, model, year, mileageKm, transmission, fuelType, bodyType },
+    location: view.location,
+    startingBid: view.startingBid,
+    buyNowPrice: view.buyNowPrice,
+    currentBid: view.currentBid,
+    bidCount: view.bidCount,
+    startsAt: view.startsAt,
+    endsAt: view.endsAt,
+    timeLeft: view.timeLeft,
+    createdAt: view.createdAt,
   };
 }

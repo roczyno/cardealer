@@ -46,6 +46,9 @@ export default defineConfig({
         WEB_APP_URL: webOrigin,
         // The e2e database outlives a run, and every journey comes from 127.0.0.1.
         DISABLE_RATE_LIMITS: "true",
+        // Shows the Google button. A test-mode API accepts fake Google tokens; journeys stub Google's
+        // script with e2e/support/google.ts (other journeys load the real one, which never signs in).
+        GOOGLE_CLIENT_ID: "e2e-client.apps.googleusercontent.com",
         LOG_LEVEL: "warn",
       },
     },

@@ -15,7 +15,7 @@ importers:
   apps/api:
     dependencies:
       '@anthropic-ai/sdk':
-        specifier: ^1.25.0
+        specifier: 1.25.0
         version: 1.25.0(zod@4.6.7)
       '@cardealer/contracts':
         specifier: workspace:*

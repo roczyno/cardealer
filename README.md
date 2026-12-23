@@ -70,7 +70,7 @@ In a deployed environment without pnpm, run `node src/cli/create-admin.ts ...` f
 | --- | --- |
 | `verified@example.com` | Verified User |
 | `unverified@example.com` | Has not verified their email |
-| `google-only@example.com` | Verified, no password (signs in with Google only) |
+| `google-only@example.com` | Verified, no password, linked to Google account `sample-google-only` (sign in with a fake Google token in tests and Playwright) |
 | `admin@example.com` | Admin |
 
 ### Environment
@@ -92,6 +92,8 @@ All settings come from the environment, loaded from the untracked repo-root `.en
 | `ACCESS_TOKEN_TTL_SECONDS`, `REFRESH_TOKEN_TTL_DAYS` | Session lifetimes (default 15 minutes and 30 days). |
 | `REFRESH_COOKIE_SAME_SITE` | `strict` (default), `lax` or `none`. `strict` needs the web app and API on one site, e.g. the web host proxying `/api`. |
 | `AUCTION_MIN_DURATION_MINUTES`, `AUCTION_MAX_DURATION_DAYS` | Shortest and longest Auction, start to end (default 60 minutes and 30 days). |
+| `MINIMUM_INCREMENT_PESEWAS` | How much every Bid after the first must exceed the Current Bid (default 10000 = GHS 100). |
+| `AUCTION_EXTENSION_WINDOW_MINUTES`, `AUCTION_EXTENSION_MINUTES` | A Bid this close to the end time pushes it back by this much (default 2 and 2). |
 | `PLAN_STANDARD_PRICE_PESEWAS`, `PLAN_PREMIUM_PRICE_PESEWAS`, `PLAN_DURATION_DAYS` | Price of one Standard / Premium purchase in pesewas and the days it lasts (default 15000, 40000, 30). |
 | `ANTHROPIC_API_KEY` | Claude for the AI features. Without it AI is unavailable and the web app hides every AI feature; tests and `NODE_ENV=test` servers use a scriptable fake instead. |
 | `AI_FEATURE_LISTING_ASSISTANT`, `AI_FEATURE_NATURAL_LANGUAGE_SEARCH`, `AI_FEATURE_PRICE_GUIDANCE`, `AI_FEATURE_ASK_ABOUT_CAR` | Feature flags, `on` (default) or `off`. An off feature is hidden and its routes answer 503. |

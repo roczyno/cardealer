@@ -1,4 +1,4 @@
-import type { LoginRequest, RegisterRequest } from "@cardealer/contracts";
+import type { LoginRequest, RegisterRequest, ResetPasswordRequest } from "@cardealer/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { clearSession, setSession } from "@/auth/session";
 import { accountKeys } from "./account";
@@ -6,6 +6,7 @@ import { api, ApiError, unwrap } from "./client";
 
 export const authKeys = {
   verifyEmail: (token: string) => ["auth", "verify-email", token] as const,
+  signInMethods: ["auth", "sign-in-methods"] as const,
 };
 
 export function useRegister() {
@@ -48,6 +49,47 @@ export function useLogin() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: LoginRequest) => unwrap(api.POST("/api/v1/auth/login", { body })),
+    onSuccess: (session) => {
+      setSession(session);
+      void queryClient.resetQueries();
+    },
+  });
+}
+
+/** Sign-in options besides email and password (Google's client id, or null when Google is off). */
+export function useAvailableSignInMethods() {
+  return useQuery({
+    queryKey: authKeys.signInMethods,
+    queryFn: () => unwrap(api.GET("/api/v1/auth/sign-in-methods")),
+    staleTime: Infinity,
+    retry: false,
+  });
+}
+
+/** Signs in with the ID token Google Identity Services returned. On success, like `useLogin`. */
+export function useGoogleSignIn() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (credential: string) => unwrap(api.POST("/api/v1/auth/google", { body: { credential } })),
+    onSuccess: (session) => {
+      setSession(session);
+      void queryClient.resetQueries();
+    },
+  });
+}
+
+/** Emails a password reset link. The answer is the same whether or not the email has an account. */
+export function useForgotPassword() {
+  return useMutation({
+    mutationFn: (email: string) => unwrap(api.POST("/api/v1/auth/forgot-password", { body: { email } })),
+  });
+}
+
+/** Sets a new password with a reset link's token. The API signs the user in, like log in. */
+export function useResetPassword() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: ResetPasswordRequest) => unwrap(api.POST("/api/v1/auth/reset-password", { body })),
     onSuccess: (session) => {
       setSession(session);
       void queryClient.resetQueries();

@@ -4,7 +4,7 @@ import { apiBaseUrl, getAccessToken, refreshSession } from "@/auth/session";
 import type { paths } from "./schema.gen";
 
 // Requests that never carry an access token, so a 401 from them is an answer, not an expired session.
-const SESSIONLESS = ["/api/v1/auth/login", "/api/v1/auth/refresh"];
+const SESSIONLESS = ["/api/v1/auth/login", "/api/v1/auth/google", "/api/v1/auth/refresh"];
 
 function withAccessToken(request: Request, token: string | null): Request {
   const authorized = new Request(request);

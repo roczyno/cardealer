@@ -4,7 +4,9 @@ import { useNavigate } from "react-router";
 import { useProfile } from "@/api/account";
 import { describeError, useLogout } from "@/api/auth";
 import { AccountSection, StatusBadge } from "@/components/account/account-section";
+import { ChangePasswordForm } from "@/components/account/change-password-form";
 import { ProfileForm } from "@/components/account/profile-form";
+import { SetPasswordForm } from "@/components/account/set-password-form";
 import { VerificationBanner } from "@/components/account/verification-banner";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -61,6 +63,16 @@ function SignInMethods({ methods }: { methods: SignInMethod[] }) {
   );
 }
 
+/**
+ * Change password for users who have one. Without one (Google-only), the emailed reset link sets one.
+ * (Google sign-in, 1.7, can put a "set a password" form here instead.)
+ */
+/** Change password, or (for a Google-only user, who has none) set one. */
+function Password({ profile }: { profile: Profile }) {
+  if (profile.signInMethods.includes("PASSWORD")) return <ChangePasswordForm />;
+  return <SetPasswordForm email={profile.email} />;
+}
+
 function Sessions() {
   const logout = useLogout();
   const navigate = useNavigate();
@@ -111,6 +123,18 @@ export function AccountPage() {
 
           <AccountSection id="sign-in-methods" title="Sign-in methods" description="The ways you can log in to CarDealer.">
             <SignInMethods methods={profile.data.signInMethods} />
+          </AccountSection>
+
+          <AccountSection
+            id="password"
+            title="Password"
+            description={
+              profile.data.signInMethods.includes("PASSWORD")
+                ? "Changing your password signs you out on every other device."
+                : undefined
+            }
+          >
+            <Password profile={profile.data} />
           </AccountSection>
         </>
       )}

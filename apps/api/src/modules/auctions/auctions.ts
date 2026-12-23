@@ -2,6 +2,7 @@ import { AuctionErrorCode, CommonErrorCode, type CreateAuctionInput } from "@car
 import type { Dependencies } from "../../container.ts";
 import { AppError } from "../../http/errors.ts";
 import { assertCanAddAuction } from "../plans/plans.ts";
+import { afterCommit } from "./after-commit.ts";
 import { auctionViewInclude, toAuctionView } from "./auction-view.ts";
 
 const MINUTE = 60 * 1000;
@@ -106,11 +107,11 @@ export function auctionService(deps: Dependencies) {
           include: auctionViewInclude,
         });
       });
-      return toAuctionView(row, now);
+      return toAuctionView(row, now, config);
     },
 
     async get(id: string) {
-      return toAuctionView(await load(id), clock.now());
+      return toAuctionView(await load(id), clock.now(), config);
     },
 
     /**
@@ -125,7 +126,19 @@ export function auctionService(deps: Dependencies) {
       });
       const row = await load(id);
       if (count === 0) throw whyRefused(row, userId);
-      return toAuctionView(row, now);
+      await afterCommit(deps, {
+        events: [
+          {
+            type: "AUCTION_CLOSED",
+            auctionId: id,
+            closeReason: "SELLER_CLOSED",
+            winnerId: null,
+            currentBid: null,
+            closedAt: now,
+          },
+        ],
+      });
+      return toAuctionView(row, now, config);
     },
 
     /** The Seller deletes their Auction: only while it has no Bids and no Winner. */
