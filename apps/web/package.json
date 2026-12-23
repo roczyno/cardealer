@@ -10,7 +10,8 @@
     "generate": "openapi-typescript ../../packages/contracts/openapi.json -o src/api/schema.gen.ts",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "lighthouse": "lhci autorun"
   },
   "dependencies": {
     "@cardealer/contracts": "workspace:*",
@@ -34,6 +35,7 @@
     "@axe-core/playwright": "4.14.1",
     "@cardealer/eslint-config": "workspace:*",
     "@cardealer/tsconfig": "workspace:*",
+    "@lhci/cli": "0.18.0",
     "@playwright/test": "1.66.1",
     "@tailwindcss/vite": "4.3.5",
     "@types/node": "26.6.12",

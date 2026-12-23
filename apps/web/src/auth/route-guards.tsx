@@ -30,11 +30,14 @@ export function RequireAuth() {
   return <Outlet />;
 }
 
-/** Layout route for log in and sign up. Signed-in users go to the return path (or home) instead. */
+/**
+ * Layout route for log in and sign up. Signed-in users go to the return path (or home) instead. While
+ * the session is restoring the page is shown at once (most visitors are signed out), so it neither
+ * waits nor jumps when the form replaces a spinner.
+ */
 export function GuestOnly() {
   const session = useSession();
   const [searchParams] = useSearchParams();
-  if (session.status === "loading") return <SessionLoading />;
   if (session.status === "signed-in") return <Navigate to={safeReturnPath(searchParams.get("returnTo"))} replace />;
   return <Outlet />;
 }
