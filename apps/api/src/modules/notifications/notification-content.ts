@@ -1,4 +1,4 @@
-import type { NotificationType } from "@cardealer/contracts";
+import { formatMoney, type NotificationType } from "@cardealer/contracts";
 import { AUCTION_LIMITS, PLAN_NAMES, type PaidPlan } from "../plans/plans.ts";
 
 // What each notification says. Notifications are rendered once, when created (and again when a
@@ -6,9 +6,8 @@ import { AUCTION_LIMITS, PLAN_NAMES, type PaidPlan } from "../plans/plans.ts";
 
 const MINUTE = 60 * 1000;
 
-const ghs = new Intl.NumberFormat("en-GH", { style: "currency", currency: "GHS" });
 /** Pesewas as "GH₵51,000.00". */
-const money = (pesewas: number) => ghs.format(pesewas / 100);
+const money = (pesewas: number) => formatMoney(pesewas);
 
 /** A date as Ghana (UTC) reads it, e.g. "31 January 2026 at 09:00". */
 const dateTime = (date: Date) =>

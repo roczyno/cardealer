@@ -2,6 +2,7 @@ import type { OpenAPIRegistry } from "@asteasolutions/zod-to-openapi";
 import { z } from "zod";
 import { ErrorResponseSchema } from "./errors.ts";
 import { jsonContent } from "./http.ts";
+import { PesewasSchema } from "./money.ts";
 import { bearerSecurity, protectedResponses } from "./sessions.ts";
 
 /** The tier a Seller is on. FREE needs no Subscription; STANDARD and PREMIUM come from a paid Subscription. */
@@ -45,7 +46,7 @@ export const PlanOfferSchema = z
   .object({
     plan: PlanSchema,
     auctionLimit: AuctionLimitSchema,
-    price: z.number().int().positive().nullable().meta({
+    price: PesewasSchema.nullable().meta({
       description: "Price of one purchase in pesewas, set on the server; null for Free",
       example: 15_000,
     }),

@@ -2233,8 +2233,7 @@ export interface components {
              * @example 15000
              */
             amount: number;
-            /** @example GHS */
-            currency: string;
+            currency: components["schemas"]["PlatformCurrency"];
             status: components["schemas"]["PaymentStatus"];
             /** @description Why a FAILED payment failed */
             failureReason: string | null;
@@ -2255,6 +2254,11 @@ export interface components {
              */
             periodEndsAt: string | null;
         };
+        /**
+         * @description The Platform Currency (Ghana cedis)
+         * @enum {string}
+         */
+        PlatformCurrency: "GHS";
         /**
          * @description PENDING: waiting for Paystack. SUCCEEDED: paid and verified; the Plan was applied. FAILED: not paid, or Paystack's amount or currency did not match (no Plan applied). A declined Payment the payer then retries on the same checkout still becomes SUCCEEDED when Paystack confirms it.
          * @enum {string}

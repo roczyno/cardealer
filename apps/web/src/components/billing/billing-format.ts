@@ -1,4 +1,4 @@
-import type { Plan, PaymentStatus } from "@cardealer/contracts";
+import { formatMoney, type Plan, type PaymentStatus } from "@cardealer/contracts";
 
 export const planName = (plan: Plan) => ({ FREE: "Free", STANDARD: "Standard", PREMIUM: "Premium" })[plan];
 
@@ -13,10 +13,8 @@ export const formatDay = (iso: string) => day.format(new Date(iso));
 /** A date and time in the viewer's local time. */
 export const formatDayTime = (iso: string) => dayTime.format(new Date(iso));
 
-const exact = new Intl.NumberFormat("en-GH", { style: "currency", currency: "GHS" });
 /** An amount in pesewas to the pesewa, as on a receipt: "GH₵150.00". */
-export const formatAmount = (pesewas: number, currency = "GHS") =>
-  currency === "GHS" ? exact.format(pesewas / 100) : `${currency} ${(pesewas / 100).toFixed(2)}`;
+export const formatAmount = (pesewas: number) => formatMoney(pesewas);
 
 export const paymentStatusLabels: Record<PaymentStatus, string> = {
   PENDING: "Pending",

@@ -1,8 +1,8 @@
-const ghs = new Intl.NumberFormat("en-GH", { style: "currency", currency: "GHS", maximumFractionDigits: 0 });
+import { formatMoney } from "@cardealer/contracts";
 
 /** An amount in pesewas as Ghana cedis, e.g. 5_000_000 -> "GH₵50,000". Whole cedis only. */
 export function formatPesewas(pesewas: number): string {
-  return ghs.format(Math.floor(pesewas / 100));
+  return formatMoney(pesewas, { wholeCedis: true });
 }
 
 const km = new Intl.NumberFormat("en-GH");

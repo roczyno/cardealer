@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { AuctionCloseReasonSchema, AuctionOutcomeSchema, PesewasSchema } from "./auctions.ts";
+import { AuctionCloseReasonSchema, AuctionOutcomeSchema } from "./auctions.ts";
+import { PesewasSchema } from "./money.ts";
 import { BidSchema } from "./bids.ts";
 import { MessageSchema, type Message } from "./conversations.ts";
 import { NotificationSchema } from "./notifications.ts";

@@ -593,6 +593,7 @@ model Payment {
   plan           Plan
   /// In pesewas: the configured price when checkout started. Paystack's amount must match it.
   amount         Int
+  /// Always the Platform Currency, GHS (check constraint).
   currency       String
   status         PaymentStatus @default(PENDING)
   failureReason  String?       @map("failure_reason")

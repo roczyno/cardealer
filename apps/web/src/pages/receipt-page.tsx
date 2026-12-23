@@ -66,7 +66,7 @@ export function ReceiptPage() {
               </>
             )}
             <dt className="font-medium">Total</dt>
-            <dd className="font-semibold">{formatAmount(data.amount, data.currency)}</dd>
+            <dd className="font-semibold">{formatAmount(data.amount)}</dd>
           </dl>
           <Link to="/billing" className="text-sm text-brand-ink underline-offset-4 hover:underline print:hidden">
             Back to billing

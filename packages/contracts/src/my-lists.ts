@@ -1,6 +1,7 @@
 import type { OpenAPIRegistry } from "@asteasolutions/zod-to-openapi";
 import { z } from "zod";
-import { AuctionCloseReasonSchema, AuctionOutcomeSchema, PesewasSchema } from "./auctions.ts";
+import { AuctionCloseReasonSchema, AuctionOutcomeSchema } from "./auctions.ts";
+import { PesewasSchema } from "./money.ts";
 import { AuctionSummarySchema, MAX_PAGE_SIZE } from "./browse.ts";
 import { ErrorResponseSchema } from "./errors.ts";
 import { jsonContent } from "./http.ts";

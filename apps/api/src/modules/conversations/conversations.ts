@@ -2,6 +2,7 @@ import {
   AuctionErrorCode,
   ConversationErrorCode,
   ConversationRealtimeEvent,
+  formatMoney,
   RealtimeRoom,
   type Conversation,
   type ConversationReadMessage,
@@ -30,12 +31,10 @@ const conversationNotFound = () => new AppError(404, ConversationErrorCode.NotFo
 const participantDeleted = () =>
   new AppError(409, ConversationErrorCode.ParticipantDeleted, "This user has deleted their account and can't receive messages.");
 
-const ghs = new Intl.NumberFormat("en-GH", { style: "currency", currency: "GHS" });
-
 /** The summary posted to the Winner's Conversation when a Sale is created. */
 export function saleSummaryMessage({ winner, auctionTitle, amount }: { winner: string; auctionTitle: string; amount: number }) {
   return (
-    `${winner} won "${auctionTitle}" for ${ghs.format(amount / 100)}. A Sale is now open between you two: use this ` +
+    `${winner} won "${auctionTitle}" for ${formatMoney(amount)}. A Sale is now open between you two: use this ` +
     "Conversation to arrange inspection, payment and handover, then both confirm the outcome on the Sale page."
   );
 }

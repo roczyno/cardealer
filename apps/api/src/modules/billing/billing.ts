@@ -1,5 +1,12 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
-import { BillingErrorCode, CommonErrorCode, type PaidPlan, type Payment as PaymentView } from "@cardealer/contracts";
+import {
+  BillingErrorCode,
+  CommonErrorCode,
+  formatMoney,
+  PLATFORM_CURRENCY,
+  type PaidPlan,
+  type Payment as PaymentView,
+} from "@cardealer/contracts";
 import { z } from "zod";
 import type { Config } from "../../config.ts";
 import type { Dependencies } from "../../container.ts";
@@ -10,27 +17,25 @@ import { PaymentGatewayError, type ProviderTransaction } from "../../ports/payme
 import { currentPlan, paidPlanTerms, PLAN_NAMES, planAt, PLANS, type SubscriptionPeriod } from "../plans/plans.ts";
 import { scheduleSubscriptionNotices } from "./subscription-jobs.ts";
 
-/** The Platform Currency: every Plan is charged in it. */
-export const PLATFORM_CURRENCY = "GHS";
-
 /** How many Payments the history shows. */
 const PAYMENT_HISTORY_LIMIT = 100;
 
 const DAY = 24 * 60 * 60 * 1000;
 
-const ghs = new Intl.NumberFormat("en-GH", { style: "currency", currency: "GHS" });
 /** A date as Ghana (UTC) reads it, e.g. "31 January 2026". */
 export const formatDay = (date: Date) =>
   new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "Africa/Accra" }).format(date);
-const money = (amount: number, currency: string) =>
-  currency === PLATFORM_CURRENCY ? ghs.format(amount / 100) : `${currency} ${(amount / 100).toFixed(2)}`;
+/** An amount Paystack reported, which may (wrongly) be in another currency than the Platform Currency. */
+const reported = (amount: number, currency: string) =>
+  currency === PLATFORM_CURRENCY ? formatMoney(amount) : `${currency} ${(amount / 100).toFixed(2)}`;
 
 export function toPaymentView(row: Payment): PaymentView {
   return {
     reference: row.reference,
     plan: row.plan as PaidPlan,
     amount: row.amount,
-    currency: row.currency,
+    // Every Payment is created in the Platform Currency (a check constraint keeps it so).
+    currency: PLATFORM_CURRENCY,
     status: row.status,
     failureReason: row.failureReason,
     channel: row.channel,
@@ -222,8 +227,8 @@ export function billingService(deps: Dependencies) {
             status: "FAILED",
             channel: transaction.channel,
             failureReason:
-              `Paystack reported ${money(transaction.amount, transaction.currency)} instead of ` +
-              `${money(payment.amount, payment.currency)}, so no Plan was applied. Contact support for a refund.`,
+              `Paystack reported ${reported(transaction.amount, transaction.currency)} instead of ` +
+              `${formatMoney(payment.amount)}, so no Plan was applied. Contact support for a refund.`,
           },
         });
         return { payment: rejected, applied: null };

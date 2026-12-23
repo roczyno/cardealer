@@ -2116,6 +2116,7 @@
               "null"
             ],
             "exclusiveMinimum": 0,
+            "maximum": 1000000000,
             "description": "Price of one purchase in pesewas, set on the server; null for Free",
             "example": 15000
           },
@@ -2243,12 +2244,12 @@
           "amount": {
             "type": "integer",
             "exclusiveMinimum": 0,
+            "maximum": 1000000000,
             "description": "In pesewas, set on the server",
             "example": 15000
           },
           "currency": {
-            "type": "string",
-            "example": "GHS"
+            "$ref": "#/components/schemas/PlatformCurrency"
           },
           "status": {
             "$ref": "#/components/schemas/PaymentStatus"
@@ -2308,6 +2309,13 @@
           "periodStartsAt",
           "periodEndsAt"
         ]
+      },
+      "PlatformCurrency": {
+        "type": "string",
+        "enum": [
+          "GHS"
+        ],
+        "description": "The Platform Currency (Ghana cedis)"
       },
       "PaymentStatus": {
         "type": "string",

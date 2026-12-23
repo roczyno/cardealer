@@ -1,11 +1,9 @@
-import { CommonErrorCode } from "@cardealer/contracts";
+import { CommonErrorCode, formatMoney } from "@cardealer/contracts";
 import express, { Router } from "express";
 import type { Dependencies } from "../../container.ts";
 import { AppError } from "../../http/errors.ts";
 import { billingService, paystackSignature, paystackWebhookKey } from "../../modules/billing/billing.ts";
 import type { FakePaystack, FakeTransaction } from "./fake-paystack.ts";
-
-const ghs = new Intl.NumberFormat("en-GH", { style: "currency", currency: "GHS" });
 
 const escape = (text: string) =>
   text.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char);
@@ -27,7 +25,7 @@ export function fakePaystackRoutes(deps: Dependencies, paystack: FakePaystack): 
 
   router.get("/checkout/:reference", (req, res) => {
     const transaction = transactionOf(req.params.reference);
-    const amount = escape(ghs.format(transaction.started.amount / 100));
+    const amount = escape(formatMoney(transaction.started.amount));
     const action = escape(req.originalUrl);
     res
       .set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action *")

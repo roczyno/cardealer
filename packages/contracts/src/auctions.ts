@@ -3,6 +3,7 @@ import { z } from "zod";
 import { ErrorResponseSchema } from "./errors.ts";
 import { jsonContent } from "./http.ts";
 import { LocationSchema } from "./locations.ts";
+import { PesewasSchema } from "./money.ts";
 import { PhotoIdsSchema, PhotoSchema } from "./photos.ts";
 import { PlanLimitReachedErrorSchema } from "./plans.ts";
 import { ReputationSchema } from "./reputation.ts";
@@ -59,17 +60,6 @@ export type AuctionCloseReason = z.infer<typeof AuctionCloseReasonSchema>;
 /** WINNER: the Auction has a Winner. UNSOLD: it closed with no Bids. */
 export const AuctionOutcomeSchema = z.enum(["WINNER", "UNSOLD"]).meta({ id: "AuctionOutcome" });
 export type AuctionOutcome = z.infer<typeof AuctionOutcomeSchema>;
-
-/** The largest amount the platform accepts, in pesewas (GHS 10,000,000); amounts are stored as 32-bit integers. */
-export const MAX_AMOUNT_PESEWAS = 1_000_000_000;
-
-/** An amount of money in pesewas (GHS 1 = 100 pesewas). */
-export const PesewasSchema = z
-  .number()
-  .int("Use whole pesewas")
-  .positive("Enter an amount above zero")
-  .max(MAX_AMOUNT_PESEWAS, "Enter at most GHS 10,000,000")
-  .meta({ description: "Amount in pesewas (GHS 1 = 100 pesewas)", example: 5_000_000 });
 
 const text = (label: string, min: number, max: number) =>
   z
