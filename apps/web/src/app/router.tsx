@@ -32,6 +32,8 @@ export const router = createBrowserRouter([
     element: <RootLayout />,
     // A page that crashes while rendering: reported, and replaced by a way out.
     errorElement: <RouteErrorPage />,
+    // Shown for the moment a lazily loaded page (opened directly) takes to arrive.
+    hydrateFallbackElement: <div className="min-h-dvh" aria-busy="true" />,
     children: [
       { index: true, element: <HomePage /> },
       {

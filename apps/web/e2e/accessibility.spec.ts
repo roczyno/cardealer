@@ -49,11 +49,11 @@ test("public pages: home, browse, an Auction, a profile, log in, sign up and not
   }
 });
 
-test("signed-in pages: account, sell, my Auctions, my Bids, Sales and Messages", async ({ page, request }) => {
+test("signed-in pages: account, sell, my lists, Sales, Messages, notifications and billing", async ({ page, request }) => {
   const user = await createVerifiedUser(request);
   await logIn(page, user);
 
-  for (const path of ["/account", "/sell", "/my-auctions", "/my-bids", "/sales", "/conversations"]) {
+  for (const path of ["/account", "/sell", "/my-auctions", "/my-bids", "/watchlist", "/sales", "/conversations", "/notifications", "/billing"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.getByRole("banner").getByRole("link", { name: "Ama" })).toBeVisible();
