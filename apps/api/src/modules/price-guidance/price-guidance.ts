@@ -1,5 +1,6 @@
 import {
   ConditionIssueSchema,
+  formatMoney,
   HIGH_CONFIDENCE_COMPARABLES,
   MAX_AMOUNT_PESEWAS,
   MIN_CONFIDENT_COMPARABLES,
@@ -126,7 +127,7 @@ export async function findComparables(deps: Pick<Dependencies, "db">, criteria: 
   }));
 }
 
-const cedis = (pesewas: number) => `GHS ${Math.round(pesewas / 100).toLocaleString("en-GH")}`;
+const cedis = (pesewas: number) => formatMoney(pesewas, { wholeCedis: true, currencyCode: true });
 const km = (value: number) => `${value.toLocaleString("en-GH")} km`;
 
 /** The Vehicle's recorded facts and the comparables: trusted text, written by the server. */
