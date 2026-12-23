@@ -1,5 +1,5 @@
 import { AwsClient, AwsV4Signer } from "aws4fetch";
-import type { ObjectStorage, PresignedUpload, StoredObject } from "../../ports/object-storage.ts";
+import type { ObjectStorage, PresignedUpload, StoredObject, StoredObjectContent } from "../../ports/object-storage.ts";
 
 export interface R2Options {
   /** S3 API endpoint, `https://<account id>.r2.cloudflarestorage.com`. */
@@ -66,6 +66,13 @@ export class R2Storage implements ObjectStorage {
       contentType: response.headers.get("Content-Type") ?? "",
       size: Number(response.headers.get("Content-Length") ?? 0),
     };
+  }
+
+  async read(key: string): Promise<StoredObjectContent | null> {
+    const response = await this.client.fetch(this.objectUrl(key), { method: "GET", signal: AbortSignal.timeout(TIMEOUT_MS) });
+    if (response.status === 404) return null;
+    if (!response.ok) throw new Error(`R2 GET ${key} failed: ${response.status}`);
+    return { contentType: response.headers.get("Content-Type") ?? "", bytes: new Uint8Array(await response.arrayBuffer()) };
   }
 
   async delete(key: string): Promise<void> {

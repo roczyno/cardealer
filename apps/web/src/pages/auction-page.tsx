@@ -3,6 +3,7 @@ import { LoaderCircle, Radio } from "lucide-react";
 import { useParams } from "react-router";
 import { ApiError } from "@/api/client";
 import { useAuction, useBidHistory } from "@/api/auctions";
+import { AskAboutThisCar } from "@/components/auctions/ask-about-this-car";
 import { AskSellerButton } from "@/components/conversations/ask-seller-button";
 import { Alert } from "@/components/ui/alert";
 import { formatPesewas, formatTimeLeft } from "@/lib/format";
@@ -113,6 +114,7 @@ export function AuctionPage() {
         <AskSellerButton auctionId={auction.data.id} sellerId={auction.data.seller.id} className="self-start" />
       </header>
       <BidPanel auction={auction.data} clockOffset={auction.data.clockOffset} />
+      <AskAboutThisCar auctionId={auction.data.id} />
       <div className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold">Bid history</h2>
         <BidHistoryList bids={bids.data?.items} />

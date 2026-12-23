@@ -11,6 +11,11 @@ export interface StoredObject {
   size: number;
 }
 
+export interface StoredObjectContent {
+  contentType: string;
+  bytes: Uint8Array;
+}
+
 /**
  * Object storage for user uploads (photos). The browser uploads straight to storage through presigned
  * URLs, so the API never handles the bytes; it keeps only object keys.
@@ -30,6 +35,8 @@ export interface ObjectStorage {
   }): Promise<PresignedUpload>;
   /** The object at `key`, or null if nothing has been uploaded there. */
   head(key: string): Promise<StoredObject | null>;
+  /** The object's bytes, e.g. to show a photo to the AI model. Null if nothing has been uploaded there. */
+  read(key: string): Promise<StoredObjectContent | null>;
   /** Removes the object at `key`. Removing a missing object is not an error. */
   delete(key: string): Promise<void>;
   /** Where anyone can view the object at `key`. */

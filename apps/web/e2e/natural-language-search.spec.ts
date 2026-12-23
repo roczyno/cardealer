@@ -17,6 +17,7 @@ test("a buyer searches in their own words, sees how it was understood, and edits
         sort: null,
         unrecognized: ["for my uncle"],
       },
+      feature: "NATURAL_LANGUAGE_SEARCH",
     },
   });
   expect(scripted.status()).toBe(204);

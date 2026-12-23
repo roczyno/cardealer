@@ -1,3 +1,4 @@
+import type { AiFeature } from "@cardealer/contracts";
 import type { AiClient, AiCompletion, AiCompletionRequest, AiUsage } from "../../ports/ai-client.ts";
 
 /** Usage the fake reports unless a script says otherwise: 1,000 input and 200 output tokens. */
@@ -14,6 +15,11 @@ export interface ScriptOptions {
   usage?: Partial<AiUsage>;
   /** The model that "answered", e.g. a fallback model. */
   model?: string;
+  /**
+   * Only a call from this feature takes the step (others skip it). Lets parallel Playwright tests, which
+   * share one fake, script different features without taking each other's replies.
+   */
+  feature?: AiFeature;
 }
 
 type Step =
@@ -77,7 +83,10 @@ export class FakeAiClient implements AiClient {
 
   async complete(request: AiCompletionRequest): Promise<AiCompletion> {
     this.requests.push(request);
-    const step = this.#steps.shift();
+    const index = this.#steps.findIndex(
+      (candidate) => candidate.kind === "failure" || !candidate.options.feature || candidate.options.feature === request.feature,
+    );
+    const step = index === -1 ? undefined : this.#steps.splice(index, 1)[0];
     if (!step) throw new Error("fake AI client: no response scripted");
     if (step.kind === "failure") throw step.error;
     const model = step.options.model ?? FAKE_MODEL;

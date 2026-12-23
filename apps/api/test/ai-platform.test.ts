@@ -425,4 +425,18 @@ describe("Scripting the fake AI client over HTTP (for Playwright)", () => {
     await script({ reset: true });
     expect((await ask(app, ama)).body.code).toBe("AI_UNAVAILABLE");
   });
+
+  it("can keep a scripted reply for one feature, so parallel browser tests don't take each other's", async () => {
+    const app = createTestApp();
+    const ama = await signIn(app);
+    await givenSubscription(app, ama.user, "PREMIUM");
+    const script = (body: object) => app.http.post("/api/v1/__test__/ai/script").send(body);
+
+    await script({ reply: { answer: "For search", confidence: 1 }, feature: "NATURAL_LANGUAGE_SEARCH" });
+    await script({ reply: { answer: "For anyone", confidence: 0.5 } });
+
+    expect((await ask(app, ama)).body.output).toEqual({ answer: "For anyone", confidence: 0.5 });
+    expect((await ask(app, ama)).body.code).toBe("AI_UNAVAILABLE");
+    expect((await ask(app, ama, { feature: "NATURAL_LANGUAGE_SEARCH" })).body.output).toEqual({ answer: "For search", confidence: 1 });
+  });
 });
