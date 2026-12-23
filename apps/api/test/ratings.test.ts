@@ -321,6 +321,7 @@ describe("Reputation on the public profile", () => {
       reputation: { averageRating: null, ratingCount: 0, completionRate: null, completedSales: 0, resolvedSales: 0 },
       recentRatings: [],
       activeAuctions: [],
+      serverTime: app.clock.now().toISOString(),
     });
   });
 

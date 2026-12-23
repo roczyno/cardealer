@@ -48,6 +48,7 @@ export function profileService(deps: Dependencies) {
         return { ...view, auction: sale.auction };
       }),
       activeAuctions: auctions.map((row) => toAuctionSummary(row, now, deps)),
+      serverTime: now.toISOString(),
     };
   }
 

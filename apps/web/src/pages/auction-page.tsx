@@ -1,9 +1,10 @@
 import type { Auction, Bid } from "@cardealer/contracts";
 import { LoaderCircle, Radio } from "lucide-react";
-import { useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import { ApiError } from "@/api/client";
 import { useAuction, useBidHistory } from "@/api/auctions";
 import { AskSellerButton } from "@/components/conversations/ask-seller-button";
+import { Reputation } from "@/components/ratings/reputation";
 import { Alert } from "@/components/ui/alert";
 import { formatPesewas, formatTimeLeft } from "@/lib/format";
 import { useNow } from "@/lib/use-now";
@@ -110,6 +111,16 @@ export function AuctionPage() {
       <header className="flex flex-col gap-2">
         <LiveIndicator status={live} />
         <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{auction.data.title}</h1>
+        {/* The Seller (#30); #25's Seller card takes this over. */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm" aria-label="Seller" role="group">
+          <span className="text-muted-foreground">
+            Sold by{" "}
+            <Link to={`/users/${auction.data.seller.id}`} className="font-medium text-foreground underline-offset-4 hover:underline">
+              {auction.data.seller.displayName}
+            </Link>
+          </span>
+          <Reputation reputation={auction.data.seller.reputation} />
+        </div>
         <AskSellerButton auctionId={auction.data.id} sellerId={auction.data.seller.id} className="self-start" />
       </header>
       <BidPanel auction={auction.data} clockOffset={auction.data.clockOffset} />

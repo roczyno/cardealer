@@ -64,6 +64,7 @@ export const PublicProfileSchema = z
     activeAuctions: z
       .array(AuctionSummarySchema)
       .meta({ description: `Up to ${PROFILE_ACTIVE_AUCTIONS} of their Active Auctions, ending soonest first` }),
+    serverTime: z.iso.datetime().meta({ description: "The server's clock when this was read, to correct countdowns" }),
   })
   .meta({ id: "PublicProfile" });
 export type PublicProfile = z.infer<typeof PublicProfileSchema>;

@@ -1935,6 +1935,11 @@ export interface components {
             recentRatings: components["schemas"]["ProfileRating"][];
             /** @description Up to 24 of their Active Auctions, ending soonest first */
             activeAuctions: components["schemas"]["AuctionSummary"][];
+            /**
+             * Format: date-time
+             * @description The server's clock when this was read, to correct countdowns
+             */
+            serverTime: string;
         };
         ProfileRating: {
             /** Format: uuid */

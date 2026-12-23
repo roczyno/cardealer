@@ -2938,6 +2938,11 @@
               "$ref": "#/components/schemas/AuctionSummary"
             },
             "description": "Up to 24 of their Active Auctions, ending soonest first"
+          },
+          "serverTime": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The server's clock when this was read, to correct countdowns"
           }
         },
         "required": [
@@ -2945,7 +2950,8 @@
           "memberSince",
           "reputation",
           "recentRatings",
-          "activeAuctions"
+          "activeAuctions",
+          "serverTime"
         ]
       },
       "ProfileRating": {

@@ -15,6 +15,7 @@ import { ApiError } from "@/api/client";
 import { useInbox } from "@/api/conversations";
 import { useConfirmSale, useMarkSaleFellThrough, useSale } from "@/api/sales";
 import { AccountSection } from "@/components/account/account-section";
+import { SaleRatings } from "@/components/ratings/sale-ratings";
 import { counterpartOf, SaleStatusBadge, selfOf } from "@/components/sales/sale-status";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -80,7 +81,11 @@ function Contact({ sale }: { sale: Sale }) {
     <>
       <dl className="grid gap-3 text-sm sm:grid-cols-[8rem_1fr]">
         <dt className="text-muted-foreground">{who}</dt>
-        <dd className="font-medium">{counterpart.name}</dd>
+        <dd className="font-medium">
+          <Link to={`/users/${counterpart.id}`} className="underline-offset-4 hover:underline">
+            {counterpart.name}
+          </Link>
+        </dd>
         <dt className="text-muted-foreground">Phone</dt>
         <dd>
           {counterpart.phone ? (
@@ -258,6 +263,15 @@ export function SalePage() {
           >
             <Outcome sale={sale.data} />
           </AccountSection>
+          {sale.data.status === "COMPLETED" && (
+            <AccountSection
+              id="ratings"
+              title="Ratings"
+              description="Rate each other within 30 days of the Sale being Completed. Ratings build your Reputation."
+            >
+              <SaleRatings sale={sale.data} />
+            </AccountSection>
+          )}
         </>
       )}
     </div>
