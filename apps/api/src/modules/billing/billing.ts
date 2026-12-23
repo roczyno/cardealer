@@ -16,6 +16,7 @@ import { AppError } from "../../http/errors.ts";
 import { PaymentGatewayError, type ProviderTransaction } from "../../ports/payment-gateway.ts";
 import { currentPlan, paidPlanTerms, PLAN_NAMES, planAt, PLANS, type SubscriptionPeriod } from "../plans/plans.ts";
 import { scheduleSubscriptionNotices } from "./subscription-jobs.ts";
+import { lockUser } from "../../db/locks.ts";
 
 /** How many Payments the history shows. */
 const PAYMENT_HISTORY_LIMIT = 100;
@@ -235,7 +236,7 @@ export function billingService(deps: Dependencies) {
       }
 
       // Serialises purchases (and Auction creation's limit check) per user.
-      await tx.$queryRaw`SELECT 1 FROM users WHERE id = ${payment.userId}::uuid FOR UPDATE`;
+      await lockUser(tx, payment.userId);
       const current = await tx.subscription.findUnique({ where: { userId: payment.userId } });
       const plan = payment.plan as PaidPlan;
       const bought = purchase(current, plan, now, paidPlanTerms(config, plan).durationDays);

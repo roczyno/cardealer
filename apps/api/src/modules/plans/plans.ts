@@ -3,6 +3,7 @@ import type { Config } from "../../config.ts";
 import type { Database, Transaction } from "../../db/client.ts";
 import type { Prisma, Subscription } from "../../generated/prisma/client.ts";
 import { AppError } from "../../http/errors.ts";
+import { lockUser } from "../../db/locks.ts";
 
 /** A Plan that is bought through a Subscription. */
 export type PaidPlan = Exclude<Plan, "FREE">;
@@ -108,7 +109,7 @@ function limitReached(plan: Plan, limit: number, inUse: number): AppError {
  * creations by one Seller can't both slip under the limit.
  */
 export async function assertCanAddAuction(tx: Transaction, sellerId: string, now: Date): Promise<void> {
-  await tx.$queryRaw`SELECT 1 FROM users WHERE id = ${sellerId}::uuid FOR UPDATE`;
+  await lockUser(tx, sellerId);
   const { plan } = await currentPlan(tx, sellerId, now);
   const limit = AUCTION_LIMITS[plan];
   if (limit === null) return;

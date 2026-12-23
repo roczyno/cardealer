@@ -13,6 +13,7 @@ import { afterCommit } from "../auctions/after-commit.ts";
 import { auctionStatusAt, OPEN_STATUSES, statusAt } from "../auctions/auction-status.ts";
 import { buyNowAvailableAt, minimumBidFor } from "../auctions/auction-view.ts";
 import { sessionService } from "../auth/sessions.ts";
+import { lockUser } from "../../db/locks.ts";
 
 // Moderation (spec 6.1). Every admin action runs in one transaction with its audit log entry; side
 // effects (events, notifications through their subscribers, socket disconnects) only after commit.
@@ -186,8 +187,8 @@ export function moderationService(deps: Dependencies) {
       const now = clock.now();
       const events = await db.$transaction(async (tx) => {
         // Bids, sign-ins and new Auctions take this row FOR SHARE / FOR UPDATE: they serialise with us.
-        const [user] = await tx.$queryRaw<Array<{ email: string; role: string; suspendedAt: Date | null }>>`
-          SELECT email, role, suspended_at AS "suspendedAt" FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
+        await lockUser(tx, userId);
+        const user = await tx.user.findUnique({ where: { id: userId }, select: { email: true, role: true, suspendedAt: true } });
         if (!user) throw userNotFound();
         if (user.role === "ADMIN") {
           throw new AppError(409, ModerationErrorCode.CannotSuspendAdmin, "Admins can't be suspended.");
@@ -247,8 +248,8 @@ export function moderationService(deps: Dependencies) {
     async unsuspendUser(userId: string, adminId: string): Promise<void> {
       const now = clock.now();
       await db.$transaction(async (tx) => {
-        const [user] = await tx.$queryRaw<Array<{ email: string; suspendedAt: Date | null }>>`
-          SELECT email, suspended_at AS "suspendedAt" FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
+        await lockUser(tx, userId);
+        const user = await tx.user.findUnique({ where: { id: userId }, select: { email: true, suspendedAt: true } });
         if (!user) throw userNotFound();
         if (!user.suspendedAt) throw new AppError(409, ModerationErrorCode.NotSuspended, "This user is not suspended.");
         await tx.user.update({ where: { id: userId }, data: { suspendedAt: null, suspensionReason: null, updatedAt: now } });

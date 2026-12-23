@@ -5,6 +5,7 @@ import { AppError } from "../../http/errors.ts";
 import { verifyPassword } from "../auth/password.ts";
 import { sessionService } from "../auth/sessions.ts";
 import { OPEN_STATUSES } from "../auctions/auction-status.ts";
+import { lockUser } from "../../db/locks.ts";
 
 /** Deleted accounts get an address at a reserved domain (RFC 2606): unique, never deliverable. */
 export const DELETED_EMAIL_DOMAIN = "deleted.invalid";
@@ -66,7 +67,7 @@ export function accountDeletion(deps: Dependencies) {
       await db.$transaction(async (tx) => {
         // Serialises with a concurrent deletion, and with Bids and new Auctions (they take a share lock in
         // `lockUnlessSuspended` and are refused once this commits), so none slips in after the check.
-        await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
+        await lockUser(tx, userId);
         const blockers = await openCommitments(tx, userId);
         if (blockers.length > 0) {
           throw new AppError(
