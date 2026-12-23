@@ -49,6 +49,29 @@ The web app runs on `WEB_PORT` and forwards `/api` to the API on `API_PORT`.
 | `pnpm generate:check` | Fail if the generated files are out of date (CI runs this). |
 | `pnpm build` | Production build of the web app. |
 | `pnpm --filter @cardealer/api db:migrate --name <change>` | Create and apply a migration after editing `apps/api/prisma/schema.prisma`. |
+| `pnpm db:seed` | Create (or restore) the sample users. Refuses to run with `NODE_ENV=production` unless given `--force`. |
+| `pnpm admin:create --email <email>` | Make an existing user an Admin, or create one (see below). |
+
+### Admins and sample users
+
+No API route can set or change a role: admin rights come only from the admin command, which talks to the database in `DATABASE_URL`. It is idempotent.
+
+```sh
+pnpm admin:create --email ama@example.com                                   # promote an existing user
+pnpm admin:create --email ops@example.com --first-name Ops --last-name Team  # create a verified Admin; prompts for the password
+echo "$ADMIN_PASSWORD" | pnpm admin:create --email ops@example.com --first-name Ops --last-name Team  # non-interactive
+```
+
+In a deployed environment without pnpm, run `node src/cli/create-admin.ts ...` from `apps/api`.
+
+`pnpm db:seed` creates these users; re-running restores them (role, verification, password) and leaves every other user alone. Users with a password sign in with `sample-password`.
+
+| Email | Kind |
+| --- | --- |
+| `verified@example.com` | Verified User |
+| `unverified@example.com` | Has not verified their email |
+| `google-only@example.com` | Verified, no password (signs in with Google only) |
+| `admin@example.com` | Admin |
 
 ### Environment
 
