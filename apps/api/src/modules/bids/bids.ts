@@ -6,6 +6,7 @@ import type { AuctionEvent } from "../../ports/auction-events.ts";
 import { afterCommit } from "../auctions/after-commit.ts";
 import { auctionStatusAt, statusAt } from "../auctions/auction-status.ts";
 import { auctionViewInclude, buyNowAvailableAt, minimumBidFor, publicUser, toAuctionView } from "../auctions/auction-view.ts";
+import { reputationOf } from "../ratings/reputation.ts";
 
 const MINUTE = 60 * 1000;
 
@@ -118,7 +119,8 @@ export function biddingService(deps: Dependencies) {
   /** The committed Auction after a Bid or Buy Now, as the response and the Bid placed event. */
   async function settle(bid: BidRow, now: Date, extended: boolean): Promise<PlaceBidResponse> {
     const row = await db.auction.findUniqueOrThrow({ where: { id: bid.auctionId }, include: auctionViewInclude });
-    const response = { bid: toBidView(bid), auction: toAuctionView(row, now, deps), extended };
+    const auction = toAuctionView(row, now, deps, await reputationOf(db, row.sellerId));
+    const response = { bid: toBidView(bid), auction, extended };
     const events: AuctionEvent[] = [
       {
         type: "BID_PLACED",

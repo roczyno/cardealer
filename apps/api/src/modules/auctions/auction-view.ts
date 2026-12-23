@@ -1,4 +1,4 @@
-import type { Auction, AuctionSummary, PublicUser } from "@cardealer/contracts";
+import type { Auction, AuctionSummary, PublicUser, Reputation } from "@cardealer/contracts";
 import type { Config } from "../../config.ts";
 import type { Auction as AuctionRow, Photo, User } from "../../generated/prisma/client.ts";
 import type { ObjectStorage } from "../../ports/object-storage.ts";
@@ -62,8 +62,8 @@ export function buyNowAvailableAt(
   );
 }
 
-/** The API representation of an Auction, with `status`, `timeLeft` and the bidding fields computed at `now`. */
-export function toAuctionView(row: AuctionWithSeller, now: Date, { config, storage }: AuctionViewDeps): Auction {
+/** Everything in the Auction view but the Seller. */
+function auctionFields(row: AuctionWithSeller, now: Date, { config, storage }: AuctionViewDeps): Omit<Auction, "seller"> {
   const status = auctionStatusAt(row, now);
   const finalised = row.status === "CLOSED";
   return {
@@ -93,7 +93,6 @@ export function toAuctionView(row: AuctionWithSeller, now: Date, { config, stora
     bidCount: row.bidCount,
     minimumBid: minimumBidFor(row, config),
     buyNowAvailable: buyNowAvailableAt(row, now),
-    seller: publicUser(row.seller),
     featured: featuredAt(row, now),
     startsAt: row.startsAt.toISOString(),
     endsAt: row.endsAt.toISOString(),
@@ -106,9 +105,22 @@ export function toAuctionView(row: AuctionWithSeller, now: Date, { config, stora
   };
 }
 
+/**
+ * The API representation of an Auction, with `status`, `timeLeft` and the bidding fields computed at
+ * `now`, and the Seller card: pass the Seller's Reputation (`reputationOf(db, row.sellerId)`).
+ */
+export function toAuctionView(
+  row: AuctionWithSeller,
+  now: Date,
+  deps: AuctionViewDeps,
+  sellerReputation: Reputation,
+): Auction {
+  return { ...auctionFields(row, now, deps), seller: { ...publicUser(row.seller), reputation: sellerReputation } };
+}
+
 /** An Auction as a result card (browse, home page, Similar Auctions): the fields of `toAuctionView` a card shows. */
 export function toAuctionSummary(row: AuctionWithSeller, now: Date, deps: AuctionViewDeps): AuctionSummary {
-  const view = toAuctionView(row, now, deps);
+  const view = auctionFields(row, now, deps);
   const { make, model, year, mileageKm, transmission, fuelType, bodyType } = view.vehicle;
   return {
     id: view.id,

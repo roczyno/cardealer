@@ -5,6 +5,7 @@ import { jsonContent } from "./http.ts";
 import { LocationSchema } from "./locations.ts";
 import { PhotoIdsSchema, PhotoSchema } from "./photos.ts";
 import { PlanLimitReachedErrorSchema } from "./plans.ts";
+import { ReputationSchema } from "./reputation.ts";
 import { bearerSecurity, protectedResponses, verifiedOnlyResponses } from "./sessions.ts";
 
 export const TransmissionSchema = z.enum(["AUTOMATIC", "MANUAL", "CVT"]).meta({ id: "Transmission" });
@@ -178,6 +179,11 @@ export const PublicUserSchema = z
   .meta({ id: "PublicUser" });
 export type PublicUser = z.infer<typeof PublicUserSchema>;
 
+/** The Seller as an Auction shows them (the Seller card): who they are and their Reputation. */
+export const AuctionSellerSchema = PublicUserSchema.extend({ reputation: ReputationSchema })
+  .meta({ id: "AuctionSeller" });
+export type AuctionSeller = z.infer<typeof AuctionSellerSchema>;
+
 export const AuctionSchema = z
   .object({
     id: z.uuid(),
@@ -198,7 +204,7 @@ export const AuctionSchema = z
     buyNowAvailable: z.boolean().meta({
       description: "Whether Buy Now can be used now: Active, with a Buy Now Price above the Current Bid",
     }),
-    seller: PublicUserSchema,
+    seller: AuctionSellerSchema,
     featured: z.boolean().meta({
       description:
         "Whether the Auction is Featured now: Active while its Seller is on Premium. Ends when the Auction " +

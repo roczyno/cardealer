@@ -17,6 +17,7 @@ import { createLogger, type Logger } from "./logger.ts";
 import { AuctionEventBus, auctionEventSubscribers } from "./modules/auctions/auction-event-bus.ts";
 import { auctionJobScheduler } from "./modules/auctions/auction-jobs.ts";
 import { ConversationEventBus, conversationEventSubscribers } from "./modules/conversations/conversation-events.ts";
+import { RatingEventBus, ratingEventSubscribers } from "./modules/ratings/rating-events.ts";
 import { SaleEventBus } from "./modules/sales/sale-events.ts";
 import { saleEventSubscribers } from "./modules/sales/sale-subscribers.ts";
 import { RealtimeServer } from "./realtime/realtime-server.ts";
@@ -69,6 +70,11 @@ export interface Dependencies {
    * `conversationEventSubscribers` (`modules/conversations/conversation-events.ts`).
    */
   conversationEvents: ConversationEventBus;
+  /**
+   * The post-commit Rating hook ("A Rating was received" for #28 Notifications). Subscribers are listed
+   * in `ratingEventSubscribers` (`modules/ratings/rating-events.ts`).
+   */
+  ratingEvents: RatingEventBus;
 }
 
 /**
@@ -103,11 +109,13 @@ export function buildContainer(config: Config, overrides: DependencyOverrides = 
     ai: overrides.ai !== undefined ? overrides.ai : aiClient(config),
     saleEvents: overrides.saleEvents ?? new SaleEventBus(logger),
     conversationEvents: overrides.conversationEvents ?? new ConversationEventBus(logger),
+    ratingEvents: overrides.ratingEvents ?? new RatingEventBus(logger),
   };
   for (const definition of jobDefinitions(deps)) jobs.define(definition);
   for (const subscriber of auctionEventSubscribers(deps)) deps.auctionEvents.subscribe(subscriber);
   for (const subscriber of saleEventSubscribers(deps)) deps.saleEvents.subscribe(subscriber);
   for (const subscriber of conversationEventSubscribers(deps)) deps.conversationEvents.subscribe(subscriber);
+  for (const subscriber of ratingEventSubscribers(deps)) deps.ratingEvents.subscribe(subscriber);
   return deps;
 }
 

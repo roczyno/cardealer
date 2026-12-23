@@ -279,6 +279,32 @@ describe("Sale changes", () => {
   });
 });
 
+describe("Ratings", () => {
+  it("tell the rated party once, not again when the Rating is edited", async () => {
+    const app = createTestApp();
+    const { sale, seller, winner } = await givenAuctionWon(app);
+    await app.http.post(`/api/v1/sales/${sale.id}/confirm`).set(seller.auth).expect(200);
+    await app.http.post(`/api/v1/sales/${sale.id}/confirm`).set(winner.auth).expect(200);
+    const rate = (score: number, comment: string) =>
+      app.http.put(`/api/v1/sales/${sale.id}/rating`).set(winner.auth).send({ score, comment });
+
+    await rate(5, "Smooth handover, car as described.").expect(201);
+    await rate(4, "Smooth handover.").expect(200);
+    await app.jobs.runDue();
+
+    const ratings = (await notificationsOf(app, seller)).items.filter((item) => item.type === "RATING_RECEIVED");
+    expect(ratings).toEqual([
+      expect.objectContaining({
+        title: "Esi O. rated you 5 out of 5",
+        body: 'For the Sale of 2018 Toyota Corolla LE, one owner: "Smooth handover, car as described."',
+        link: `/sales/${sale.id}`,
+      }),
+    ]);
+    expect(await typesOf(app, winner)).not.toContain("RATING_RECEIVED");
+    expect(emailsTo(app, seller).filter((email) => /rated you/.test(email.subject))).toHaveLength(1);
+  });
+});
+
 /** Kofi asked the Seller of a new Auction; returns the Conversation. */
 async function givenConversation(app: TestApp) {
   const { auction, seller } = await createAuction(app);

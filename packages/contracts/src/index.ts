@@ -17,5 +17,7 @@ export * from "./sales.ts";
 export * from "./conversations.ts";
 export * from "./search.ts";
 export * from "./notifications.ts";
+export * from "./reputation.ts";
+export * from "./ratings.ts";
 export * from "./ask-about-car.ts";
 export * from "./my-lists.ts";

@@ -2,6 +2,7 @@ import { MyListQuerySchema, type BidStanding, type MyAuctionsPage, type MyBidsPa
 import type { Dependencies } from "../../container.ts";
 import { auctionStatusAt } from "../auctions/auction-status.ts";
 import { auctionViewInclude, toAuctionSummary, toAuctionView } from "../auctions/auction-view.ts";
+import { reputationOf } from "../ratings/reputation.ts";
 
 const paging = (page: number, pageSize: number, total: number) => ({ page, pageSize, total, totalPages: Math.ceil(total / pageSize) });
 
@@ -25,7 +26,7 @@ export function myListsService(deps: Dependencies) {
       const { page, pageSize } = MyListQuerySchema.parse(query);
       const now = clock.now();
       const where = { sellerId: userId };
-      const [total, rows] = await Promise.all([
+      const [total, rows, reputation] = await Promise.all([
         db.auction.count({ where }),
         db.auction.findMany({
           where,
@@ -34,10 +35,12 @@ export function myListsService(deps: Dependencies) {
           take: pageSize,
           include: auctionViewInclude,
         }),
+        // Every row has the same Seller: the caller.
+        reputationOf(db, userId),
       ]);
       return {
         items: rows.map((row) => {
-          const { outcome, closeReason } = toAuctionView(row, now, deps);
+          const { outcome, closeReason } = toAuctionView(row, now, deps, reputation);
           return { ...toAuctionSummary(row, now, deps), outcome, closeReason };
         }),
         ...paging(page, pageSize, total),

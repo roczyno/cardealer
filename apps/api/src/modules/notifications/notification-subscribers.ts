@@ -4,6 +4,7 @@ import type { AuctionEvent } from "../../ports/auction-events.ts";
 import { publicUser } from "../auctions/auction-view.ts";
 import type { ConversationEvent } from "../conversations/conversation-events.ts";
 import { conversationService } from "../conversations/conversations.ts";
+import type { RatingEvent } from "../ratings/rating-events.ts";
 import type { SaleEvent, SalePartyRole } from "../sales/sale-events.ts";
 import { newMessageGroupKey, type SaleChange } from "./notification-content.ts";
 import { notificationService } from "./notifications.ts";
@@ -160,5 +161,26 @@ export function notificationConversationSubscriber(deps: Dependencies) {
         body: message.body,
       });
     }
+  };
+}
+
+/** RATING_GIVEN: "A Rating was received" to the rated party. Edits (within 24 hours) tell nobody. */
+export function notificationRatingSubscriber(deps: Dependencies) {
+  const { db } = deps;
+  const notifications = notificationService(deps);
+
+  return async (event: RatingEvent): Promise<void> => {
+    if (event.type !== "RATING_GIVEN") return;
+    const { rating } = event;
+    const [rater, auction] = await Promise.all([
+      db.user.findUniqueOrThrow({ where: { id: rating.raterId }, select: { id: true, firstName: true, lastName: true } }),
+      db.auction.findUniqueOrThrow({ where: { id: rating.auctionId }, select: { title: true } }),
+    ]);
+    await notifications.notify({
+      type: "RATING_RECEIVED",
+      userId: rating.rateeId,
+      rating: { id: rating.id, score: rating.score, comment: rating.comment, saleId: rating.saleId, auctionTitle: auction.title },
+      from: publicUser(rater).displayName,
+    });
   };
 }

@@ -62,11 +62,11 @@ export type NotificationEvent =
       body: string;
     }
   | { type: "SALE_UPDATE"; userId: string; sale: NotifiedSale; change: SaleChange }
-  /** #30 Ratings: someone rated the user. At most once per Rating. */
+  /** Someone rated the user (#30, from the Rating hook). At most once per Rating. */
   | {
       type: "RATING_RECEIVED";
       userId: string;
-      rating: { id: string; stars: number; comment: string | null; saleId: string; auctionTitle: string };
+      rating: { id: string; score: number; comment: string | null; saleId: string; auctionTitle: string };
       /** The rater's display name. */
       from: string;
       /** Where it leads; default the Sale page. */
@@ -164,7 +164,7 @@ export function renderNotification(event: NotificationEvent, count = 1): Rendere
       return { ...saleUpdate(event.sale, event.change), link: `/sales/${event.sale.id}` };
     case "RATING_RECEIVED":
       return {
-        title: `${event.from} rated you ${event.rating.stars} out of 5`,
+        title: `${event.from} rated you ${event.rating.score} out of 5`,
         body: event.rating.comment
           ? `For the Sale of ${event.rating.auctionTitle}: "${preview(event.rating.comment)}"`
           : `For the Sale of ${event.rating.auctionTitle}.`,

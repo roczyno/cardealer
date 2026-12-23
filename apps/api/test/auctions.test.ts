@@ -59,7 +59,12 @@ describe("creating an Auction", () => {
       bidCount: 0,
       minimumBid: 5_000_000,
       buyNowAvailable: true,
-      seller: { id: ama.user.id, displayName: "Ama M." },
+      seller: {
+        id: ama.user.id,
+        displayName: "Ama M.",
+        // No Sales or Ratings yet (see ratings.test.ts).
+        reputation: { averageRating: null, ratingCount: 0, completionRate: null, completedSales: 0, resolvedSales: 0 },
+      },
       featured: false, // Ama is on the Free Plan
       startsAt: "2026-01-01T09:00:00.000Z",
       endsAt: "2026-01-02T09:00:00.000Z",

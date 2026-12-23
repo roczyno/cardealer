@@ -89,7 +89,7 @@ export function saleService(deps: Dependencies) {
       include: saleViewInclude,
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     });
-    return rows.map((row) => toSaleView(row, roleOf(row, userId) ?? "WINNER", storage));
+    return rows.map((row) => toSaleView(row, roleOf(row, userId) ?? "WINNER", storage, clock.now()));
   }
 
   /** The Sale as `userId` sees it; 404 unless they are one of its two parties. */
@@ -97,7 +97,7 @@ export function saleService(deps: Dependencies) {
     const row = await db.sale.findUnique({ where: { id: saleId }, include: saleViewInclude });
     const role = row && roleOf(row, userId);
     if (!row || !role) throw saleNotFound();
-    return toSaleView(row, role, storage);
+    return toSaleView(row, role, storage, clock.now());
   }
 
   /**

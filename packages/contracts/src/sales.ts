@@ -32,6 +32,42 @@ export const SaleAuctionSchema = AuctionSummarySchema.pick({ id: true, title: tr
   id: "SaleAuction",
 });
 
+export const RatingScoreSchema = z.number().int().min(1, "Choose 1 to 5 stars").max(5, "Choose 1 to 5 stars");
+
+/** How many days after a Sale is Completed its parties may rate each other. */
+export const RATING_WINDOW_DAYS = 30;
+/** How many hours after it was given a Rating can still be edited. */
+export const RATING_EDIT_HOURS = 24;
+
+/** A Rating one party of a Completed Sale gave the other. */
+export const RatingSchema = z
+  .object({
+    id: z.uuid(),
+    score: RatingScoreSchema.meta({ description: "1 to 5", example: 5 }),
+    comment: z.string().meta({ example: "Honest seller, the car was exactly as described." }),
+    rater: PublicUserSchema.meta({ description: "Who gave it" }),
+    raterRole: SaleRoleSchema.meta({ description: "The rater's side of the Sale" }),
+    createdAt: z.iso.datetime(),
+    editableUntil: z.iso.datetime().meta({ description: `${RATING_EDIT_HOURS} hours after it was given` }),
+  })
+  .meta({ id: "Rating" });
+export type Rating = z.infer<typeof RatingSchema>;
+
+export const SaleRatingsSchema = z
+  .object({
+    mine: RatingSchema.nullable().meta({ description: "The Rating the caller gave the other party" }),
+    theirs: RatingSchema.nullable().meta({ description: "The Rating the other party gave the caller" }),
+    closesAt: z.iso
+      .datetime()
+      .nullable()
+      .meta({ description: `Until when a Rating can be given: ${RATING_WINDOW_DAYS} days after completion. Null unless Completed` }),
+    canRate: z.boolean().meta({
+      description: "Whether the caller can give (or still edit) their Rating now",
+    }),
+  })
+  .meta({ id: "SaleRatings" });
+export type SaleRatings = z.infer<typeof SaleRatingsSchema>;
+
 export const SaleSchema = z
   .object({
     id: z.uuid(),
@@ -50,6 +86,7 @@ export const SaleSchema = z
       .meta({ description: "Set when the Sale Fell Through" }),
     createdAt: z.iso.datetime(),
     resolvedAt: z.iso.datetime().nullable().meta({ description: "When it became Completed or Fell Through" }),
+    ratings: SaleRatingsSchema.meta({ description: "The two parties' Ratings of each other, once Completed" }),
   })
   .meta({ id: "Sale" });
 export type Sale = z.infer<typeof SaleSchema>;
