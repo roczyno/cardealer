@@ -5,6 +5,8 @@ import { SystemClock } from "./adapters/clock/system-clock.ts";
 import { ConsoleEmailSender } from "./adapters/email/console-email-sender.ts";
 import { RecordingEmailOutbox } from "./adapters/email/recording-email-outbox.ts";
 import { ResendEmailSender } from "./adapters/email/resend-email-sender.ts";
+import { FAKE_PAYSTACK_PATH, FakePaystack } from "./adapters/payments/fake-paystack.ts";
+import { PaystackGateway } from "./adapters/payments/paystack-gateway.ts";
 import { PgBossJobQueue } from "./adapters/job-queue/pg-boss-job-queue.ts";
 import { FakeGoogleIdTokenVerifier } from "./adapters/google/fake-google-verifier.ts";
 import { GoogleJwtVerifier } from "./adapters/google/google-jwt-verifier.ts";
@@ -29,6 +31,7 @@ import type { EmailSender } from "./ports/email-sender.ts";
 import type { JobQueue } from "./ports/job-queue.ts";
 import type { GoogleIdTokenVerifier } from "./ports/google-id-token-verifier.ts";
 import type { ObjectStorage } from "./ports/object-storage.ts";
+import type { PaymentGateway } from "./ports/payment-gateway.ts";
 
 /**
  * Everything the app needs from the outside world. Add each new port here
@@ -75,6 +78,11 @@ export interface Dependencies {
    * in `ratingEventSubscribers` (`modules/ratings/rating-events.ts`).
    */
   ratingEvents: RatingEventBus;
+  /**
+   * Paystack (spec 4.2): starts and verifies Plan purchases. A `FakePaystack` (with its own checkout page,
+   * served by the API) in tests and whenever no secret key is configured.
+   */
+  payments: PaymentGateway;
 }
 
 /**
@@ -110,6 +118,7 @@ export function buildContainer(config: Config, overrides: DependencyOverrides = 
     saleEvents: overrides.saleEvents ?? new SaleEventBus(logger),
     conversationEvents: overrides.conversationEvents ?? new ConversationEventBus(logger),
     ratingEvents: overrides.ratingEvents ?? new RatingEventBus(logger),
+    payments: overrides.payments ?? paymentGateway(config, clock),
   };
   for (const definition of jobDefinitions(deps)) jobs.define(definition);
   for (const subscriber of auctionEventSubscribers(deps)) deps.auctionEvents.subscribe(subscriber);
@@ -143,6 +152,17 @@ function emailSender(config: Config, logger: Logger): EmailSender {
   if (config.NODE_ENV === "test") return new RecordingEmailOutbox();
   if (config.RESEND_API_KEY) return new ResendEmailSender({ apiKey: config.RESEND_API_KEY, from: config.EMAIL_FROM });
   return new ConsoleEmailSender(logger);
+}
+
+/**
+ * Paystack when a secret key is configured (always in production), except on test-mode servers; otherwise
+ * the fake, whose checkout page the API serves at FAKE_PAYSTACK_PATH (reached through the web origin).
+ */
+function paymentGateway(config: Config, clock: Clock): PaymentGateway {
+  if (config.NODE_ENV !== "test" && config.PAYSTACK_SECRET_KEY) {
+    return new PaystackGateway({ secretKey: config.PAYSTACK_SECRET_KEY, baseUrl: config.PAYSTACK_BASE_URL });
+  }
+  return new FakePaystack({ checkoutUrl: `${config.WEB_APP_URL}${FAKE_PAYSTACK_PATH}`, now: () => clock.now() });
 }
 
 /** Where `InMemoryStorage` is served (see `createApp`). */

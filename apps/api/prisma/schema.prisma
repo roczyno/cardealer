@@ -34,25 +34,26 @@ model User {
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  oneTimeTokens      OneTimeToken[]
-  sessionFamilies    SessionFamily[]
-  auctionsSelling    Auction[]          @relation("AuctionSeller")
-  auctionsLeading    Auction[]          @relation("AuctionHighBidder")
-  auctionsWon        Auction[]          @relation("AuctionWinner")
-  bids               Bid[]
-  subscription       Subscription?
-  externalIdentities ExternalIdentity[]
-  photoUploads       Photo[]
-  aiCalls            AiCall[]
-  salesAsSeller      Sale[]             @relation("SaleSeller")
-  salesAsWinner      Sale[]             @relation("SaleWinner")
-  conversationsAsSeller Conversation[]  @relation("ConversationSeller")
-  conversationsAsBuyer  Conversation[]  @relation("ConversationBuyer")
-  messagesSent          Message[]
-  ratingsGiven          Rating[]        @relation("RatingRater")
-  ratingsReceived       Rating[]        @relation("RatingRatee")
+  oneTimeTokens           OneTimeToken[]
+  sessionFamilies         SessionFamily[]
+  auctionsSelling         Auction[]                @relation("AuctionSeller")
+  auctionsLeading         Auction[]                @relation("AuctionHighBidder")
+  auctionsWon             Auction[]                @relation("AuctionWinner")
+  bids                    Bid[]
+  subscription            Subscription?
+  externalIdentities      ExternalIdentity[]
+  photoUploads            Photo[]
+  aiCalls                 AiCall[]
+  salesAsSeller           Sale[]                   @relation("SaleSeller")
+  salesAsWinner           Sale[]                   @relation("SaleWinner")
+  conversationsAsSeller   Conversation[]           @relation("ConversationSeller")
+  conversationsAsBuyer    Conversation[]           @relation("ConversationBuyer")
+  messagesSent            Message[]
+  ratingsGiven            Rating[]                 @relation("RatingRater")
+  ratingsReceived         Rating[]                 @relation("RatingRatee")
   notifications           Notification[]
   notificationPreferences NotificationPreference[]
+  payments                Payment[]
 
   @@map("users")
 }
@@ -304,12 +305,12 @@ model Auction {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  seller     User  @relation("AuctionSeller", fields: [sellerId], references: [id])
-  highBidder User? @relation("AuctionHighBidder", fields: [highBidderId], references: [id])
-  winner     User? @relation("AuctionWinner", fields: [winnerId], references: [id])
-  photos     Photo[]
-  bids       Bid[]
-  sale       Sale?
+  seller        User           @relation("AuctionSeller", fields: [sellerId], references: [id])
+  highBidder    User?          @relation("AuctionHighBidder", fields: [highBidderId], references: [id])
+  winner        User?          @relation("AuctionWinner", fields: [winnerId], references: [id])
+  photos        Photo[]
+  bids          Bid[]
+  sale          Sale?
   conversations Conversation[]
 
   @@index([sellerId])
@@ -546,6 +547,42 @@ model Subscription {
 // AI platform (#34): one row per AI call. The usage log, the daily quota and the monthly budget all read it.
 // ---------------------------------------------------------------------------
 
+/// What became of a Payment: PENDING until Paystack's webhook (or the server's verify call) settles it.
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+}
+
+/// One purchase of a paid Plan through Paystack (#32): the payment history and receipts. Its reference is
+/// Paystack's transaction reference; it is applied to the user's Subscription at most once.
+model Payment {
+  id             String        @id @default(uuid(7)) @db.Uuid
+  reference      String        @unique
+  userId         String        @map("user_id") @db.Uuid
+  /// Never FREE (check constraint).
+  plan           Plan
+  /// In pesewas: the configured price when checkout started. Paystack's amount must match it.
+  amount         Int
+  currency       String
+  status         PaymentStatus @default(PENDING)
+  failureReason  String?       @map("failure_reason")
+  /// How it was paid, as Paystack reports it (card, mobile_money, ...).
+  channel        String?
+  paidAt         DateTime?     @map("paid_at") @db.Timestamptz(3)
+  /// The days this purchase paid for (a renewal starts where the previous period ended).
+  periodStartsAt DateTime?     @map("period_starts_at") @db.Timestamptz(3)
+  periodEndsAt   DateTime?     @map("period_ends_at") @db.Timestamptz(3)
+
+  createdAt DateTime @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("payments")
+}
+
 enum AiFeature {
   LISTING_ASSISTANT
   NATURAL_LANGUAGE_SEARCH
@@ -623,6 +660,10 @@ enum NotificationType {
   SALE_UPDATE
   /// Someone rated you (#30).
   RATING_RECEIVED
+  /// Your paid Plan ends in 3 days (#32).
+  PLAN_EXPIRING
+  /// Your paid Plan ended: you are back on Free (#32).
+  PLAN_LAPSED
 }
 
 model Notification {
