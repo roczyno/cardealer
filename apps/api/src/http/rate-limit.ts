@@ -1,0 +1,40 @@
+import type { Database } from "../db/client.ts";
+import type { Clock } from "../ports/clock.ts";
+import { RateLimitedError } from "./errors.ts";
+
+/** At most `limit` hits per `windowMs` for each subject (an IP, an email, ...). */
+export interface RateLimitRule {
+  /** Unique name, part of the bucket key, e.g. "register:ip". */
+  name: string;
+  limit: number;
+  windowMs: number;
+}
+
+export interface RateLimiter {
+  /** Counts one hit for `subject`; throws RateLimitedError (429) once the rule's limit is exceeded. */
+  hit(rule: RateLimitRule, subject: string): Promise<void>;
+}
+
+/**
+ * Fixed-window counters kept in Postgres, so limits hold across restarts and instances and follow
+ * the injected clock. Each hit is one atomic upsert.
+ */
+export function createRateLimiter({ db, clock }: { db: Database; clock: Clock }): RateLimiter {
+  return {
+    async hit(rule, subject) {
+      const now = clock.now();
+      const key = `${rule.name}:${subject}`;
+      const windowEnd = new Date(now.getTime() + rule.windowMs);
+      const [bucket] = await db.$queryRaw<Array<{ hits: number; resetAt: Date }>>`
+        INSERT INTO rate_limit_buckets (key, hits, reset_at) VALUES (${key}, 1, ${windowEnd}::timestamptz)
+        ON CONFLICT (key) DO UPDATE SET
+          hits = CASE WHEN rate_limit_buckets.reset_at <= ${now}::timestamptz THEN 1 ELSE rate_limit_buckets.hits + 1 END,
+          reset_at = CASE WHEN rate_limit_buckets.reset_at <= ${now}::timestamptz
+            THEN EXCLUDED.reset_at ELSE rate_limit_buckets.reset_at END
+        RETURNING hits, reset_at AS "resetAt"`;
+      if (!bucket || bucket.hits <= rule.limit) return;
+      const retryAfterSeconds = Math.max(1, Math.ceil((bucket.resetAt.getTime() - now.getTime()) / 1000));
+      throw new RateLimitedError(retryAfterSeconds);
+    },
+  };
+}

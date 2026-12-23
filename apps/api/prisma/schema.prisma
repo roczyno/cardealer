@@ -11,3 +11,62 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+// Conventions: tables and columns are snake_case (@@map/@map); ids are UUIDv7; every instant is timestamptz.
+
+enum Role {
+  USER
+  ADMIN
+}
+
+model User {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  firstName       String    @map("first_name")
+  lastName        String    @map("last_name")
+  /// Always stored lower-cased (enforced by a check constraint).
+  email           String    @unique
+  /// Null for accounts that only sign in with Google.
+  passwordHash    String?   @map("password_hash")
+  phone           String?
+  role            Role      @default(USER)
+  /// Set when the user becomes a Verified User.
+  emailVerifiedAt DateTime? @map("email_verified_at") @db.Timestamptz(3)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  oneTimeTokens OneTimeToken[]
+
+  @@map("users")
+}
+
+/// What a one-time token lets its holder do. Add a value per new kind of emailed link (e.g. PASSWORD_RESET).
+enum TokenPurpose {
+  EMAIL_VERIFICATION
+}
+
+/// A single-use token sent by email. Only its SHA-256 hash is stored.
+model OneTimeToken {
+  id           String       @id @default(uuid(7)) @db.Uuid
+  userId       String       @map("user_id") @db.Uuid
+  purpose      TokenPurpose
+  tokenHash    String       @unique @map("token_hash")
+  expiresAt    DateTime     @map("expires_at") @db.Timestamptz(3)
+  usedAt       DateTime?    @map("used_at") @db.Timestamptz(3)
+  /// Set when a newer token of the same purpose is issued, or the purpose is fulfilled by another token.
+  supersededAt DateTime?    @map("superseded_at") @db.Timestamptz(3)
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
+  @@map("one_time_tokens")
+}
+
+/// Fixed-window request counters for rate limiting, keyed by e.g. "register:ip:203.0.113.7".
+model RateLimitBucket {
+  key     String   @id
+  hits    Int
+  resetAt DateTime @map("reset_at") @db.Timestamptz(3)
+
+  @@map("rate_limit_buckets")
+}

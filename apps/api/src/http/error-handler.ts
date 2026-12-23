@@ -48,6 +48,7 @@ export function errorHandler(logger: Logger): ErrorRequestHandler {
     }
 
     if (res.headersSent) return;
+    if (error instanceof AppError && error.headers) res.set(error.headers);
     res.status(status).json(body);
   };
 }

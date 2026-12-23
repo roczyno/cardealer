@@ -1,8 +1,15 @@
 import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "../generated/prisma/client.ts";
+import { Prisma, PrismaClient } from "../generated/prisma/client.ts";
 
 export type Database = PrismaClient;
+/** The client handed to a `db.$transaction(async (tx) => ...)` callback. */
+export type Transaction = Prisma.TransactionClient;
 
 export function createDatabaseClient(url: string): Database {
   return new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
+}
+
+/** Whether `error` is a unique-constraint violation (Prisma P2002). */
+export function isUniqueViolation(error: unknown): boolean {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
 }
