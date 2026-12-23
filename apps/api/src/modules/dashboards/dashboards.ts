@@ -15,9 +15,8 @@ import { utcDay } from "./auction-views.ts";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /*
- * Removed Auctions (6.1) are left out of everything here with `status::text <> 'REMOVED'` (text, so it
- * holds before and after REMOVED joins the enum). Voided Bids must not count either: the two queries on
- * "bids" marked "valid Bids" are where to add `AND voided_at IS NULL` once that column exists.
+ * Removed Auctions (6.1) are left out of everything here (`status <> 'REMOVED'`), and only valid Bids
+ * count (`voided_at IS NULL`): a Voided Bid is neither activity for the Seller nor a standing for the Bidder.
  */
 
 /** Every day from `first` to `last` (both `YYYY-MM-DD`), inclusive. */
@@ -74,7 +73,7 @@ export function dashboardService(deps: Dependencies) {
                ("status" = 'CLOSED' OR "ends_at" <= ${now}) AS "closed",
                (("status" = 'CLOSED' OR "ends_at" <= ${now}) AND "high_bidder_id" IS NOT NULL) AS "sold"
         FROM "auctions"
-        WHERE "seller_id" = ${userId}::uuid AND "status"::text <> 'REMOVED'
+        WHERE "seller_id" = ${userId}::uuid AND "status" <> 'REMOVED'
         ORDER BY "created_at" DESC, "id" DESC`;
       const ids = auctions.map((auction) => auction.id);
 
@@ -86,7 +85,7 @@ export function dashboardService(deps: Dependencies) {
         db.$queryRaw<Array<{ auctionId: string; day: string; n: number }>>`
           SELECT "auction_id" AS "auctionId", to_char("placed_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS "day",
                  count(*)::int AS "n"
-          FROM "bids" WHERE "auction_id" = ANY(${ids}::uuid[]) -- valid Bids
+          FROM "bids" WHERE "auction_id" = ANY(${ids}::uuid[]) AND "voided_at" IS NULL
           GROUP BY 1, 2`,
         watcherCounts(db, ids),
         db.sale.aggregate({ where: { sellerId: userId, status: "COMPLETED" }, _sum: { amount: true }, _count: { _all: true } }),
@@ -148,13 +147,13 @@ export function dashboardService(deps: Dependencies) {
         db.$queryRaw<Array<{ auctionId: string; highest: number }>>`
           SELECT b."auction_id" AS "auctionId", max(b."amount")::int AS "highest"
           FROM "bids" b JOIN "auctions" a ON a."id" = b."auction_id"
-          WHERE b."bidder_id" = ${userId}::uuid -- valid Bids
-            AND a."status"::text NOT IN ('CLOSED', 'REMOVED') AND a."ends_at" > ${now}
+          WHERE b."bidder_id" = ${userId}::uuid AND b."voided_at" IS NULL
+            AND a."status" IN ('SCHEDULED', 'ACTIVE') AND a."ends_at" > ${now}
           GROUP BY b."auction_id"`,
         // Won: the high Bidder of a closed Auction (before the close job too), latest close first.
         db.$queryRaw<Array<{ id: string }>>`
           SELECT "id" FROM "auctions"
-          WHERE "high_bidder_id" = ${userId}::uuid AND "status"::text <> 'REMOVED'
+          WHERE "high_bidder_id" = ${userId}::uuid AND "status" <> 'REMOVED'
             AND ("status" = 'CLOSED' OR "ends_at" <= ${now})
           ORDER BY COALESCE("closed_at", "ends_at") DESC, "id" DESC`,
         salesAwaitingAction(userId, "WINNER"),

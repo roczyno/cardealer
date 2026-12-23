@@ -332,3 +332,44 @@ describe("Bidder dashboard", () => {
     await app.http.get("/api/v1/me/dashboard/bidder").expect(401);
   });
 });
+
+describe("Removed Auctions and Voided Bids", () => {
+  it("leaves a Removed Auction out of both dashboards and stops counting its views", async () => {
+    const app = createTestApp();
+    const ama = await signIn(app);
+    await givenSubscription(app, ama.user, "PREMIUM");
+    const kofi = await signIn(app);
+    const admin = await signIn(app, { role: "ADMIN" });
+    const { auction: removed } = await createAuction(app, { seller: ama, input: { title: "Removed Opel Astra" } });
+    const { auction: kept } = await createAuction(app, { seller: ama, input: { title: "Kept Toyota Yaris" } });
+    await view(app, removed, { userAgent: "Firefox" });
+    await placeBid(app, removed, kofi, 5_000_000).expect(201);
+    await app.http.post(`/api/v1/admin/auctions/${removed.id}/remove`).set(admin.auth).send({ reason: "Fake." }).expect(200);
+    await view(app, removed, { userAgent: "Safari" });
+
+    const seller = await sellerDashboard(app, ama);
+    expect(seller.totals).toMatchObject({ auctions: 1, views: 0, bids: 0, closed: 0, sold: 0, sellThroughRate: null });
+    expect(seller.auctions.map((item: { auction: { id: string } }) => item.auction.id)).toEqual([kept.id]);
+
+    const bidder = await bidderDashboard(app, kofi);
+    expect(bidder.totals).toEqual({ winning: 0, outbid: 0, won: 0, salesAwaitingAction: 0 });
+    expect(bidder.activeBids).toEqual([]);
+  });
+
+  it("does not count Voided Bids: a suspended Bidder's Bids drop out and the next Bidder is winning again", async () => {
+    const app = createTestApp();
+    const { auction, seller } = await createAuction(app);
+    const [yaw, kofi] = [await signIn(app), await signIn(app)];
+    const admin = await signIn(app, { role: "ADMIN" });
+    await placeBid(app, auction, yaw, 5_000_000).expect(201);
+    await placeBid(app, auction, kofi, 5_100_000).expect(201);
+    await app.http.post(`/api/v1/admin/users/${kofi.user.id}/suspend`).set(admin.auth).send({ reason: "Shill bidding." }).expect(200);
+
+    const [item] = (await sellerDashboard(app, seller)).auctions;
+    expect(item).toMatchObject({ bids: 1, daily: [{ day: "2026-01-01", views: 0, bids: 1 }] });
+    expect((await sellerDashboard(app, seller)).totals.bids).toBe(1);
+
+    const forYaw = await bidderDashboard(app, yaw);
+    expect(forYaw.activeBids).toEqual([{ auction: expect.objectContaining({ id: auction.id }), myHighestBid: 5_000_000, standing: "WINNING" }]);
+  });
+});

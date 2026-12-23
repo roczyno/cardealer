@@ -61,12 +61,11 @@ export function auctionViews(deps: Pick<Dependencies, "db" | "clock">) {
       const identity = "userId" in viewer ? `user:${viewer.userId}` : `visitor:${viewer.ip}\n${viewer.userAgent}`;
       const viewerKey = createHmac("sha256", await saltOf(day)).update(identity).digest("hex");
       const userId = "userId" in viewer ? viewer.userId : null;
-      // status::text so the guard holds before and after REMOVED joins the enum (#40).
       const inserted = await db.$executeRaw`
         INSERT INTO "auction_views" ("auction_id", "day", "viewer_key")
         SELECT "id", ${day}::date, ${viewerKey} FROM "auctions"
         WHERE "id" = ${auctionId}::uuid AND "seller_id" IS DISTINCT FROM ${userId}::uuid
-          AND "status"::text <> 'REMOVED'
+          AND "status" <> 'REMOVED'
         ON CONFLICT DO NOTHING`;
       return inserted > 0;
     },
