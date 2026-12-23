@@ -1,5 +1,6 @@
 import type { Auction, PublicUser } from "@cardealer/contracts";
-import type { Auction as AuctionRow, User } from "../../generated/prisma/client.ts";
+import type { Auction as AuctionRow, Photo, User } from "../../generated/prisma/client.ts";
+import type { ObjectStorage } from "../../ports/object-storage.ts";
 import { auctionStatusAt, timeLeftAt } from "./auction-status.ts";
 
 /** How other users see someone: first name and last initial ("Ama M."). Never the email or full surname. */
@@ -11,12 +12,19 @@ export function publicUser(user: Pick<User, "id" | "firstName" | "lastName">): P
 /** Include this when loading an Auction for `toAuctionView`. */
 export const auctionViewInclude = {
   seller: { select: { id: true, firstName: true, lastName: true } },
+  photos: { select: { id: true, key: true }, orderBy: { position: "asc" } },
 } as const;
 
-export type AuctionWithSeller = AuctionRow & { seller: Pick<User, "id" | "firstName" | "lastName"> };
+export type AuctionWithSeller = AuctionRow & {
+  seller: Pick<User, "id" | "firstName" | "lastName">;
+  photos: Array<Pick<Photo, "id" | "key">>;
+};
 
-/** The API representation of an Auction, with `status` and `timeLeft` computed at `now`. */
-export function toAuctionView(row: AuctionWithSeller, now: Date): Auction {
+/**
+ * The API representation of an Auction, with `status` and `timeLeft` computed at `now`. Photo URLs
+ * come from `storage` (the database keeps only object keys); pass `deps.storage`.
+ */
+export function toAuctionView(row: AuctionWithSeller, now: Date, storage: Pick<ObjectStorage, "publicUrl">): Auction {
   const status = auctionStatusAt(row, now);
   const finalised = row.status === "CLOSED";
   return {
@@ -39,6 +47,7 @@ export function toAuctionView(row: AuctionWithSeller, now: Date): Auction {
       vin: row.vin,
     },
     location: { region: row.region, city: row.city },
+    photos: row.photos.map((photo) => ({ id: photo.id, url: storage.publicUrl(photo.key) })),
     startingBid: row.startingBid,
     buyNowPrice: row.buyNowPrice,
     currentBid: row.currentBid,

@@ -230,7 +230,7 @@ export interface paths {
         put?: never;
         /**
          * Create an Auction for one Vehicle
-         * @description Only Verified Users can sell. With no `startsAt` the Auction is Active at once; a future `startsAt` makes it Scheduled. Timing problems (start in the past, end not after start, duration outside the limits, year in the future) are VALIDATION_FAILED with details naming the field. The Seller's Plan limits how many of their Auctions can be Scheduled or Active at once (Free 1, Standard 5, Premium unlimited): PLAN_LIMIT_REACHED.
+         * @description Only Verified Users can sell. With no `startsAt` the Auction is Active at once; a future `startsAt` makes it Scheduled. Timing problems (start in the past, end not after start, duration outside the limits, year in the future) are VALIDATION_FAILED with details naming the field, as are photos that are not the Seller's own finished, unused uploads from the last 24 hours (`photoIds.<index>`). The Seller's Plan limits how many of their Auctions can be Scheduled or Active at once (Free 1, Standard 5, Premium unlimited): PLAN_LIMIT_REACHED.
          */
         post: operations["createAuction"];
         delete?: never;
@@ -489,6 +489,8 @@ export interface components {
             status: "SCHEDULED" | "ACTIVE" | "CLOSED";
             vehicle: components["schemas"]["Vehicle"];
             location: components["schemas"]["Location"];
+            /** @description In display order; the first is the Cover Photo */
+            photos: components["schemas"]["Photo"][];
             /**
              * @description Amount in pesewas (GHS 1 = 100 pesewas)
              * @example 5000000
@@ -570,6 +572,12 @@ export interface components {
          * @enum {string}
          */
         GhanaRegion: "AHAFO" | "ASHANTI" | "BONO" | "BONO_EAST" | "CENTRAL" | "EASTERN" | "GREATER_ACCRA" | "NORTHERN" | "NORTH_EAST" | "OTI" | "SAVANNAH" | "UPPER_EAST" | "UPPER_WEST" | "VOLTA" | "WESTERN" | "WESTERN_NORTH";
+        Photo: {
+            /** Format: uuid */
+            id: string;
+            /** @description Public URL of the image */
+            url: string;
+        };
         PublicUser: {
             /** Format: uuid */
             id: string;
@@ -608,6 +616,8 @@ export interface components {
             title: string;
             vehicle: components["schemas"]["VehicleInput"];
             location: components["schemas"]["Location"];
+            /** @description Ids from POST /photo-uploads, in display order; the first is the Cover Photo. 1 to 20. */
+            photoIds: string[];
             /**
              * @description Amount in pesewas (GHS 1 = 100 pesewas)
              * @example 5000000

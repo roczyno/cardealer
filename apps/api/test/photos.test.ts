@@ -1,8 +1,28 @@
 import { describe, expect, it } from "vitest";
+import { auctionInput } from "./support/auctions.ts";
+import { uploadPhoto, uploadPhotos } from "./support/photos.ts";
+import { givenSubscription } from "./support/plans.ts";
 import { logInAs, signIn } from "./support/sessions.ts";
 import { createTestApp } from "./support/test-app.ts";
 
 const KB = 1024;
+const HOUR = 60 * 60 * 1000;
+
+type App = ReturnType<typeof createTestApp>;
+type Seller = Awaited<ReturnType<typeof signIn>>;
+
+/** POST /auctions with a valid body and these photo ids. */
+const createWith = (app: App, seller: Seller, photoIds: unknown) =>
+  app.http
+    .post("/api/v1/auctions")
+    .set(seller.auth)
+    .send({ ...auctionInput(app), photoIds });
+
+/** The 400 a create-Auction request gets for a problem with the photo at `index`. */
+const photoProblem = (index: number, message: string) => ({
+  code: "VALIDATION_FAILED",
+  details: [{ path: `photoIds.${index}`, message, code: "custom" }],
+});
 
 describe("uploading a photo", () => {
   it("issues a presigned URL the browser PUTs the photo to, after which the photo can be viewed", async () => {
@@ -101,5 +121,114 @@ describe("uploading a photo", () => {
     app.clock.advanceBy(60 * 60 * 1000);
     auth = (await logInAs(app, ama.user)).auth;
     expect((await ask()).status).toBe(201);
+  });
+});
+
+describe("photos of an Auction", () => {
+  it("keeps the order the Seller gave, so the first photo is the cover", async () => {
+    const app = createTestApp();
+    const ama = await signIn(app);
+    const [first, second, third] = [await uploadPhoto(app, ama), await uploadPhoto(app, ama), await uploadPhoto(app, ama)];
+
+    const created = await createWith(app, ama, [third.id, first.id, second.id]);
+
+    expect(created.status).toBe(201);
+    const expected = [third, first, second].map(({ id, url }) => ({ id, url }));
+    expect(created.body.photos).toEqual(expected);
+    const read = await app.http.get(`/api/v1/auctions/${created.body.id}`).expect(200);
+    expect(read.body.photos).toEqual(expected);
+    expect((await app.http.get(read.body.photos[0].url)).status).toBe(200);
+  });
+
+  it("needs 1 to 20 different photos", async () => {
+    const app = createTestApp();
+    const ama = await signIn(app);
+    const twenty = await uploadPhotos(app, ama, 20);
+    const extra = await uploadPhoto(app, ama);
+
+    const refusals = [
+      [undefined, "Invalid input: expected array, received undefined"],
+      [[], "Add at least one photo"],
+      [[...twenty, extra.id], "Add at most 20 photos"],
+      [[extra.id, extra.id], "Use each photo once"],
+    ] as const;
+    for (const [photoIds, message] of refusals) {
+      const response = await createWith(app, ama, photoIds);
+      expect(response.status).toBe(400);
+      expect(response.body).toMatchObject({
+        code: "VALIDATION_FAILED",
+        details: [expect.objectContaining({ path: "photoIds", message })],
+      });
+    }
+
+    const created = await createWith(app, ama, twenty);
+    expect(created.status).toBe(201);
+    expect(created.body.photos.map((photo: { id: string }) => photo.id)).toEqual(twenty);
+  });
+
+  it("only takes the Seller's own uploads", async () => {
+    const app = createTestApp();
+    const ama = await signIn(app);
+    const kofi = await signIn(app, { email: "kofi@example.com" });
+    const kofis = await uploadPhoto(app, kofi);
+    const mine = await uploadPhoto(app, ama);
+
+    const response = await createWith(app, ama, [mine.id, kofis.id]);
+
+    expect(response.status).toBe(400);
+    expect(response.body).toMatchObject(photoProblem(1, "This photo was not found or has expired. Upload it again."));
+    const unknown = await createWith(app, ama, ["0193f0a0-0000-7000-8000-000000000000"]);
+    expect(unknown.body).toMatchObject(photoProblem(0, "This photo was not found or has expired. Upload it again."));
+  });
+
+  it("refuses a photo that never finished uploading", async () => {
+    const app = createTestApp();
+    const ama = await signIn(app);
+    const abandoned = await uploadPhoto(app, ama, { upload: false });
+
+    const response = await createWith(app, ama, [abandoned.id]);
+
+    expect(response.status).toBe(400);
+    expect(response.body).toMatchObject(photoProblem(0, "This photo has not finished uploading."));
+  });
+
+  it("uses each upload in one Auction only", async () => {
+    const app = createTestApp();
+    const ama = await signIn(app);
+    const [cover, shared] = await uploadPhotos(app, ama, 2);
+    await createWith(app, ama, [shared]).expect(201);
+
+    const response = await createWith(app, ama, [cover, shared]);
+
+    expect(response.status).toBe(400);
+    expect(response.body).toMatchObject(photoProblem(1, "This photo is already used in another Auction."));
+  });
+
+  it("lets two Auctions race for one upload, and gives it to exactly one", async () => {
+    const app = createTestApp();
+    const ama = await signIn(app);
+    await givenSubscription(app, ama.user, "PREMIUM"); // no Plan limit in the way
+    const [shared] = await uploadPhotos(app, ama, 1);
+
+    const responses = await Promise.all(Array.from({ length: 5 }, () => createWith(app, ama, [shared])));
+
+    expect(responses.map((response) => response.status).sort()).toEqual([201, 400, 400, 400, 400]);
+    const winner = responses.find((response) => response.status === 201);
+    expect(winner?.body.photos).toEqual([expect.objectContaining({ id: shared })]);
+  });
+
+  it("refuses uploads not used within 24 hours", async () => {
+    const app = createTestApp();
+    const ama = await signIn(app);
+    const [stale] = await uploadPhotos(app, ama, 1);
+    app.clock.advanceBy(24 * HOUR - 1);
+    const seller = await logInAs(app, ama.user);
+    const [fresh] = await uploadPhotos(app, seller, 1);
+
+    expect((await createWith(app, seller, [fresh])).status).toBe(201);
+    app.clock.advanceBy(1);
+    const response = await createWith(app, seller, [stale]);
+    expect(response.status).toBe(400);
+    expect(response.body).toMatchObject(photoProblem(0, "This photo was not found or has expired. Upload it again."));
   });
 });

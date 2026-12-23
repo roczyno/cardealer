@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { auctionInput, createAuction, givenBidRecorded, reachEndTime, startAuction } from "./support/auctions.ts";
 import { givenSubscription } from "./support/plans.ts";
+import { uploadPhotos } from "./support/photos.ts";
 import { logInAs, signIn } from "./support/sessions.ts";
 import { createTestApp } from "./support/test-app.ts";
 
@@ -21,7 +22,9 @@ describe("creating an Auction", () => {
     const app = createTestApp();
     const ama = await signIn(app, { firstName: "Ama", lastName: "Mensah" });
 
-    const created = await app.http.post("/api/v1/auctions").set(ama.auth).send(auctionInput(app));
+    const photoIds = await uploadPhotos(app, ama, 1);
+
+    const created = await app.http.post("/api/v1/auctions").set(ama.auth).send(auctionInput(app, { photoIds }));
 
     expect(created.status).toBe(201);
     expect(created.get("Location")).toBe(`/api/v1/auctions/${created.body.id}`);
@@ -48,6 +51,7 @@ describe("creating an Auction", () => {
         vin: "2T1BURHE5JC012345",
       },
       location: { region: "GREATER_ACCRA", city: "Accra" },
+      photos: [{ id: photoIds[0], url: expect.stringMatching(/^\/api\/v1\/__storage__\/photos\/.+\.jpg$/) }],
       startingBid: 5_000_000,
       buyNowPrice: 9_000_000,
       currentBid: null,
@@ -74,7 +78,13 @@ describe("Auction status and time left", () => {
     const created = await app.http
       .post("/api/v1/auctions")
       .set(ama.auth)
-      .send(auctionInput(app, { startsAt: fromNow(app, 2 * HOUR), endsAt: fromNow(app, 2 * HOUR + DAY) }))
+      .send(
+        auctionInput(app, {
+          startsAt: fromNow(app, 2 * HOUR),
+          endsAt: fromNow(app, 2 * HOUR + DAY),
+          photoIds: await uploadPhotos(app, ama, 1),
+        }),
+      )
       .expect(201);
     expect(created.body).toMatchObject({ status: "SCHEDULED", startsAt: "2026-01-01T11:00:00.000Z", timeLeft: 2 * HOUR + DAY });
 
@@ -151,7 +161,8 @@ describe("Auction validation", () => {
   /** Posts an Auction built from the valid input with `change` applied; returns the error details' paths. */
   async function rejectedPaths(app: App, change: (input: LooseInput) => void) {
     const ama = await signIn(app);
-    const input = structuredClone(auctionInput(app)) as unknown as LooseInput;
+    const photoIds = await uploadPhotos(app, ama, 1);
+    const input = structuredClone(auctionInput(app, { photoIds })) as unknown as LooseInput;
     change(input);
     const response = await app.http.post("/api/v1/auctions").set(ama.auth).send(input);
     expect(response.status, JSON.stringify(response.body)).toBe(400);
@@ -212,7 +223,7 @@ describe("Auction validation", () => {
 
     expect(await rejectedPaths(app, ({ vehicle }) => delete vehicle.engineSizeCc)).toEqual(["vehicle.engineSizeCc"]);
 
-    const base = auctionInput(app);
+    const base = auctionInput(app, { photoIds: await uploadPhotos(app, ama, 1) });
     const electric = await app.http
       .post("/api/v1/auctions")
       .set(ama.auth)
@@ -226,11 +237,12 @@ describe("Auction validation", () => {
     const ama = await signIn(app);
     await givenSubscription(app, ama.user, "PREMIUM"); // lists two Auctions
     const base = auctionInput(app);
+    const [first, second] = await uploadPhotos(app, ama, 2);
 
     const withoutOptional = await app.http
       .post("/api/v1/auctions")
       .set(ama.auth)
-      .send({ ...base, buyNowPrice: undefined, vehicle: { ...base.vehicle, vin: undefined, conditionNotes: "", conditionIssues: [] } })
+      .send({ ...base, photoIds: [first], buyNowPrice: undefined, vehicle: { ...base.vehicle, vin: undefined, conditionNotes: "", conditionIssues: [] } })
       .expect(201);
     expect(withoutOptional.body).toMatchObject({
       buyNowPrice: null,
@@ -240,7 +252,7 @@ describe("Auction validation", () => {
     const normalised = await app.http
       .post("/api/v1/auctions")
       .set(ama.auth)
-      .send({ ...base, vehicle: { ...base.vehicle, vin: " 2t1burhe5jc012345 ", conditionIssues: ["RUST", "RUST", "TYRES_WORN"] } })
+      .send({ ...base, photoIds: [second], vehicle: { ...base.vehicle, vin: " 2t1burhe5jc012345 ", conditionIssues: ["RUST", "RUST", "TYRES_WORN"] } })
       .expect(201);
     expect(normalised.body.vehicle).toMatchObject({ vin: "2T1BURHE5JC012345", conditionIssues: ["RUST", "TYRES_WORN"] });
   });
@@ -259,7 +271,7 @@ describe("Auction validation", () => {
     const kumasi = await app.http
       .post("/api/v1/auctions")
       .set(ama.auth)
-      .send(auctionInput(app, { location: { region: "ASHANTI", city: "Kumasi" } }));
+      .send(auctionInput(app, { location: { region: "ASHANTI", city: "Kumasi" }, photoIds: await uploadPhotos(app, ama, 1) }));
     expect(kumasi.status).toBe(201);
     expect(kumasi.body.location).toEqual({ region: "ASHANTI", city: "Kumasi" });
   });
@@ -298,8 +310,11 @@ describe("Auction validation", () => {
     const app = createTestApp();
     const ama = await signIn(app);
     await givenSubscription(app, ama.user, "PREMIUM"); // lists three Auctions
-    const create = (startsAt: string | undefined, endsAt: string) =>
-      app.http.post("/api/v1/auctions").set(ama.auth).send(auctionInput(app, { startsAt, endsAt }));
+    const create = async (startsAt: string | undefined, endsAt: string) =>
+      app.http
+        .post("/api/v1/auctions")
+        .set(ama.auth)
+        .send(auctionInput(app, { startsAt, endsAt, photoIds: await uploadPhotos(app, ama, 1) }));
 
     expect(await rejectedPaths(app, (input) => (input.endsAt = fromNow(app, HOUR - 1)))).toEqual(["endsAt"]);
     expect(await rejectedPaths(app, (input) => (input.endsAt = fromNow(app, 30 * DAY + 1)))).toEqual(["endsAt"]);
@@ -319,7 +334,8 @@ describe("Auction validation", () => {
   it("takes the duration limits from config", async () => {
     const app = createTestApp({ env: { AUCTION_MIN_DURATION_MINUTES: "10", AUCTION_MAX_DURATION_DAYS: "2" } });
     const ama = await signIn(app);
-    const create = (endsAt: string) => app.http.post("/api/v1/auctions").set(ama.auth).send(auctionInput(app, { endsAt }));
+    const create = async (endsAt: string) =>
+      app.http.post("/api/v1/auctions").set(ama.auth).send(auctionInput(app, { endsAt, photoIds: await uploadPhotos(app, ama, 1) }));
 
     expect((await create(fromNow(app, 10 * MINUTE))).status).toBe(201);
     const tooLong = await create(fromNow(app, 2 * DAY + 1));

@@ -2,6 +2,7 @@ import { AuctionErrorCode, CommonErrorCode, type CreateAuctionInput } from "@car
 import type { Dependencies } from "../../container.ts";
 import { AppError } from "../../http/errors.ts";
 import { assertCanAddAuction } from "../plans/plans.ts";
+import { photoService } from "../photos/photos.ts";
 import { auctionViewInclude, toAuctionView } from "./auction-view.ts";
 
 const MINUTE = 60 * 1000;
@@ -39,7 +40,8 @@ function whyRefused(row: { sellerId: string; bidCount: number; winnerId: string 
 }
 
 export function auctionService(deps: Dependencies) {
-  const { db, clock, config } = deps;
+  const { db, clock, config, storage } = deps;
+  const photos = photoService(deps);
   const minDuration = config.AUCTION_MIN_DURATION_MINUTES * MINUTE;
   const maxDuration = config.AUCTION_MAX_DURATION_DAYS * DAY;
 
@@ -68,7 +70,10 @@ export function auctionService(deps: Dependencies) {
       const now = clock.now();
       const startsAt = input.startsAt ? new Date(input.startsAt) : now;
       const endsAt = new Date(input.endsAt);
-      const problems = timingProblems(input, now, startsAt, endsAt);
+      const problems = [
+        ...timingProblems(input, now, startsAt, endsAt),
+        ...(await photos.problemsWith(sellerId, input.photoIds, now)),
+      ];
       if (problems.length > 0) {
         throw new AppError(400, CommonErrorCode.ValidationFailed, "The request is invalid", problems);
       }
@@ -76,7 +81,7 @@ export function auctionService(deps: Dependencies) {
       const { vehicle, location } = input;
       const row = await db.$transaction(async (tx) => {
         await assertCanAddAuction(tx, sellerId, now);
-        return tx.auction.create({
+        const auction = await tx.auction.create({
           data: {
             sellerId,
             title: input.title,
@@ -103,14 +108,15 @@ export function auctionService(deps: Dependencies) {
             createdAt: now,
             updatedAt: now,
           },
-          include: auctionViewInclude,
         });
+        await photos.attach(tx, auction.id, sellerId, input.photoIds, now);
+        return tx.auction.findUniqueOrThrow({ where: { id: auction.id }, include: auctionViewInclude });
       });
-      return toAuctionView(row, now);
+      return toAuctionView(row, now, storage);
     },
 
     async get(id: string) {
-      return toAuctionView(await load(id), clock.now());
+      return toAuctionView(await load(id), clock.now(), storage);
     },
 
     /**
@@ -125,7 +131,7 @@ export function auctionService(deps: Dependencies) {
       });
       const row = await load(id);
       if (count === 0) throw whyRefused(row, userId);
-      return toAuctionView(row, now);
+      return toAuctionView(row, now, storage);
     },
 
     /** The Seller deletes their Auction: only while it has no Bids and no Winner. */

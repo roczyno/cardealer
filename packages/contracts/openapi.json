@@ -452,6 +452,13 @@
           "location": {
             "$ref": "#/components/schemas/Location"
           },
+          "photos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Photo"
+            },
+            "description": "In display order; the first is the Cover Photo"
+          },
           "startingBid": {
             "type": "integer",
             "exclusiveMinimum": 0,
@@ -540,6 +547,7 @@
           "status",
           "vehicle",
           "location",
+          "photos",
           "startingBid",
           "buyNowPrice",
           "currentBid",
@@ -716,6 +724,23 @@
         ],
         "description": "One of Ghana's 16 regions"
       },
+      "Photo": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "url": {
+            "type": "string",
+            "description": "Public URL of the image"
+          }
+        },
+        "required": [
+          "id",
+          "url"
+        ]
+      },
       "PublicUser": {
         "type": "object",
         "properties": {
@@ -828,6 +853,16 @@
           "location": {
             "$ref": "#/components/schemas/Location"
           },
+          "photoIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "minItems": 1,
+            "maxItems": 20,
+            "description": "Ids from POST /photo-uploads, in display order; the first is the Cover Photo. 1 to 20."
+          },
           "startingBid": {
             "type": "integer",
             "exclusiveMinimum": 0,
@@ -863,6 +898,7 @@
           "title",
           "vehicle",
           "location",
+          "photoIds",
           "startingBid",
           "endsAt"
         ]
@@ -1678,7 +1714,7 @@
           "Auctions"
         ],
         "summary": "Create an Auction for one Vehicle",
-        "description": "Only Verified Users can sell. With no `startsAt` the Auction is Active at once; a future `startsAt` makes it Scheduled. Timing problems (start in the past, end not after start, duration outside the limits, year in the future) are VALIDATION_FAILED with details naming the field. The Seller's Plan limits how many of their Auctions can be Scheduled or Active at once (Free 1, Standard 5, Premium unlimited): PLAN_LIMIT_REACHED.",
+        "description": "Only Verified Users can sell. With no `startsAt` the Auction is Active at once; a future `startsAt` makes it Scheduled. Timing problems (start in the past, end not after start, duration outside the limits, year in the future) are VALIDATION_FAILED with details naming the field, as are photos that are not the Seller's own finished, unused uploads from the last 24 hours (`photoIds.<index>`). The Seller's Plan limits how many of their Auctions can be Scheduled or Active at once (Free 1, Standard 5, Premium unlimited): PLAN_LIMIT_REACHED.",
         "security": [
           {
             "bearerAuth": []

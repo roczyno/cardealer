@@ -1,4 +1,5 @@
 import type { CreateAuctionRequest } from "@cardealer/contracts";
+import { uploadPhotos } from "./photos.ts";
 import { signIn } from "./sessions.ts";
 import type { createTestApp } from "./test-app.ts";
 
@@ -8,7 +9,11 @@ type Seller = Awaited<ReturnType<typeof signIn>>;
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 
-/** A valid create-Auction body (an Active Auction ending in 24 hours), with any fields replaced. */
+/**
+ * A create-Auction body (an Active Auction ending in 24 hours), with any fields replaced. It has no
+ * photos unless `photoIds` is given: upload the Seller's with `uploadPhotos(app, seller, n)` first, or
+ * use `createAuction`, which does.
+ */
 export function auctionInput(app: TestApp, overrides: Partial<CreateAuctionRequest> = {}): CreateAuctionRequest {
   return {
     title: "2018 Toyota Corolla LE, one owner",
@@ -28,6 +33,7 @@ export function auctionInput(app: TestApp, overrides: Partial<CreateAuctionReque
       vin: "2T1BURHE5JC012345",
     },
     location: { region: "GREATER_ACCRA", city: "Accra" },
+    photoIds: [],
     startingBid: 5_000_000,
     buyNowPrice: 9_000_000,
     endsAt: new Date(app.clock.now().getTime() + 24 * HOUR).toISOString(),
@@ -43,7 +49,7 @@ export interface CreateAuctionOptions {
    * `startAuction` without the seller's 15-minute access token expiring.
    */
   status?: "ACTIVE" | "SCHEDULED";
-  /** Fields of the request body to replace. */
+  /** Fields of the request body to replace. Without `photoIds`, one photo is uploaded for the Seller. */
   input?: Partial<CreateAuctionRequest>;
 }
 
@@ -61,10 +67,11 @@ export async function createAuction(app: TestApp, options: CreateAuctionOptions 
     options.status === "SCHEDULED"
       ? { startsAt: new Date(now + 5 * MINUTE).toISOString(), endsAt: new Date(now + 5 * MINUTE + 24 * HOUR).toISOString() }
       : {};
+  const photoIds = options.input?.photoIds ?? (await uploadPhotos(app, seller, 1));
   const response = await app.http
     .post("/api/v1/auctions")
     .set(seller.auth)
-    .send(auctionInput(app, { ...timing, ...options.input }));
+    .send(auctionInput(app, { ...timing, photoIds, ...options.input }));
   if (response.status !== 201) {
     throw new Error(`Creating an Auction failed: ${response.status} ${JSON.stringify(response.body)}`);
   }

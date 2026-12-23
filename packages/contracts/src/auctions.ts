@@ -3,6 +3,7 @@ import { z } from "zod";
 import { ErrorResponseSchema } from "./errors.ts";
 import { jsonContent } from "./http.ts";
 import { LocationSchema } from "./locations.ts";
+import { PhotoIdsSchema, PhotoSchema } from "./photos.ts";
 import { PlanLimitReachedErrorSchema } from "./plans.ts";
 import { bearerSecurity, protectedResponses, verifiedOnlyResponses } from "./sessions.ts";
 
@@ -123,6 +124,7 @@ export const CreateAuctionRequestSchema = z
     title: text("title", 5, 120).meta({ example: "2018 Toyota Corolla LE, one owner" }),
     vehicle: VehicleInputSchema,
     location: LocationSchema,
+    photoIds: PhotoIdsSchema,
     startingBid: PesewasSchema,
     buyNowPrice: PesewasSchema.nullish()
       .transform((price) => price ?? null)
@@ -185,6 +187,7 @@ export const AuctionSchema = z
     }),
     vehicle: VehicleSchema,
     location: LocationSchema,
+    photos: z.array(PhotoSchema).meta({ description: "In display order; the first is the Cover Photo" }),
     startingBid: PesewasSchema,
     buyNowPrice: PesewasSchema.nullable(),
     currentBid: PesewasSchema.nullable().meta({ description: "The highest Bid so far; null before the first Bid" }),
@@ -229,8 +232,10 @@ export function registerAuctionPaths(registry: OpenAPIRegistry) {
     description:
       "Only Verified Users can sell. With no `startsAt` the Auction is Active at once; a future `startsAt` " +
       "makes it Scheduled. Timing problems (start in the past, end not after start, duration outside the limits, " +
-      "year in the future) are VALIDATION_FAILED with details naming the field. The Seller's Plan limits how many of " +
-      "their Auctions can be Scheduled or Active at once (Free 1, Standard 5, Premium unlimited): PLAN_LIMIT_REACHED.",
+      "year in the future) are VALIDATION_FAILED with details naming the field, as are photos that are not the " +
+      "Seller's own finished, unused uploads from the last 24 hours (`photoIds.<index>`). The Seller's Plan limits " +
+      "how many of their Auctions can be Scheduled or Active at once (Free 1, Standard 5, Premium unlimited): " +
+      "PLAN_LIMIT_REACHED.",
     security: bearerSecurity,
     request: { body: { content: { "application/json": { schema: CreateAuctionRequestSchema } } } },
     responses: {
