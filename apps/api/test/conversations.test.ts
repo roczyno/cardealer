@@ -370,6 +370,24 @@ describe("The Winner's Conversation", () => {
     expect((await messagesOf(app, group.conversations[0], esi)).items).toHaveLength(1);
   });
 
+  it("gets its Sale summary from the sweep when the Sale event was lost", async () => {
+    const app = createTestApp();
+    const { auction, winner } = await auctionWon(app);
+    const lost = app.deps.saleEvents.publish;
+    app.deps.saleEvents.publish = async () => {};
+    await closeWithWinner(app, auction, winner);
+    app.deps.saleEvents.publish = lost;
+    const esi = await logInAs(app, winner.user);
+    expect((await app.http.get("/api/v1/conversations").set(esi.auth).expect(200)).body.groups).toEqual([]);
+
+    await app.jobs.runScheduled();
+    await app.jobs.runScheduled();
+
+    const [group] = (await app.http.get("/api/v1/conversations").set(esi.auth).expect(200)).body.groups;
+    expect((await messagesOf(app, group.conversations[0], esi)).items).toMatchObject([{ kind: "SYSTEM" }]);
+    expect(app.logs.lines).toContainEqual(expect.objectContaining({ msg: "Conversations sweep posted missing Sale summaries", posted: 1 }));
+  });
+
   it("is announced on the post-commit Conversation hook, for both participants", async () => {
     const app = createTestApp();
     const events: ConversationEvent[] = [];
