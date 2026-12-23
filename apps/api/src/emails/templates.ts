@@ -47,3 +47,19 @@ export function signUpAttemptTemplate({
     ],
   });
 }
+
+export function passwordResetTemplate({ firstName, resetUrl }: { firstName: string; resetUrl: string }): RenderedEmail {
+  return renderEmail({
+    subject: "Reset your CarDealer password",
+    greeting: `Hi ${firstName},`,
+    blocks: [
+      { paragraph: "We received a request to reset the password for your CarDealer account." },
+      { action: "Choose a new password", url: resetUrl },
+      {
+        paragraph:
+          "This link works once and expires in 30 minutes. If you didn't ask to reset your password, you can ignore " +
+          "this email: your password stays the same.",
+      },
+    ],
+  });
+}

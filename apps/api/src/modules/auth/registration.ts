@@ -2,6 +2,7 @@ import { VerificationErrorCode, type RegisterRequestSchema } from "@cardealer/co
 import type { z } from "zod";
 import type { Dependencies } from "../../container.ts";
 import { isUniqueViolation, type Transaction } from "../../db/client.ts";
+import { emailDelivery } from "../../emails/deliver.ts";
 import { signUpAttemptTemplate, verifyEmailTemplate } from "../../emails/templates.ts";
 import type { User } from "../../generated/prisma/client.ts";
 import { AppError } from "../../http/errors.ts";
@@ -29,15 +30,10 @@ type Registration = z.output<typeof RegisterRequestSchema>;
  * Sign up and email verification. None of these operations reveal whether an email is registered:
  * register and resend behave identically for every address; only the inbox's owner learns more.
  */
-export function registrationService({ db, clock, config, email, logger }: Dependencies) {
+export function registrationService(deps: Dependencies) {
+  const { db, clock, config } = deps;
   const link = (path: string) => `${config.WEB_APP_URL}${path}`;
-
-  /** Hands an email to the sender without waiting, so response times do not depend on delivery. */
-  function deliver(to: string, rendered: { subject: string; text: string; html: string }) {
-    email.send({ to, ...rendered }).catch((error: unknown) => {
-      logger.error({ err: error, subject: rendered.subject }, "email delivery failed");
-    });
-  }
+  const deliver = emailDelivery(deps);
 
   function issueVerificationToken(tx: Transaction, userId: string) {
     return issueToken(tx, { userId, purpose: "EMAIL_VERIFICATION", now: clock.now(), ttlMs: VERIFICATION_TOKEN_TTL_MS });
