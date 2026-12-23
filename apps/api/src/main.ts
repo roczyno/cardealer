@@ -1,9 +1,9 @@
 // Process entry point: validate config, compose the app, listen, shut down cleanly.
 import type { AddressInfo } from "node:net";
-import { createApp } from "./app.ts";
 import { InvalidConfigError, loadConfig, type Config } from "./config.ts";
 import { buildContainer } from "./container.ts";
 import { createLogger } from "./logger.ts";
+import { createServer } from "./server.ts";
 
 let config: Config;
 try {
@@ -16,13 +16,14 @@ try {
 }
 
 const deps = buildContainer(config);
-const app = createApp(deps);
+// Express and Socket.IO share one HTTP server (and port).
+const server = createServer(deps);
 
 // Background jobs first: the queue must accept jobs before the first request schedules any. Starting
 // also queues the recovery sweep, which finalises Auctions that came due while the API was down.
 await deps.jobs.start();
 
-const server = app.listen(config.API_PORT, () => {
+server.listen(config.API_PORT, () => {
   const { port } = server.address() as AddressInfo;
   deps.logger.info({ port, env: config.NODE_ENV }, "API listening");
 });
@@ -32,7 +33,8 @@ async function shutdown(signal: string) {
   if (shuttingDown) return;
   shuttingDown = true;
   deps.logger.info({ signal }, "shutting down");
-  server.close();
+  // Disconnects every socket and closes the HTTP server.
+  await deps.realtime.close();
   await deps.jobs.stop();
   await deps.db.$disconnect();
   process.exit(0);

@@ -1,0 +1,97 @@
+import { z } from "zod";
+import { AuctionCloseReasonSchema, AuctionOutcomeSchema, PesewasSchema } from "./auctions.ts";
+import { BidSchema } from "./bids.ts";
+
+// Real-time updates (spec 2.5, ADR-0003) over Socket.IO. Clients only receive events: every change
+// goes through REST. A client joins rooms with the `join` message and gets every event sent to them,
+// only ever after the change behind it has committed.
+
+/** The Socket.IO path on the API's origin (under /api, so a web host proxying /api reaches it). */
+export const REALTIME_PATH = "/api/v1/socket.io";
+
+/**
+ * Rooms are named `<kind>:<id>`. Auction rooms are public (anonymous sockets may join); later kinds
+ * (Conversations, a user's own notifications) need a signed-in socket that may see them.
+ */
+export const RealtimeRoom = {
+  auction: (auctionId: string) => `auction:${auctionId}`,
+} as const;
+
+/** What a socket may send. Both take `{ room }` and answer through the acknowledgement callback. */
+export const RealtimeClientMessage = {
+  join: "join",
+  leave: "leave",
+} as const;
+
+export const JoinRoomRequestSchema = z.object({ room: z.string().max(200) });
+export type JoinRoomRequest = z.infer<typeof JoinRoomRequestSchema>;
+
+/** Why a connection or a join was refused. */
+export const RealtimeErrorCode = {
+  /** The handshake's access token is malformed, expired or its session has ended: refresh, then reconnect. */
+  Unauthenticated: "UNAUTHENTICATED",
+  /** The message was not `{ room: "<kind>:<id>" }` of a known kind. */
+  InvalidRoom: "INVALID_ROOM",
+  /** There is no such Auction (or Conversation, ...). */
+  RoomNotFound: "ROOM_NOT_FOUND",
+  /** The room exists but this socket (anonymous, or another user) may not join it. */
+  Forbidden: "FORBIDDEN",
+  /** The socket is already in as many rooms as one connection may be. */
+  TooManyRooms: "TOO_MANY_ROOMS",
+} as const;
+export type RealtimeErrorCode = (typeof RealtimeErrorCode)[keyof typeof RealtimeErrorCode];
+
+/** The acknowledgement of `join` / `leave`. */
+export type RoomAck = { ok: true } | { ok: false; code: RealtimeErrorCode; message: string };
+
+/** Event names sent to Auction rooms. */
+export const AuctionRealtimeEvent = {
+  BidPlaced: "BID_PLACED",
+  AuctionStarted: "AUCTION_STARTED",
+  AuctionClosed: "AUCTION_CLOSED",
+} as const;
+
+/** A Bid was accepted (also the Bid recorded by Buy Now, followed by AUCTION_CLOSED). */
+export const BidPlacedMessageSchema = z.object({
+  auctionId: z.uuid(),
+  bid: BidSchema,
+  currentBid: PesewasSchema,
+  bidCount: z.number().int().min(1),
+  minimumBid: PesewasSchema.meta({ description: "The lowest amount the next Bid may be" }),
+  buyNowAvailable: z.boolean(),
+  endsAt: z.iso.datetime().meta({ description: "The end time after this Bid: later than before when `extended`" }),
+  extended: z.boolean(),
+  serverTime: z.iso.datetime(),
+});
+export type BidPlacedMessage = z.infer<typeof BidPlacedMessageSchema>;
+
+/** A Scheduled Auction reached its start time: status is now ACTIVE. */
+export const AuctionStartedMessageSchema = z.object({
+  auctionId: z.uuid(),
+  status: z.literal("ACTIVE"),
+  startsAt: z.iso.datetime(),
+  endsAt: z.iso.datetime(),
+  serverTime: z.iso.datetime(),
+});
+export type AuctionStartedMessage = z.infer<typeof AuctionStartedMessageSchema>;
+
+/** The Auction was finalised as Closed, with a Winner or Unsold. Sent once per Auction. */
+export const AuctionClosedMessageSchema = z.object({
+  auctionId: z.uuid(),
+  status: z.literal("CLOSED"),
+  closeReason: AuctionCloseReasonSchema,
+  outcome: AuctionOutcomeSchema,
+  /** The Winner's user id (to tell the Winner apart); null when Unsold. */
+  winnerId: z.uuid().nullable(),
+  currentBid: PesewasSchema.nullable(),
+  closedAt: z.iso.datetime(),
+  serverTime: z.iso.datetime(),
+});
+export type AuctionClosedMessage = z.infer<typeof AuctionClosedMessageSchema>;
+
+/** Every event an Auction room receives, by name: type a Socket.IO client with it. */
+export interface AuctionRoomEvents {
+  BID_PLACED: (message: BidPlacedMessage) => void;
+  AUCTION_STARTED: (message: AuctionStartedMessage) => void;
+  AUCTION_CLOSED: (message: AuctionClosedMessage) => void;
+}

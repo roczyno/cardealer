@@ -3,6 +3,7 @@ import request from "supertest";
 import { createApp } from "../../src/app.ts";
 import { FakeAiClient } from "../../src/adapters/ai/fake-ai-client.ts";
 import { RecordingAuctionEvents } from "../../src/adapters/auction-events/recording-auction-events.ts";
+import { SocketIoAuctionEvents } from "../../src/adapters/auction-events/socket-io-auction-events.ts";
 import { ControllableClock } from "../../src/adapters/clock/controllable-clock.ts";
 import { RecordingEmailOutbox } from "../../src/adapters/email/recording-email-outbox.ts";
 import { InMemoryJobQueue } from "../../src/adapters/job-queue/in-memory-job-queue.ts";
@@ -11,6 +12,7 @@ import { loadConfig } from "../../src/config.ts";
 import { buildContainer, IN_MEMORY_STORAGE_PATH, type Dependencies } from "../../src/container.ts";
 import { createDatabaseClient, type Database } from "../../src/db/client.ts";
 import { createLogger } from "../../src/logger.ts";
+import { RealtimeServer } from "../../src/realtime/realtime-server.ts";
 
 let sharedDb: Database | undefined;
 
@@ -83,7 +85,9 @@ export function createTestApp(options: TestAppOptions = {}) {
   const clock = new ControllableClock(new Date("2026-01-01T09:00:00.000Z"));
   const ai = new FakeAiClient();
   const storage = new InMemoryStorage({ clock, basePath: IN_MEMORY_STORAGE_PATH });
-  const auctionEvents = new RecordingAuctionEvents();
+  const logger = createLogger(config, logs.stream);
+  const realtime = new RealtimeServer({ config, logger });
+  const auctionEvents = new RecordingAuctionEvents(new SocketIoAuctionEvents({ realtime, clock }));
   const jobs = new InMemoryJobQueue(clock);
   const deps = buildContainer(config, {
     db: testDatabase(),
@@ -93,7 +97,8 @@ export function createTestApp(options: TestAppOptions = {}) {
     storage,
     auctionEvents,
     jobs,
-    logger: createLogger(config, logs.stream),
+    logger,
+    realtime,
     ...options.deps,
   });
   const app = createApp(deps);
