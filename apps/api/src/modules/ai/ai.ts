@@ -9,6 +9,7 @@ import type { AiCompletion, AiEffort } from "../../ports/ai-client.ts";
 import { circuitBreaker, type CircuitBreaker } from "./circuit-breaker.ts";
 import { costMicroUsd, microUsdToUsd } from "./pricing.ts";
 import { renderContent, renderSystem, type AiInput } from "./prompt.ts";
+import { reserveAiCall } from "./quota.ts";
 
 export { image, instructions, userWritten, type AiInput } from "./prompt.ts";
 
@@ -121,7 +122,7 @@ function createAiPlatform(deps: Dependencies, breaker: CircuitBreaker): AiPlatfo
       }
       if (ai === null || !breaker.isClosed()) throw unavailable();
 
-      const call = await db.aiCall.create({ data: { userId, feature, effort, startedAt: clock.now() } });
+      const call = await reserveAiCall(db, { userId, feature, effort }, clock.now());
       const context = { userId, feature, effort, startedAt: performance.now() };
 
       let completion: AiCompletion;

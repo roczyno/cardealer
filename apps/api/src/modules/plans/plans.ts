@@ -19,10 +19,13 @@ export const PLANS: readonly Plan[] = ["FREE", "STANDARD", "PREMIUM"];
 /** How many Auctions a Seller on each Plan may have Scheduled or Active at once; null = unlimited. */
 export const AUCTION_LIMITS: Record<Plan, number | null> = { FREE: 1, STANDARD: 5, PREMIUM: null };
 
-const PLAN_NAMES: Record<Plan, string> = { FREE: "Free", STANDARD: "Standard", PREMIUM: "Premium" };
+/** How many AI requests (all AI features together) a user on each Plan may make per day (UTC, i.e. Ghana time). */
+export const AI_DAILY_QUOTAS: Record<Plan, number> = { FREE: 10, STANDARD: 50, PREMIUM: 200 };
 
-/** Where the web app lets a Seller upgrade. */
-const UPGRADE_PATH = "/billing";
+export const PLAN_NAMES: Record<Plan, string> = { FREE: "Free", STANDARD: "Standard", PREMIUM: "Premium" };
+
+/** Where the web app lets a user upgrade. */
+export const UPGRADE_PATH = "/billing";
 
 /**
  * What one purchase of a paid Plan costs (pesewas) and how many days of Subscription it gives, from
