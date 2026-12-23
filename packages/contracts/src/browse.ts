@@ -47,6 +47,14 @@ export const AuctionFiltersSchema = z
       .min(1)
       .optional()
       .meta({ description: "Status at the time of the request. Omit for every status." }),
+    endsFrom: z.iso
+      .datetime({ offset: true })
+      .optional()
+      .meta({ description: "End time from (inclusive), e.g. auctions ending tomorrow", example: "2026-01-02T00:00:00.000Z" }),
+    endsBy: z.iso
+      .datetime({ offset: true })
+      .optional()
+      .meta({ description: "End time up to (inclusive), e.g. auctions ending this week", example: "2026-01-04T23:59:59.999Z" }),
   })
   .meta({ id: "AuctionFilters" });
 export type AuctionFilters = z.infer<typeof AuctionFiltersSchema>;

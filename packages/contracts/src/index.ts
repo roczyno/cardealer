@@ -13,3 +13,4 @@ export * from "./browse.ts";
 export * from "./plans.ts";
 export * from "./ai.ts";
 export * from "./sales.ts";
+export * from "./search.ts";
