@@ -120,3 +120,204 @@ describe("Auction status and time left", () => {
     }
   });
 });
+
+describe("who can create an Auction", () => {
+  it("refuses anyone not signed in", async () => {
+    const app = createTestApp();
+
+    const response = await app.http.post("/api/v1/auctions").send(auctionInput(app));
+
+    expect(response.status).toBe(401);
+    expect(response.body.code).toBe("UNAUTHENTICATED");
+  });
+
+  it("refuses a user whose email is not verified, and creates nothing", async () => {
+    const app = createTestApp();
+    const kofi = await signIn(app, { verified: false });
+
+    const response = await app.http.post("/api/v1/auctions").set(kofi.auth).send(auctionInput(app));
+
+    expect(response.status).toBe(403);
+    expect(response.body.code).toBe("EMAIL_NOT_VERIFIED");
+    expect(await app.deps.db.auction.count()).toBe(0);
+  });
+});
+
+describe("Auction validation", () => {
+  /** Posts an Auction built from the valid input with `change` applied; returns the error details' paths. */
+  async function rejectedPaths(app: App, change: (input: Record<string, any>) => void) {
+    const ama = await signIn(app);
+    const input = structuredClone(auctionInput(app)) as Record<string, any>;
+    change(input);
+    const response = await app.http.post("/api/v1/auctions").set(ama.auth).send(input);
+    expect(response.status, JSON.stringify(response.body)).toBe(400);
+    expect(response.body.code).toBe("VALIDATION_FAILED");
+    return (response.body.details as Array<{ path: string }>).map(({ path }) => path);
+  }
+
+  it("requires the Vehicle's structured fields", async () => {
+    const app = createTestApp();
+
+    const paths = await rejectedPaths(app, (input) => {
+      for (const field of ["make", "model", "year", "mileageKm", "colour", "description"]) delete input.vehicle[field];
+    });
+
+    expect(paths).toEqual(
+      expect.arrayContaining([
+        "vehicle.make",
+        "vehicle.model",
+        "vehicle.year",
+        "vehicle.mileageKm",
+        "vehicle.colour",
+        "vehicle.description",
+      ]),
+    );
+  });
+
+  it("only accepts transmission, fuel type, body type and condition issues from the fixed lists", async () => {
+    const app = createTestApp();
+
+    const paths = await rejectedPaths(app, ({ vehicle }) => {
+      vehicle.transmission = "TIPTRONIC";
+      vehicle.fuelType = "STEAM";
+      vehicle.bodyType = "SPACESHIP";
+      vehicle.conditionIssues = ["ACCIDENT_DAMAGE", "HAUNTED"];
+    });
+
+    expect(paths).toEqual(
+      expect.arrayContaining(["vehicle.transmission", "vehicle.fuelType", "vehicle.bodyType", "vehicle.conditionIssues.1"]),
+    );
+  });
+
+  it("checks mileage is whole kilometres, the year is not in the future and the VIN is 17 characters", async () => {
+    const app = createTestApp();
+
+    expect(await rejectedPaths(app, ({ vehicle }) => (vehicle.mileageKm = 1200.5))).toEqual(["vehicle.mileageKm"]);
+    expect(await rejectedPaths(app, ({ vehicle }) => (vehicle.mileageKm = -1))).toEqual(["vehicle.mileageKm"]);
+    // The clock reads 2026: next year's models are on sale, the year after's are not.
+    expect(await rejectedPaths(app, ({ vehicle }) => (vehicle.year = 2028))).toEqual(["vehicle.year"]);
+    expect(await rejectedPaths(app, ({ vehicle }) => (vehicle.vin = "TOO-SHORT"))).toEqual(["vehicle.vin"]);
+    expect(await rejectedPaths(app, ({ vehicle }) => (vehicle.vin = "2T1BURHE5JC01234O"))).toEqual(["vehicle.vin"]);
+  });
+
+  it("requires the engine size except for electric vehicles", async () => {
+    const app = createTestApp();
+    const ama = await signIn(app);
+
+    expect(await rejectedPaths(app, ({ vehicle }) => delete vehicle.engineSizeCc)).toEqual(["vehicle.engineSizeCc"]);
+
+    const base = auctionInput(app);
+    const electric = await app.http
+      .post("/api/v1/auctions")
+      .set(ama.auth)
+      .send({ ...base, vehicle: { ...base.vehicle, fuelType: "ELECTRIC", engineSizeCc: null } });
+    expect(electric.status).toBe(201);
+    expect(electric.body.vehicle).toMatchObject({ fuelType: "ELECTRIC", engineSizeCc: null });
+  });
+
+  it("stores the optional fields normalised: no VIN, no notes, an upper-cased VIN, no duplicate issues", async () => {
+    const app = createTestApp();
+    const ama = await signIn(app);
+    const base = auctionInput(app);
+
+    const withoutOptional = await app.http
+      .post("/api/v1/auctions")
+      .set(ama.auth)
+      .send({ ...base, buyNowPrice: undefined, vehicle: { ...base.vehicle, vin: undefined, conditionNotes: "", conditionIssues: [] } })
+      .expect(201);
+    expect(withoutOptional.body).toMatchObject({
+      buyNowPrice: null,
+      vehicle: { vin: null, conditionNotes: null, conditionIssues: [] },
+    });
+
+    const normalised = await app.http
+      .post("/api/v1/auctions")
+      .set(ama.auth)
+      .send({ ...base, vehicle: { ...base.vehicle, vin: " 2t1burhe5jc012345 ", conditionIssues: ["RUST", "RUST", "TYRES_WORN"] } })
+      .expect(201);
+    expect(normalised.body.vehicle).toMatchObject({ vin: "2T1BURHE5JC012345", conditionIssues: ["RUST", "TYRES_WORN"] });
+  });
+
+  it("takes the Location as one of Ghana's 16 regions plus a city or town in that region", async () => {
+    const app = createTestApp();
+    const ama = await signIn(app);
+
+    expect(await rejectedPaths(app, (input) => (input.location = { region: "LAGOS", city: "Ikeja" }))).toEqual([
+      "location.region",
+    ]);
+    expect(await rejectedPaths(app, (input) => (input.location = { region: "ASHANTI", city: "Accra" }))).toEqual([
+      "location.city",
+    ]);
+
+    const kumasi = await app.http
+      .post("/api/v1/auctions")
+      .set(ama.auth)
+      .send(auctionInput(app, { location: { region: "ASHANTI", city: "Kumasi" } }));
+    expect(kumasi.status).toBe(201);
+    expect(kumasi.body.location).toEqual({ region: "ASHANTI", city: "Kumasi" });
+  });
+
+  it("requires a Starting Bid in whole pesewas and a Buy Now Price above it", async () => {
+    const app = createTestApp();
+
+    expect(await rejectedPaths(app, (input) => delete input.startingBid)).toEqual(["startingBid"]);
+    expect(await rejectedPaths(app, (input) => (input.startingBid = 0))).toEqual(["startingBid"]);
+    expect(await rejectedPaths(app, (input) => (input.startingBid = 50_000.5))).toEqual(["startingBid"]);
+    expect(await rejectedPaths(app, (input) => (input.buyNowPrice = input.startingBid))).toEqual(["buyNowPrice"]);
+    expect(await rejectedPaths(app, (input) => (input.buyNowPrice = input.startingBid - 100))).toEqual(["buyNowPrice"]);
+  });
+
+  it("refuses a start time in the past", async () => {
+    const app = createTestApp();
+
+    const paths = await rejectedPaths(app, (input) => (input.startsAt = fromNow(app, -1)));
+
+    expect(paths).toEqual(["startsAt"]);
+  });
+
+  it("requires the end time after the start time", async () => {
+    const app = createTestApp();
+
+    expect(await rejectedPaths(app, (input) => (input.endsAt = fromNow(app, 0)))).toEqual(["endsAt"]);
+    expect(
+      await rejectedPaths(app, (input) => {
+        input.startsAt = fromNow(app, 2 * DAY);
+        input.endsAt = fromNow(app, DAY);
+      }),
+    ).toEqual(["endsAt"]);
+  });
+
+  it("keeps the duration between 1 hour and 30 days by default", async () => {
+    const app = createTestApp();
+    const ama = await signIn(app);
+    const create = (startsAt: string | undefined, endsAt: string) =>
+      app.http.post("/api/v1/auctions").set(ama.auth).send(auctionInput(app, { startsAt, endsAt }));
+
+    expect(await rejectedPaths(app, (input) => (input.endsAt = fromNow(app, HOUR - 1)))).toEqual(["endsAt"]);
+    expect(await rejectedPaths(app, (input) => (input.endsAt = fromNow(app, 30 * DAY + 1)))).toEqual(["endsAt"]);
+    // Measured from the start, not from now.
+    expect(
+      await rejectedPaths(app, (input) => {
+        input.startsAt = fromNow(app, DAY);
+        input.endsAt = fromNow(app, DAY + 30 * MINUTE);
+      }),
+    ).toEqual(["endsAt"]);
+
+    expect((await create(undefined, fromNow(app, HOUR))).status).toBe(201);
+    expect((await create(undefined, fromNow(app, 30 * DAY))).status).toBe(201);
+    expect((await create(fromNow(app, 10 * DAY), fromNow(app, 40 * DAY))).status).toBe(201);
+  });
+
+  it("takes the duration limits from config", async () => {
+    const app = createTestApp({ env: { AUCTION_MIN_DURATION_MINUTES: "10", AUCTION_MAX_DURATION_DAYS: "2" } });
+    const ama = await signIn(app);
+    const create = (endsAt: string) => app.http.post("/api/v1/auctions").set(ama.auth).send(auctionInput(app, { endsAt }));
+
+    expect((await create(fromNow(app, 10 * MINUTE))).status).toBe(201);
+    const tooLong = await create(fromNow(app, 2 * DAY + 1));
+    expect(tooLong.status).toBe(400);
+    expect(tooLong.body.details).toEqual([
+      { path: "endsAt", message: "Run the Auction for at most 2 days", code: "custom" },
+    ]);
+  });
+});
