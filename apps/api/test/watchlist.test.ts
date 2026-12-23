@@ -284,7 +284,12 @@ const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 
 const notificationsOf = async (app: TestApp, user: Party) =>
-  (await app.http.get("/api/v1/notifications").set((await logInAs(app, user.user)).auth).expect(200)).body.items as Array<{
+  (
+    await app.http
+      .get("/api/v1/notifications")
+      .set((await logInAs(app, user.user)).auth)
+      .expect(200)
+  ).body.items as Array<{
     type: string;
     title: string;
     body: string;

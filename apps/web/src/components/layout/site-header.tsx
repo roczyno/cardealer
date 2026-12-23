@@ -18,6 +18,7 @@ const navItems = [
 const memberNavItems = [
   { to: "/my-auctions", label: "My Auctions" },
   { to: "/my-bids", label: "My Bids" },
+  { to: "/watchlist", label: "Watchlist" },
 ];
 
 /** The main navigation for the current session. */

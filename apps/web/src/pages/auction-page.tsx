@@ -9,6 +9,7 @@ import { AskAboutThisCar } from "@/components/auctions/ask-about-this-car";
 import { AuctionStatusBadge } from "@/components/auctions/auction-status-badge";
 import { BidPanel } from "@/components/auctions/bid-panel";
 import { PhotoGallery } from "@/components/auctions/photo-gallery";
+import { WatchButton } from "@/components/auctions/watch-button";
 import { Alert } from "@/components/ui/alert";
 import { cn } from "@/lib/utils";
 import { useAuctionLive, type AuctionLiveStatus } from "@/realtime/use-auction-live";
@@ -85,16 +86,23 @@ export function AuctionPage() {
           {data.featured && <FeaturedBadge />}
           <LiveIndicator status={live} />
         </div>
-        <h1 className="text-2xl font-bold tracking-tight text-balance sm:text-3xl">{data.title}</h1>
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-          <span>
-            {vehicle.year} {vehicle.make} {vehicle.model}
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <MapPin className="size-3.5" aria-hidden />
-            {data.location.city}, {GHANA_REGIONS[data.location.region].name}
-          </span>
-        </p>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex min-w-0 flex-col gap-2">
+            <h1 className="text-2xl font-bold tracking-tight text-balance sm:text-3xl">{data.title}</h1>
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+              <span>
+                {vehicle.year} {vehicle.make} {vehicle.model}
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <MapPin className="size-3.5" aria-hidden />
+                {data.location.city}, {GHANA_REGIONS[data.location.region].name}
+              </span>
+            </p>
+          </div>
+          <div className="shrink-0">
+            <WatchButton auction={data} />
+          </div>
+        </div>
       </header>
 
       {/* One column on small screens (photos, bidding, the details, then Ask about this car and the Seller); two from lg, the bidding on the right. */}
