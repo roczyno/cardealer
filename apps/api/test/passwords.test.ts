@@ -214,3 +214,105 @@ describe("reset password", () => {
     expect((await reset(app, token)).status).toBe(200);
   });
 });
+
+describe("change password", () => {
+  const change = (app: App, auth: Record<string, string>, body: Record<string, unknown>) =>
+    app.http.post("/api/v1/me/password").set(auth).send(body);
+
+  it("needs the current password, keeps this session and ends every other one", async () => {
+    const app = createTestApp();
+    const laptop = await signIn(app, { email: "ama@example.com" });
+    const phone = await login(app, "ama@example.com", laptop.user.password);
+    const kofi = await signIn(app, { email: "kofi@example.com" });
+    app.outbox.clear();
+
+    const response = await change(app, laptop.auth, { currentPassword: laptop.user.password, newPassword: NEW_PASSWORD });
+
+    expect(response.status).toBe(204);
+    expect((await whoAmI(app, laptop.accessToken)).status).toBe(200);
+    expect((await refresh(app, laptop.refreshToken)).status).toBe(200);
+    expect((await whoAmI(app, phone.body.accessToken)).status).toBe(401);
+    expect((await refresh(app, refreshTokenFrom(phone) ?? "")).status).toBe(401);
+    expect((await whoAmI(app, kofi.accessToken)).status).toBe(200);
+
+    expect((await login(app, "ama@example.com", laptop.user.password)).status).toBe(401);
+    expect((await login(app, "ama@example.com", NEW_PASSWORD)).status).toBe(200);
+    expect(app.outbox.sent.map((email) => [email.to, email.subject])).toEqual([
+      ["ama@example.com", "Your CarDealer password was changed"],
+    ]);
+  });
+
+  it("refuses a wrong current password and changes nothing", async () => {
+    const app = createTestApp();
+    const ama = await signIn(app, { email: "ama@example.com" });
+    const phone = await login(app, "ama@example.com", ama.user.password);
+    app.outbox.clear();
+
+    const response = await change(app, ama.auth, { currentPassword: "not my password", newPassword: NEW_PASSWORD });
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ code: "CURRENT_PASSWORD_INCORRECT", message: expect.any(String) });
+    expect((await whoAmI(app, phone.body.accessToken)).status).toBe(200);
+    expect((await login(app, "ama@example.com", ama.user.password)).status).toBe(200);
+    expect(app.outbox.sent).toEqual([]);
+  });
+
+  it("checks the new password against the policy", async () => {
+    const app = createTestApp();
+    const ama = await signIn(app);
+
+    const response = await change(app, ama.auth, { currentPassword: ama.user.password, newPassword: "short" });
+
+    expect(response.status).toBe(400);
+    expect(response.body.code).toBe("VALIDATION_FAILED");
+    expect((await login(app, ama.user.email, ama.user.password)).status).toBe(200);
+  });
+
+  it("tells a Google-only user they have no password to change", async () => {
+    const app = createTestApp();
+    const kofi = await createUser(app, { email: "kofi@example.com", withPassword: false });
+    const token = await requestReset(app, kofi.email);
+    // Signed in through the reset link; then the password is cleared again to stand in for a Google sign-in.
+    const session = await reset(app, token);
+    await app.deps.db.user.update({ where: { id: kofi.id }, data: { passwordHash: null } });
+
+    const response = await change(app, { Authorization: `Bearer ${session.body.accessToken}` }, {
+      currentPassword: "anything at all",
+      newPassword: NEW_PASSWORD,
+    });
+
+    expect(response.status).toBe(409);
+    expect(response.body.code).toBe("PASSWORD_NOT_SET");
+  });
+
+  it("invalidates reset links sent before the change", async () => {
+    const app = createTestApp();
+    const ama = await signIn(app, { email: "ama@example.com" });
+    const token = await requestReset(app, "ama@example.com");
+
+    await change(app, ama.auth, { currentPassword: ama.user.password, newPassword: NEW_PASSWORD });
+
+    expect((await reset(app, token, "someone else's choice")).body.code).toBe("RESET_TOKEN_SUPERSEDED");
+  });
+
+  it("needs a signed-in user", async () => {
+    const app = createTestApp();
+
+    const response = await change(app, {}, { currentPassword: "whatever it is", newPassword: NEW_PASSWORD });
+
+    expect(response.status).toBe(401);
+    expect(response.body.code).toBe("UNAUTHENTICATED");
+  });
+
+  it("limits attempts per user to 10 in 15 minutes, to slow guessing the current password", async () => {
+    const app = createTestApp();
+    const ama = await signIn(app);
+    const wrong = { currentPassword: "a wrong guess", newPassword: NEW_PASSWORD };
+    for (let attempt = 1; attempt <= 10; attempt++) expect((await change(app, ama.auth, wrong)).status).toBe(400);
+
+    const limited = await change(app, ama.auth, { currentPassword: ama.user.password, newPassword: NEW_PASSWORD });
+
+    expect(limited.status).toBe(429);
+    expect(limited.headers["retry-after"]).toBe(String(15 * 60));
+  });
+});

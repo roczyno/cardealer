@@ -1,15 +1,18 @@
-import { PasswordResetErrorCode } from "@cardealer/contracts";
+import { PasswordErrorCode, PasswordResetErrorCode } from "@cardealer/contracts";
 import type { Dependencies } from "../../container.ts";
 import type { Transaction } from "../../db/client.ts";
 import { emailDelivery } from "../../emails/deliver.ts";
 import { passwordChangedTemplate, passwordResetTemplate, type PasswordChangeKind } from "../../emails/templates.ts";
 import type { SessionRevocationReason, User } from "../../generated/prisma/client.ts";
 import { AppError } from "../../http/errors.ts";
-import { consumeToken, issueToken, type TokenFailure } from "./one-time-tokens.ts";
-import { hashPassword } from "./password.ts";
+import { consumeToken, issueToken, supersedeOutstanding, type TokenFailure } from "./one-time-tokens.ts";
+import { hashPassword, verifyPassword } from "./password.ts";
 import { sessionService } from "./sessions.ts";
 
 export const PASSWORD_RESET_TOKEN_TTL_MS = 30 * 60 * 1000;
+
+const currentPasswordIncorrect = () =>
+  new AppError(400, PasswordErrorCode.CurrentPasswordIncorrect, "Your current password is incorrect.");
 
 const resetFailures: Record<TokenFailure, { code: string; message: string }> = {
   invalid: {
@@ -90,6 +93,32 @@ export function passwordService(deps: Dependencies) {
         },
       });
       return { userId: user.id };
+    },
+
+    /**
+     * Changes the password of a signed-in user who knows their current one. Ends every other session,
+     * keeping `sessionId`, and invalidates outstanding reset links.
+     */
+    async changePassword(options: { userId: string; sessionId: string; currentPassword: string; newPassword: string }) {
+      const { passwordHash } = await db.user.findUniqueOrThrow({ where: { id: options.userId }, select: { passwordHash: true } });
+      if (!passwordHash) {
+        throw new AppError(409, PasswordErrorCode.PasswordNotSet, "Your account doesn't have a password yet. Set one instead.");
+      }
+      if (!(await verifyPassword(options.currentPassword, passwordHash))) throw currentPasswordIncorrect();
+
+      await replacePassword({
+        password: options.newPassword,
+        endSessions: "PASSWORD_CHANGED",
+        keepSessionId: options.sessionId,
+        notice: "changed",
+        claim: async (tx) => {
+          // Refuse if the password changed since it was checked (a concurrent change or reset).
+          const user = await tx.user.findUniqueOrThrow({ where: { id: options.userId }, select: { passwordHash: true } });
+          if (user.passwordHash !== passwordHash) throw currentPasswordIncorrect();
+          await supersedeOutstanding(tx, options.userId, "PASSWORD_RESET", clock.now());
+          return options.userId;
+        },
+      });
     },
   };
 }
