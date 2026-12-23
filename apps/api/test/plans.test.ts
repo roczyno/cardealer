@@ -185,3 +185,74 @@ describe("when a Subscription lapses", () => {
     expect((await create(app, await logInAs(app, ama.user))).body.details).toMatchObject({ plan: "FREE", inUse: 2 });
   });
 });
+
+describe("the Plan catalogue", () => {
+  it("lists each Plan with its Auction limit, and the paid Plans' prices and durations set on the server", async () => {
+    const app = createTestApp();
+
+    const response = await app.http.get("/api/v1/plans");
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      plans: [
+        { plan: "FREE", auctionLimit: 1, price: null, durationDays: null },
+        { plan: "STANDARD", auctionLimit: 5, price: 15_000, durationDays: 30 },
+        { plan: "PREMIUM", auctionLimit: null, price: 40_000, durationDays: 30 },
+      ],
+    });
+  });
+
+  it("takes prices and the duration from config", async () => {
+    const app = createTestApp({
+      env: { PLAN_STANDARD_PRICE_PESEWAS: "20000", PLAN_PREMIUM_PRICE_PESEWAS: "55000", PLAN_DURATION_DAYS: "31" },
+    });
+
+    const { body } = await app.http.get("/api/v1/plans").expect(200);
+
+    expect(body.plans.slice(1)).toEqual([
+      { plan: "STANDARD", auctionLimit: 5, price: 20_000, durationDays: 31 },
+      { plan: "PREMIUM", auctionLimit: null, price: 55_000, durationDays: 31 },
+    ]);
+  });
+});
+
+describe("the Seller's current Plan", () => {
+  it("shows a Free Seller their Plan and how many Auctions they are running against the limit", async () => {
+    const app = createTestApp();
+    const { seller } = await createAuction(app, { status: "SCHEDULED" });
+
+    const response = await app.http.get("/api/v1/me/plan").set(seller.auth);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ plan: "FREE", endsAt: null, auctionLimit: 1, auctionsInUse: 1 });
+  });
+
+  it("shows the paid Plan until its period ends, then Free again", async () => {
+    const app = createTestApp();
+    const ama = await signIn(app);
+    await givenSubscription(app, ama.user, "PREMIUM", { endsAt: new Date("2026-01-01T09:10:00.000Z") });
+    await createMany(app, ama, 2);
+
+    expect((await app.http.get("/api/v1/me/plan").set(ama.auth)).body).toEqual({
+      plan: "PREMIUM",
+      endsAt: "2026-01-01T09:10:00.000Z",
+      auctionLimit: null,
+      auctionsInUse: 2,
+    });
+
+    app.clock.advanceBy(10 * MINUTE);
+    const lapsed = await logInAs(app, ama.user);
+    expect((await app.http.get("/api/v1/me/plan").set(lapsed.auth)).body).toEqual({
+      plan: "FREE",
+      endsAt: null,
+      auctionLimit: 1,
+      auctionsInUse: 2,
+    });
+  });
+
+  it("needs a signed-in user", async () => {
+    const app = createTestApp();
+
+    expect((await app.http.get("/api/v1/me/plan")).status).toBe(401);
+  });
+});

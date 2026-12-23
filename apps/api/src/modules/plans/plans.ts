@@ -1,4 +1,5 @@
-import { PlanErrorCode, type Plan, type PlanLimitReachedDetails } from "@cardealer/contracts";
+import { PlanErrorCode, type Plan, type PlanLimitReachedDetails, type PlanOffer } from "@cardealer/contracts";
+import type { Config } from "../../config.ts";
 import type { Database, Transaction } from "../../db/client.ts";
 import type { Prisma } from "../../generated/prisma/client.ts";
 import { AppError } from "../../http/errors.ts";
@@ -12,30 +13,33 @@ export interface CurrentPlan {
   endsAt: Date | null;
 }
 
+/** Cheapest first. */
+export const PLANS: readonly Plan[] = ["FREE", "STANDARD", "PREMIUM"];
+
 /** How many Auctions a Seller on each Plan may have Scheduled or Active at once; null = unlimited. */
 export const AUCTION_LIMITS: Record<Plan, number | null> = { FREE: 1, STANDARD: 5, PREMIUM: null };
 
-const PLAN_ORDER: Plan[] = ["FREE", "STANDARD", "PREMIUM"];
 const PLAN_NAMES: Record<Plan, string> = { FREE: "Free", STANDARD: "Standard", PREMIUM: "Premium" };
 
 /** Where the web app lets a Seller upgrade. */
 const UPGRADE_PATH = "/billing";
 
-function describeLimit(limit: number | null): string {
-  return limit === null ? "unlimited" : `${limit} at a time`;
+/**
+ * What one purchase of a paid Plan costs (pesewas) and how many days of Subscription it gives, from
+ * config. Checkout (#32) charges exactly this; the client never sends an amount.
+ */
+export function paidPlanTerms(config: Config, plan: PaidPlan): { price: number; durationDays: number } {
+  const price = plan === "STANDARD" ? config.PLAN_STANDARD_PRICE_PESEWAS : config.PLAN_PREMIUM_PRICE_PESEWAS;
+  return { price, durationDays: config.PLAN_DURATION_DAYS };
 }
 
-function limitReached(plan: Plan, limit: number, inUse: number): AppError {
-  const upgradeTo = PLAN_ORDER.filter((other) => {
-    const otherLimit = AUCTION_LIMITS[other];
-    return otherLimit === null || otherLimit > limit;
-  });
-  const options = upgradeTo.map((other) => `${PLAN_NAMES[other]} (${describeLimit(AUCTION_LIMITS[other])})`);
-  const message =
-    `Your ${PLAN_NAMES[plan]} Plan allows ${limit} Scheduled or Active Auction${limit === 1 ? "" : "s"} at a time. ` +
-    `Upgrade to ${options.join(" or ")} on the Billing page to list more.`;
-  const details: PlanLimitReachedDetails = { plan, limit, inUse, upgradeTo, upgradePath: UPGRADE_PATH };
-  return new AppError(403, PlanErrorCode.LimitReached, message, details);
+/** Every Plan as offered, cheapest first. */
+export function planOffers(config: Config): PlanOffer[] {
+  return PLANS.map((plan) => ({
+    plan,
+    auctionLimit: AUCTION_LIMITS[plan],
+    ...(plan === "FREE" ? { price: null, durationDays: null } : paidPlanTerms(config, plan)),
+  }));
 }
 
 /**
@@ -61,6 +65,28 @@ export async function currentPlan(db: Database | Transaction, userId: string, no
   return subscription ? { plan: subscription.plan, endsAt: subscription.endsAt } : { plan: "FREE", endsAt: null };
 }
 
+/** How many of the Seller's Auctions are Scheduled or Active at `now`: what the Plan limit counts. */
+export function auctionsInUse(db: Database | Transaction, sellerId: string, now: Date): Promise<number> {
+  return db.auction.count({ where: { sellerId, status: { in: ["SCHEDULED", "ACTIVE"] }, endsAt: { gt: now } } });
+}
+
+function describeLimit(limit: number | null): string {
+  return limit === null ? "unlimited" : `${limit} at a time`;
+}
+
+function limitReached(plan: Plan, limit: number, inUse: number): AppError {
+  const upgradeTo = PLANS.filter((other) => {
+    const otherLimit = AUCTION_LIMITS[other];
+    return otherLimit === null || otherLimit > limit;
+  });
+  const options = upgradeTo.map((other) => `${PLAN_NAMES[other]} (${describeLimit(AUCTION_LIMITS[other])})`);
+  const message =
+    `Your ${PLAN_NAMES[plan]} Plan allows ${limit} Scheduled or Active Auction${limit === 1 ? "" : "s"} at a time. ` +
+    `Upgrade to ${options.join(" or ")} on the Billing page to list more.`;
+  const details: PlanLimitReachedDetails = { plan, limit, inUse, upgradeTo, upgradePath: UPGRADE_PATH };
+  return new AppError(403, PlanErrorCode.LimitReached, message, details);
+}
+
 /**
  * Throws PLAN_LIMIT_REACHED unless the Seller may add one more Scheduled or Active Auction at `now`.
  * Call inside the transaction that inserts the Auction: it locks the Seller's row, so two concurrent
@@ -71,8 +97,6 @@ export async function assertCanAddAuction(tx: Transaction, sellerId: string, now
   const { plan } = await currentPlan(tx, sellerId, now);
   const limit = AUCTION_LIMITS[plan];
   if (limit === null) return;
-  const inUse = await tx.auction.count({
-    where: { sellerId, status: { in: ["SCHEDULED", "ACTIVE"] }, endsAt: { gt: now } },
-  });
+  const inUse = await auctionsInUse(tx, sellerId, now);
   if (inUse >= limit) throw limitReached(plan, limit, inUse);
 }

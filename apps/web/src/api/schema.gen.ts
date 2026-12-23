@@ -263,6 +263,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the Plans
+         * @description Public. Each Plan's Auction limit, and the paid Plans' prices and durations, all set on the server. Bidding is free on every Plan.
+         */
+        get: operations["listPlans"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get your current Plan
+         * @description Your Plan at the server's current time (a Subscription lapses at its end time, back to Free) and how many of your Auctions are Scheduled or Active against its limit. After a lapse you can be over the limit: existing Auctions run to their end, and new ones are refused until you are under it.
+         */
+        get: operations["getMyPlan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -567,6 +607,41 @@ export interface components {
             conditionNotes?: string | null;
             description: string;
             vin?: string | "" | null;
+        };
+        PlanCatalogue: {
+            /** @description Free, Standard, Premium, in that order */
+            plans: components["schemas"]["PlanOffer"][];
+        };
+        PlanOffer: {
+            plan: components["schemas"]["Plan"];
+            /** @description How many of the Seller's Auctions can be Scheduled or Active at once; null = unlimited */
+            auctionLimit: number | null;
+            /**
+             * @description Price of one purchase in pesewas, set on the server; null for Free
+             * @example 15000
+             */
+            price: number | null;
+            /**
+             * @description Days of Subscription one purchase gives; null for Free
+             * @example 30
+             */
+            durationDays: number | null;
+        };
+        MyPlan: {
+            /**
+             * @description FREE unless a Subscription's paid period is running now
+             * @enum {string}
+             */
+            plan: "FREE" | "STANDARD" | "PREMIUM";
+            /**
+             * Format: date-time
+             * @description When the paid period ends (the Plan lapses); null on Free
+             */
+            endsAt: string | null;
+            /** @description How many of the Seller's Auctions can be Scheduled or Active at once; null = unlimited */
+            auctionLimit: number | null;
+            /** @description The user's Scheduled and Active Auctions */
+            auctionsInUse: number;
         };
     };
     responses: never;
@@ -1163,6 +1238,55 @@ export interface operations {
             };
             /** @description AUCTION_HAS_BIDS or AUCTION_CLOSED */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listPlans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Plans */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanCatalogue"];
+                };
+            };
+        };
+    };
+    getMyPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Your Plan */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyPlan"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

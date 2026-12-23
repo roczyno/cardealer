@@ -898,6 +898,102 @@
           "bodyType",
           "description"
         ]
+      },
+      "PlanCatalogue": {
+        "type": "object",
+        "properties": {
+          "plans": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanOffer"
+            },
+            "description": "Free, Standard, Premium, in that order"
+          }
+        },
+        "required": [
+          "plans"
+        ]
+      },
+      "PlanOffer": {
+        "type": "object",
+        "properties": {
+          "plan": {
+            "$ref": "#/components/schemas/Plan"
+          },
+          "auctionLimit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "description": "How many of the Seller's Auctions can be Scheduled or Active at once; null = unlimited"
+          },
+          "price": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "description": "Price of one purchase in pesewas, set on the server; null for Free",
+            "example": 15000
+          },
+          "durationDays": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "description": "Days of Subscription one purchase gives; null for Free",
+            "example": 30
+          }
+        },
+        "required": [
+          "plan",
+          "auctionLimit",
+          "price",
+          "durationDays"
+        ]
+      },
+      "MyPlan": {
+        "type": "object",
+        "properties": {
+          "plan": {
+            "type": "string",
+            "enum": [
+              "FREE",
+              "STANDARD",
+              "PREMIUM"
+            ],
+            "description": "FREE unless a Subscription's paid period is running now"
+          },
+          "endsAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the paid period ends (the Plan lapses); null on Free"
+          },
+          "auctionLimit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "description": "How many of the Seller's Auctions can be Scheduled or Active at once; null = unlimited"
+          },
+          "auctionsInUse": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The user's Scheduled and Active Auctions"
+          }
+        },
+        "required": [
+          "plan",
+          "endsAt",
+          "auctionLimit",
+          "auctionsInUse"
+        ]
       }
     },
     "parameters": {}
@@ -1696,6 +1792,65 @@
           },
           "409": {
             "description": "AUCTION_HAS_BIDS or AUCTION_CLOSED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/plans": {
+      "get": {
+        "operationId": "listPlans",
+        "tags": [
+          "Plans"
+        ],
+        "summary": "List the Plans",
+        "description": "Public. Each Plan's Auction limit, and the paid Plans' prices and durations, all set on the server. Bidding is free on every Plan.",
+        "responses": {
+          "200": {
+            "description": "The Plans",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanCatalogue"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/plan": {
+      "get": {
+        "operationId": "getMyPlan",
+        "tags": [
+          "Plans"
+        ],
+        "summary": "Get your current Plan",
+        "description": "Your Plan at the server's current time (a Subscription lapses at its end time, back to Free) and how many of your Auctions are Scheduled or Active against its limit. After a lapse you can be over the limit: existing Auctions run to their end, and new ones are refused until you are under it.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Your Plan",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyPlan"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
             "content": {
               "application/json": {
                 "schema": {
