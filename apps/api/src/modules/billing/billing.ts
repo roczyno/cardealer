@@ -177,17 +177,26 @@ export function billingService(deps: Dependencies) {
 
   /**
    * Settles a Payment from what Paystack reports, at most once: "success" with the expected amount and
-   * currency applies the Plan; a mismatch or "failed" marks it FAILED; anything else leaves it PENDING.
+   * currency applies the Plan (even after an earlier decline marked it FAILED); a mismatch or "failed"
+   * marks a PENDING one FAILED; anything else changes nothing.
    * Returns the Payment as it stands, or null if the reference is not ours.
    */
   async function settle(transaction: ProviderTransaction): Promise<Payment | null> {
     const now = clock.now();
+    const matches = (payment: Payment) =>
+      transaction.amount === payment.amount && transaction.currency === payment.currency;
     const outcome = await db.$transaction(async (tx) => {
       const [locked] = await tx.$queryRaw<Array<{ id: string }>>`
         SELECT id FROM payments WHERE reference = ${transaction.reference} FOR UPDATE`;
       if (!locked) return null;
-      const payment = await tx.payment.findUniqueOrThrow({ where: { id: locked.id } });
-      if (payment.status !== "PENDING") return { payment, applied: null };
+      const payment = await tx.payment.findUniqueOrThrow({ where: { id: locked.id }, include: { user: true } });
+      if (payment.status === "SUCCEEDED") return { payment, applied: null };
+      if (payment.status === "FAILED") {
+        // The payer may retry a declined charge on the same checkout: Paystack's success still buys the
+        // Plan. Nothing else reopens a Failed Payment, and a deleted account's checkout stays cancelled.
+        const retriedAndPaid = transaction.status === "success" && matches(payment) && payment.user.deletedAt === null;
+        if (!retriedAndPaid) return { payment, applied: null };
+      }
 
       if (transaction.status === "failed") {
         const failed = await tx.payment.update({
@@ -198,7 +207,7 @@ export function billingService(deps: Dependencies) {
       }
       if (transaction.status !== "success") return { payment, applied: null };
 
-      if (transaction.amount !== payment.amount || transaction.currency !== payment.currency) {
+      if (!matches(payment)) {
         logger.error(
           {
             reference: payment.reference,
@@ -234,6 +243,7 @@ export function billingService(deps: Dependencies) {
         where: { id: payment.id },
         data: {
           status: "SUCCEEDED",
+          failureReason: null,
           paidAt: transaction.paidAt ?? now,
           channel: transaction.channel,
           periodStartsAt: bought.periodStartsAt,
@@ -287,12 +297,12 @@ export function billingService(deps: Dependencies) {
   }
 
   /**
-   * The fallback for a late webhook: asks Paystack for the user's PENDING Payment and settles it the
-   * same way. A Payment that is no longer PENDING is returned as it is.
+   * The fallback for a late webhook: asks Paystack about the user's unpaid Payment (Pending, or Failed and
+   * perhaps retried since) and settles it the same way. A Paid one is returned as it is.
    */
   async function verify(userId: string, reference: string): Promise<PaymentView> {
     const payment = await ownPayment(userId, reference);
-    if (payment.status !== "PENDING") return toPaymentView(payment);
+    if (payment.status === "SUCCEEDED") return toPaymentView(payment);
     let transaction: ProviderTransaction | null;
     try {
       transaction = await gateway.fetchTransaction(reference);

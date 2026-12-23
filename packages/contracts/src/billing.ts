@@ -44,7 +44,8 @@ export const PaymentStatusSchema = z.enum(["PENDING", "SUCCEEDED", "FAILED"]).me
   id: "PaymentStatus",
   description:
     "PENDING: waiting for Paystack. SUCCEEDED: paid and verified; the Plan was applied. FAILED: not paid, or " +
-    "Paystack's amount or currency did not match (no Plan applied).",
+    "Paystack's amount or currency did not match (no Plan applied). A declined Payment the payer then retries on " +
+    "the same checkout still becomes SUCCEEDED when Paystack confirms it.",
 });
 export type PaymentStatus = z.infer<typeof PaymentStatusSchema>;
 
@@ -133,10 +134,11 @@ export function registerBillingPaths(registry: OpenAPIRegistry) {
     path: "/api/v1/billing/payments/{reference}/verify",
     operationId: "verifyPayment",
     tags: ["Billing"],
-    summary: "Ask Paystack about a pending Payment",
+    summary: "Ask Paystack about an unpaid Payment",
     description:
       "The fallback for a late webhook: the server asks Paystack for the transaction and applies it exactly as the " +
-      "webhook would (same checks, applied once). Nothing the client sends decides the outcome.",
+      "webhook would (same checks, applied once). A FAILED Payment is asked about again, in case the payer retried " +
+        "it. Nothing the client sends decides the outcome.",
     security: bearerSecurity,
     request: { params: PaymentReferenceParamsSchema },
     responses: {
@@ -156,7 +158,8 @@ export function registerBillingPaths(registry: OpenAPIRegistry) {
     description:
       "Called by Paystack, not by the web app. The body must be signed: `x-paystack-signature` is the hex HMAC " +
       "SHA-512 of the raw body with the Paystack secret key. `charge.success` applies the Payment once per " +
-      "reference, only if its amount and currency match; a mismatch marks the Payment FAILED. Other events are " +
+      "reference, only if its amount and currency match (also after a decline marked it FAILED); a mismatch marks a " +
+      "PENDING Payment FAILED. Other events are " +
       "acknowledged and ignored.",
     request: {
       headers: z.object({ "x-paystack-signature": z.string().meta({ description: "Hex HMAC SHA-512 of the raw body" }) }),

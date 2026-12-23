@@ -642,8 +642,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Ask Paystack about a pending Payment
-         * @description The fallback for a late webhook: the server asks Paystack for the transaction and applies it exactly as the webhook would (same checks, applied once). Nothing the client sends decides the outcome.
+         * Ask Paystack about an unpaid Payment
+         * @description The fallback for a late webhook: the server asks Paystack for the transaction and applies it exactly as the webhook would (same checks, applied once). A FAILED Payment is asked about again, in case the payer retried it. Nothing the client sends decides the outcome.
          */
         post: operations["verifyPayment"];
         delete?: never;
@@ -663,7 +663,7 @@ export interface paths {
         put?: never;
         /**
          * Paystack webhook
-         * @description Called by Paystack, not by the web app. The body must be signed: `x-paystack-signature` is the hex HMAC SHA-512 of the raw body with the Paystack secret key. `charge.success` applies the Payment once per reference, only if its amount and currency match; a mismatch marks the Payment FAILED. Other events are acknowledged and ignored.
+         * @description Called by Paystack, not by the web app. The body must be signed: `x-paystack-signature` is the hex HMAC SHA-512 of the raw body with the Paystack secret key. `charge.success` applies the Payment once per reference, only if its amount and currency match (also after a decline marked it FAILED); a mismatch marks a PENDING Payment FAILED. Other events are acknowledged and ignored.
          */
         post: operations["paystackWebhook"];
         delete?: never;
@@ -2256,7 +2256,7 @@ export interface components {
             periodEndsAt: string | null;
         };
         /**
-         * @description PENDING: waiting for Paystack. SUCCEEDED: paid and verified; the Plan was applied. FAILED: not paid, or Paystack's amount or currency did not match (no Plan applied).
+         * @description PENDING: waiting for Paystack. SUCCEEDED: paid and verified; the Plan was applied. FAILED: not paid, or Paystack's amount or currency did not match (no Plan applied). A declined Payment the payer then retries on the same checkout still becomes SUCCEEDED when Paystack confirms it.
          * @enum {string}
          */
         PaymentStatus: "PENDING" | "SUCCEEDED" | "FAILED";
