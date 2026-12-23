@@ -13,3 +13,8 @@ export function createDatabaseClient(url: string): Database {
 export function isUniqueViolation(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
 }
+
+/** Whether `error` is a foreign-key violation (Prisma P2003), e.g. deleting a row others still point at. */
+export function isForeignKeyViolation(error: unknown): boolean {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003";
+}

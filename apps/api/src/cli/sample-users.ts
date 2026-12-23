@@ -82,12 +82,12 @@ export async function seedSampleUsers({ db, clock, config, print }: CommandConte
     const existing = await db.user.findUnique({ where: { email: sample.email }, select: { id: true } });
     const user = await db.user.upsert({ where: { email: sample.email }, create: { email: sample.email, ...state, createdAt: now }, update: state });
     // The sample user's links are exactly its sample Google account (if any).
-    await db.externalIdentity.deleteMany({ where: { userId: user.id, NOT: { providerUserId: sample.googleSubject ?? "" } } });
+    await db.externalIdentity.deleteMany({ where: { userId: user.id, NOT: { subject: sample.googleSubject ?? "" } } });
     if (sample.googleSubject) {
       const link = { userId: user.id, email: sample.email };
       await db.externalIdentity.upsert({
-        where: { provider_providerUserId: { provider: "GOOGLE", providerUserId: sample.googleSubject } },
-        create: { provider: "GOOGLE", providerUserId: sample.googleSubject, ...link, createdAt: now, lastUsedAt: now },
+        where: { method_subject: { method: "GOOGLE", subject: sample.googleSubject } },
+        create: { method: "GOOGLE", subject: sample.googleSubject, ...link, createdAt: now, lastUsedAt: now },
         update: link,
       });
     }

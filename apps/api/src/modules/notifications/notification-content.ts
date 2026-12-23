@@ -1,4 +1,4 @@
-import type { NotificationType } from "@cardealer/contracts";
+import { formatMoney, type NotificationType } from "@cardealer/contracts";
 import { AUCTION_LIMITS, PLAN_NAMES, type PaidPlan } from "../plans/plans.ts";
 
 // What each notification says. Notifications are rendered once, when created (and again when a
@@ -6,9 +6,8 @@ import { AUCTION_LIMITS, PLAN_NAMES, type PaidPlan } from "../plans/plans.ts";
 
 const MINUTE = 60 * 1000;
 
-const ghs = new Intl.NumberFormat("en-GH", { style: "currency", currency: "GHS" });
 /** Pesewas as "GH₵51,000.00". */
-const money = (pesewas: number) => ghs.format(pesewas / 100);
+const money = (pesewas: number) => formatMoney(pesewas);
 
 /** A date as Ghana (UTC) reads it, e.g. "31 January 2026 at 09:00". */
 const dateTime = (date: Date) =>
@@ -43,9 +42,9 @@ export type SaleChange =
  */
 export type NotificationEvent =
   | { type: "OUTBID"; userId: string; auction: NotifiedAuction; currentBid: number; buyNow: boolean }
-  /** #29 Watchlist: an Auction on the user's Watchlist ends in 1 hour. At most once per Auction per user. */
+  /** Watchlist: an Auction on the user's Watchlist ends in 1 hour. At most once per Auction per user. */
   | { type: "WATCHED_AUCTION_ENDING"; userId: string; auction: NotifiedAuction }
-  /** #29 Watchlist: an Auction on the user's Watchlist closed. At most once per Auction per user. */
+  /** Watchlist: an Auction on the user's Watchlist closed. At most once per Auction per user. */
   | {
       type: "WATCHED_AUCTION_CLOSED";
       userId: string;
@@ -55,8 +54,8 @@ export type NotificationEvent =
       currentBid: number | null;
     }
   | { type: "AUCTION_WON"; userId: string; auction: NotifiedAuction; saleId: string; amount: number }
-  | { type: "AUCTION_ENDED"; userId: string; auction: NotifiedAuction; outcome: "SOLD"; saleId: string; amount: number }
-  | { type: "AUCTION_ENDED"; userId: string; auction: NotifiedAuction; outcome: "UNSOLD" }
+  | { type: "AUCTION_CLOSED"; userId: string; auction: NotifiedAuction; outcome: "SOLD"; saleId: string; amount: number }
+  | { type: "AUCTION_CLOSED"; userId: string; auction: NotifiedAuction; outcome: "UNSOLD" }
   | {
       type: "NEW_MESSAGE";
       userId: string;
@@ -67,7 +66,7 @@ export type NotificationEvent =
       body: string;
     }
   | { type: "SALE_UPDATE"; userId: string; sale: NotifiedSale; change: SaleChange }
-  /** Someone rated the user (#30, from the Rating hook). At most once per Rating. */
+  /** Someone rated the user (from the Rating hook). At most once per Rating. */
   | {
       type: "RATING_RECEIVED";
       userId: string;
@@ -94,9 +93,9 @@ export type NotificationEvent =
       /** The Current Bid after voiding, in pesewas; null when no valid Bid is left. */
       currentBid: number | null;
     }
-  /** #32: the user's paid Plan ends within 3 days. At most once per paid period. */
+  /** The user's paid Plan ends within 3 days. At most once per paid period. */
   | { type: "PLAN_EXPIRING"; userId: string; plan: PaidPlan; endsAt: Date }
-  /** #32: the user's paid Plan ended (back on Free). At most once per paid period. */
+  /** The user's paid Plan ended (back on Free). At most once per paid period. */
   | { type: "PLAN_LAPSED"; userId: string; plan: PaidPlan; endedAt: Date };
 
 export interface RenderedNotification {
@@ -163,7 +162,7 @@ export function renderNotification(event: NotificationEvent, count = 1): Rendere
         link: `/sales/${event.saleId}`,
         dedupeKey: `won:${event.auction.id}`,
       };
-    case "AUCTION_ENDED":
+    case "AUCTION_CLOSED":
       return event.outcome === "SOLD"
         ? {
             title: `Your ${event.auction.title} sold`,
@@ -292,7 +291,7 @@ export const emailActionLabel: Record<NotificationType, string> = {
   WATCHED_AUCTION_ENDING: "View the Auction",
   WATCHED_AUCTION_CLOSED: "View the Auction",
   AUCTION_WON: "Open the Sale",
-  AUCTION_ENDED: "Open in CarDealer",
+  AUCTION_CLOSED: "Open in CarDealer",
   NEW_MESSAGE: "Read and reply",
   SALE_UPDATE: "Open the Sale",
   RATING_RECEIVED: "Open in CarDealer",

@@ -7,7 +7,7 @@ import type { Dependencies } from "../../container.ts";
 import { AppError } from "../../http/errors.ts";
 import { aiPlatform, image, instructions, userWritten } from "../ai/ai.ts";
 import { authGuards, currentUser } from "../auth/authenticate.ts";
-import { removeOrphanedPhotosJob } from "../photos/orphaned-photos.ts";
+import { removeOrphanedPhotos } from "../photos/orphaned-photos.ts";
 import { realtimeTransaction } from "../../realtime/realtime-transaction.ts";
 
 const ProbeBody = z.object({ name: z.string() });
@@ -121,9 +121,9 @@ export function testingRoutes(deps: Dependencies): Router {
   router.get("/auth/verified", auth.requireVerified, (req, res) => void res.json(currentUser(req)));
   router.get("/auth/admin", auth.requireAdmin, (req, res) => void res.json(currentUser(req)));
 
-  // Scheduled jobs, run on demand so tests can drive them over the clock (pg-boss schedules them, #22).
+  // Scheduled jobs, run on demand so tests can drive them over the clock (pg-boss schedules them).
   router.post("/jobs/remove-orphaned-photos", async (_req, res) => {
-    res.json(await removeOrphanedPhotosJob.run(deps));
+    res.json(await removeOrphanedPhotos(deps));
   });
 
   /**

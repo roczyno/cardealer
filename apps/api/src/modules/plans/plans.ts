@@ -3,6 +3,7 @@ import type { Config } from "../../config.ts";
 import type { Database, Transaction } from "../../db/client.ts";
 import type { Prisma, Subscription } from "../../generated/prisma/client.ts";
 import { AppError } from "../../http/errors.ts";
+import { lockUser } from "../../db/locks.ts";
 
 /** A Plan that is bought through a Subscription. */
 export type PaidPlan = Exclude<Plan, "FREE">;
@@ -29,7 +30,7 @@ export const UPGRADE_PATH = "/billing";
 
 /**
  * What one purchase of a paid Plan costs (pesewas) and how many days of Subscription it gives, from
- * config. Checkout (#32) charges exactly this; the client never sends an amount.
+ * config. Checkout charges exactly this; the client never sends an amount.
  */
 export function paidPlanTerms(config: Config, plan: PaidPlan): { price: number; durationDays: number } {
   const price = plan === "STANDARD" ? config.PLAN_STANDARD_PRICE_PESEWAS : config.PLAN_PREMIUM_PRICE_PESEWAS;
@@ -48,7 +49,7 @@ export function planOffers(config: Config): PlanOffer[] {
 /**
  * Prisma filter for a Subscription that puts its user on `plan` at `now`: its paid period has started
  * and not yet ended. Lapse is read from the clock, so nothing needs to run when a Subscription ends.
- * E.g. Featured (#33): `seller: { subscription: { is: onPlanAt("PREMIUM", now) } }`.
+ * E.g. Featured: `seller: { subscription: { is: onPlanAt("PREMIUM", now) } }`.
  */
 export function onPlanAt(plan: PaidPlan, now: Date): Prisma.SubscriptionWhereInput {
   return { plan, ...inEffectAt(now) };
@@ -108,7 +109,7 @@ function limitReached(plan: Plan, limit: number, inUse: number): AppError {
  * creations by one Seller can't both slip under the limit.
  */
 export async function assertCanAddAuction(tx: Transaction, sellerId: string, now: Date): Promise<void> {
-  await tx.$queryRaw`SELECT 1 FROM users WHERE id = ${sellerId}::uuid FOR UPDATE`;
+  await lockUser(tx, sellerId);
   const { plan } = await currentPlan(tx, sellerId, now);
   const limit = AUCTION_LIMITS[plan];
   if (limit === null) return;

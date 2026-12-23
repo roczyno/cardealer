@@ -121,7 +121,7 @@ _Avoid_: Subscription tier, package
 A Seller's paid period on a Plan other than Free, starting from a verified payment. It **lapses** when the period ends: the Seller is back on Free, their existing Auctions run to their end, and only new ones are held to the Free limit.
 
 **Payment**:
-One purchase of a paid Plan through Paystack, for the price set on the server. It is **Pending** until Paystack's signed webhook (or the server's own verify call) settles it as **Paid** or **Failed**; only a Paid one creates, renews or upgrades the Subscription, once. A Paid Payment is also its receipt.
+One purchase of a paid Plan through Paystack, for the price set on the server. It is **Pending** until Paystack's signed webhook (or the server's own verify call) settles it as **Paid** or **Failed**; only a Paid one creates, renews or upgrades the Subscription, once. A Failed Payment the payer retries on the same checkout still becomes Paid when Paystack confirms the charge (unless the account was deleted). A Paid Payment is also its receipt.
 _Avoid_: Order, transaction (Paystack's word for its side of it)
 
 **Renewal**:
@@ -147,6 +147,10 @@ _Avoid_: Removed user, former user, anonymous
 **Conversation**:
 A private message thread about one Auction between its Seller and one other user.
 _Avoid_: Chat, thread, DM
+
+**Enquirer**:
+The user other than the Seller in a Conversation: whoever asked the Seller about the Auction, or its Winner once a Sale opens the Conversation.
+_Avoid_: Buyer, customer
 
 **Watchlist**:
 The set of Auctions a user has chosen to follow, so they are notified as each one nears its end and closes.

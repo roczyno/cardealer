@@ -18,8 +18,8 @@ export interface JobDefinition<T extends JobData = JobData> {
 
 /**
  * Background jobs (ADR-0005): pg-boss in production, an in-memory queue driven by the test clock in
- * tests. Modules declare their jobs as `JobDefinition`s, listed in `src/jobs.ts`; anything may `send`.
- * See notes/jobs.md.
+ * tests. Each module declares its jobs as `JobDefinition`s returned by a `<module>Jobs(deps)` function,
+ * listed in `src/jobs.ts`; anything may `send`. See README.md, "Development > API conventions".
  */
 export interface JobQueue {
   /** Declares a job. Call before `start`; each name once. */

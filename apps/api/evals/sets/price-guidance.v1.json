@@ -28,14 +28,14 @@
           "mileageKm": 70000,
           "priceGhs": 72000,
           "closedDaysAgo": 40,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         },
         {
           "year": 2020,
           "mileageKm": 100000,
           "priceGhs": 80000,
           "closedDaysAgo": 95,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         },
         {
           "year": 2018,
@@ -79,70 +79,70 @@
           "mileageKm": 98000,
           "priceGhs": 70000,
           "closedDaysAgo": 10,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         },
         {
           "year": 2016,
           "mileageKm": 90000,
           "priceGhs": 74000,
           "closedDaysAgo": 25,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         },
         {
           "year": 2017,
           "mileageKm": 101000,
           "priceGhs": 77000,
           "closedDaysAgo": 33,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         },
         {
           "year": 2017,
           "mileageKm": 88000,
           "priceGhs": 79000,
           "closedDaysAgo": 48,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         },
         {
           "year": 2018,
           "mileageKm": 95000,
           "priceGhs": 82000,
           "closedDaysAgo": 60,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         },
         {
           "year": 2019,
           "mileageKm": 110000,
           "priceGhs": 86000,
           "closedDaysAgo": 75,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         },
         {
           "year": 2016,
           "mileageKm": 118000,
           "priceGhs": 71000,
           "closedDaysAgo": 120,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         },
         {
           "year": 2017,
           "mileageKm": 76000,
           "priceGhs": 80000,
           "closedDaysAgo": 150,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         },
         {
           "year": 2018,
           "mileageKm": 99000,
           "priceGhs": 81000,
           "closedDaysAgo": 200,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         },
         {
           "year": 2015,
           "mileageKm": 85000,
           "priceGhs": 73000,
           "closedDaysAgo": 300,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         }
       ],
       "expected": {
@@ -178,42 +178,42 @@
           "mileageKm": 130000,
           "priceGhs": 48000,
           "closedDaysAgo": 15,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         },
         {
           "year": 2016,
           "mileageKm": 110000,
           "priceGhs": 53000,
           "closedDaysAgo": 40,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         },
         {
           "year": 2017,
           "mileageKm": 125000,
           "priceGhs": 58000,
           "closedDaysAgo": 70,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         },
         {
           "year": 2016,
           "mileageKm": 140000,
           "priceGhs": 50000,
           "closedDaysAgo": 100,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         },
         {
           "year": 2018,
           "mileageKm": 100000,
           "priceGhs": 57000,
           "closedDaysAgo": 160,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         },
         {
           "year": 2014,
           "mileageKm": 95000,
           "priceGhs": 49000,
           "closedDaysAgo": 220,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         }
       ],
       "expected": {
@@ -253,35 +253,35 @@
           "mileageKm": 190000,
           "priceGhs": 150000,
           "closedDaysAgo": 20,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         },
         {
           "year": 2015,
           "mileageKm": 170000,
           "priceGhs": 162000,
           "closedDaysAgo": 55,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         },
         {
           "year": 2016,
           "mileageKm": 160000,
           "priceGhs": 175000,
           "closedDaysAgo": 80,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         },
         {
           "year": 2015,
           "mileageKm": 200000,
           "priceGhs": 158000,
           "closedDaysAgo": 130,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         },
         {
           "year": 2017,
           "mileageKm": 150000,
           "priceGhs": 170000,
           "closedDaysAgo": 210,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         }
       ],
       "expected": {
@@ -317,7 +317,7 @@
           "mileageKm": 130000,
           "priceGhs": 98000,
           "closedDaysAgo": 60,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         }
       ],
       "expected": {
@@ -415,28 +415,28 @@
           "mileageKm": 150000,
           "priceGhs": 85000,
           "closedDaysAgo": 30,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         },
         {
           "year": 2013,
           "mileageKm": 170000,
           "priceGhs": 92000,
           "closedDaysAgo": 90,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         },
         {
           "year": 2014,
           "mileageKm": 140000,
           "priceGhs": 100000,
           "closedDaysAgo": 150,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         },
         {
           "year": 2013,
           "mileageKm": 180000,
           "priceGhs": 88000,
           "closedDaysAgo": 250,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         }
       ],
       "expected": {
@@ -474,35 +474,35 @@
           "mileageKm": 75000,
           "priceGhs": 74000,
           "closedDaysAgo": 12,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         },
         {
           "year": 2018,
           "mileageKm": 85000,
           "priceGhs": 78000,
           "closedDaysAgo": 45,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         },
         {
           "year": 2019,
           "mileageKm": 90000,
           "priceGhs": 82000,
           "closedDaysAgo": 80,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         },
         {
           "year": 2018,
           "mileageKm": 70000,
           "priceGhs": 79000,
           "closedDaysAgo": 140,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         },
         {
           "year": 2016,
           "mileageKm": 95000,
           "priceGhs": 75000,
           "closedDaysAgo": 250,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         }
       ],
       "expected": {
@@ -540,42 +540,42 @@
           "mileageKm": 110000,
           "priceGhs": 38000,
           "closedDaysAgo": 20,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         },
         {
           "year": 2011,
           "mileageKm": 125000,
           "priceGhs": 41000,
           "closedDaysAgo": 50,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         },
         {
           "year": 2012,
           "mileageKm": 130000,
           "priceGhs": 45000,
           "closedDaysAgo": 90,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         },
         {
           "year": 2011,
           "mileageKm": 100000,
           "priceGhs": 43000,
           "closedDaysAgo": 120,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         },
         {
           "year": 2013,
           "mileageKm": 140000,
           "priceGhs": 44000,
           "closedDaysAgo": 200,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         },
         {
           "year": 2009,
           "mileageKm": 115000,
           "priceGhs": 39000,
           "closedDaysAgo": 300,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         }
       ],
       "expected": {
@@ -612,84 +612,84 @@
           "mileageKm": 65000,
           "priceGhs": 182000,
           "closedDaysAgo": 5,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         },
         {
           "year": 2019,
           "mileageKm": 55000,
           "priceGhs": 195000,
           "closedDaysAgo": 15,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         },
         {
           "year": 2020,
           "mileageKm": 70000,
           "priceGhs": 208000,
           "closedDaysAgo": 25,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         },
         {
           "year": 2019,
           "mileageKm": 62000,
           "priceGhs": 196000,
           "closedDaysAgo": 35,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         },
         {
           "year": 2017,
           "mileageKm": 50000,
           "priceGhs": 180000,
           "closedDaysAgo": 50,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         },
         {
           "year": 2021,
           "mileageKm": 45000,
           "priceGhs": 210000,
           "closedDaysAgo": 65,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         },
         {
           "year": 2019,
           "mileageKm": 75000,
           "priceGhs": 190000,
           "closedDaysAgo": 80,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         },
         {
           "year": 2018,
           "mileageKm": 58000,
           "priceGhs": 188000,
           "closedDaysAgo": 100,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         },
         {
           "year": 2020,
           "mileageKm": 48000,
           "priceGhs": 205000,
           "closedDaysAgo": 130,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         },
         {
           "year": 2019,
           "mileageKm": 66000,
           "priceGhs": 193000,
           "closedDaysAgo": 170,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         },
         {
           "year": 2018,
           "mileageKm": 79000,
           "priceGhs": 184000,
           "closedDaysAgo": 220,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         },
         {
           "year": 2020,
           "mileageKm": 41000,
           "priceGhs": 207000,
           "closedDaysAgo": 300,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         }
       ],
       "expected": {
@@ -756,14 +756,14 @@
           "mileageKm": 100000,
           "priceGhs": 45000,
           "closedDaysAgo": 30,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         },
         {
           "year": 2015,
           "mileageKm": 120000,
           "priceGhs": 47000,
           "closedDaysAgo": 60,
-          "closeReason": "ENDED"
+          "closeReason": "END_TIME_PASSED"
         },
         {
           "year": 2014,

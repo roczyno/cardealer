@@ -10,7 +10,7 @@ import { bearerSecurity, protectedResponses, verifiedOnlyResponses } from "./ses
 // Messages are sent through REST and pushed live to the `conversation:<id>` room (see realtime.ts).
 
 /** The caller's side of a Conversation: the Auction's Seller, or the other user (who asked, or won). */
-export const ConversationRoleSchema = z.enum(["SELLER", "BUYER"]).meta({ id: "ConversationRole" });
+export const ConversationRoleSchema = z.enum(["SELLER", "ENQUIRER"]).meta({ id: "ConversationRole" });
 export type ConversationRole = z.infer<typeof ConversationRoleSchema>;
 
 export const ConversationAuctionSchema = AuctionSummarySchema.pick({ id: true, title: true, vehicle: true, coverPhoto: true }).meta({
@@ -50,7 +50,7 @@ export const ConversationSchema = z
     auction: ConversationAuctionSchema,
     role: ConversationRoleSchema.meta({ description: "The caller's side" }),
     seller: ParticipantSchema,
-    buyer: ParticipantSchema,
+    enquirer: ParticipantSchema,
     otherParty: PublicUserSchema.meta({ description: "The participant who is not the caller" }),
     unreadCount: z.number().int().min(0).meta({ description: "Messages the caller has not read (never their own)" }),
     lastMessage: MessageSchema.nullable().meta({ description: "The latest message; null before the first" }),

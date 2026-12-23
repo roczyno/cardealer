@@ -23,14 +23,14 @@ export const accountRateLimits = {
 } satisfies Record<string, RateLimitRule>;
 
 /** A user with what the profile needs to list their sign-in methods. Load with `withIdentities`. */
-export type ProfileUser = User & { externalIdentities: Array<Pick<ExternalIdentity, "provider">> };
-export const withIdentities = { externalIdentities: { select: { provider: true } } } as const;
+export type ProfileUser = User & { externalIdentities: Array<Pick<ExternalIdentity, "method">> };
+export const withIdentities = { externalIdentities: { select: { method: true } } } as const;
 
 /** How a user can sign in. */
 function signInMethods(user: ProfileUser): SignInMethod[] {
   const methods: SignInMethod[] = [];
   if (user.passwordHash) methods.push("PASSWORD");
-  if (user.externalIdentities.some(({ provider }) => provider === "GOOGLE")) methods.push("GOOGLE");
+  if (user.externalIdentities.some(({ method }) => method === "GOOGLE")) methods.push("GOOGLE");
   return methods;
 }
 

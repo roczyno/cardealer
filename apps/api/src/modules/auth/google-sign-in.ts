@@ -51,7 +51,7 @@ export function googleSignInService(deps: Dependencies) {
         createdAt: now,
         updatedAt: now,
         externalIdentities: {
-          create: { provider: "GOOGLE", providerUserId: identity.subject, email: identity.email, createdAt: now, lastUsedAt: now },
+          create: { method: "GOOGLE", subject: identity.subject, email: identity.email, createdAt: now, lastUsedAt: now },
         },
       },
     });
@@ -60,7 +60,7 @@ export function googleSignInService(deps: Dependencies) {
   /** The user already linked to this Google account, noting the sign-in. */
   async function linkedUser(identity: GoogleIdentity): Promise<User | undefined> {
     const linked = await db.externalIdentity.updateManyAndReturn({
-      where: { provider: "GOOGLE", providerUserId: identity.subject },
+      where: { method: "GOOGLE", subject: identity.subject },
       data: { email: identity.email, lastUsedAt: clock.now() },
       include: { user: true },
     });
@@ -71,12 +71,12 @@ export function googleSignInService(deps: Dependencies) {
    * Links the account with the identity's email, if there is one. Only when Google vouches for the email:
    * otherwise anyone could add an unverified address to a Google account and take over the account.
    * If the account was never verified, whoever created it never proved they own the email, so its
-   * password and sessions are cancelled and the Google user, who has proved it, takes it over.
+   * password and sessions are cancelled and the Google user, who has proved it, takes it over (ADR-0009).
    */
   async function linkAccountWithSameEmail(identity: GoogleIdentity): Promise<User | undefined> {
     const existing = await db.user.findUnique({
       where: { email: identity.email },
-      include: { externalIdentities: { where: { provider: "GOOGLE" }, select: { id: true } } },
+      include: { externalIdentities: { where: { method: "GOOGLE" }, select: { id: true } } },
     });
     if (!existing) return undefined;
     if (!identity.emailVerified) throw emailNotVerified();
@@ -85,7 +85,7 @@ export function googleSignInService(deps: Dependencies) {
     const now = clock.now();
     return db.$transaction(async (tx) => {
       await tx.externalIdentity.create({
-        data: { userId: existing.id, provider: "GOOGLE", providerUserId: identity.subject, email: identity.email, createdAt: now, lastUsedAt: now },
+        data: { userId: existing.id, method: "GOOGLE", subject: identity.subject, email: identity.email, createdAt: now, lastUsedAt: now },
       });
       if (existing.emailVerifiedAt) return existing;
       await tx.sessionFamily.updateMany({

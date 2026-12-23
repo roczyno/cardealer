@@ -103,8 +103,8 @@ export function biddingService(deps: Dependencies) {
         });
   }
 
-  function buyNowRefusal(row: AuctionState | null, buyerId: string, now: Date): AppError | null {
-    const common = commonRefusal(row, buyerId, now);
+  function buyNowRefusal(row: AuctionState | null, bidderId: string, now: Date): AppError | null {
+    const common = commonRefusal(row, bidderId, now);
     if (common || !row) return common;
     if (row.buyNowPrice === null) {
       return new AppError(409, BidErrorCode.BuyNowUnavailable, "This Auction has no Buy Now Price.");
@@ -193,9 +193,9 @@ export function biddingService(deps: Dependencies) {
   }
 
   /** One attempt at Buy Now: the recorded Bid, or null if no row matched. */
-  function attemptBuyNow(auctionId: string, buyerId: string, now: Date) {
+  function attemptBuyNow(auctionId: string, bidderId: string, now: Date) {
     return db.$transaction(async (tx) => {
-      await lockUnlessSuspended(tx, buyerId);
+      await lockUnlessSuspended(tx, bidderId);
       // The Buy Now Price never changes once listed, so it is safe to read before the guarded update.
       const listed = await tx.auction.findUnique({ where: { id: auctionId }, select: { buyNowPrice: true } });
       const price = listed?.buyNowPrice;
@@ -207,15 +207,15 @@ export function biddingService(deps: Dependencies) {
           buyNowPrice: price,
           AND: [
             statusAt("ACTIVE", now),
-            { sellerId: { not: buyerId } },
+            { sellerId: { not: bidderId } },
             { OR: [{ currentBid: null }, { currentBid: { lt: price } }] },
           ],
         },
         data: {
           currentBid: price,
           bidCount: { increment: 1 },
-          highBidderId: buyerId,
-          winnerId: buyerId,
+          highBidderId: bidderId,
+          winnerId: bidderId,
           status: "CLOSED",
           closedAt: now,
           closeReason: "BUY_NOW",
@@ -224,7 +224,7 @@ export function biddingService(deps: Dependencies) {
       });
       if (count !== 1) return null;
       return tx.bid.create({
-        data: { auctionId, bidderId: buyerId, amount: price, buyNow: true, placedAt: now },
+        data: { auctionId, bidderId: bidderId, amount: price, buyNow: true, placedAt: now },
         include: bidInclude,
       });
     });
@@ -242,12 +242,12 @@ export function biddingService(deps: Dependencies) {
       }
     },
 
-    async buyNow(auctionId: string, buyerId: string): Promise<PlaceBidResponse> {
+    async buyNow(auctionId: string, bidderId: string): Promise<PlaceBidResponse> {
       for (let attempt = 1; ; attempt++) {
         const now = clock.now();
-        const bid = await attemptBuyNow(auctionId, buyerId, now);
+        const bid = await attemptBuyNow(auctionId, bidderId, now);
         if (bid) return settle(bid, now, false);
-        const refusal = buyNowRefusal(await readState(auctionId), buyerId, now);
+        const refusal = buyNowRefusal(await readState(auctionId), bidderId, now);
         if (refusal) throw refusal;
         if (attempt === MAX_ATTEMPTS) throw notAccepted("Buy Now could not be completed. Please try again.");
       }

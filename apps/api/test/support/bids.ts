@@ -17,9 +17,9 @@ export function placeBid(app: TestApp, auction: { id: string }, bidder: Bidder |
 }
 
 /** Uses Buy Now through POST /auctions/:id/buy-now and returns the raw response. */
-export function buyNow(app: TestApp, auction: { id: string }, buyer: Bidder | null) {
+export function buyNow(app: TestApp, auction: { id: string }, bidder: Bidder | null) {
   const request = app.http.post(`/api/v1/auctions/${auction.id}/buy-now`);
-  if (buyer) request.set(buyer.auth);
+  if (bidder) request.set(bidder.auth);
   return request.send();
 }
 

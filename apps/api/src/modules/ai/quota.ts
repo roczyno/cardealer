@@ -3,6 +3,7 @@ import type { Database, Transaction } from "../../db/client.ts";
 import { AppError } from "../../http/errors.ts";
 import type { AiEffort } from "../../ports/ai-client.ts";
 import { AI_DAILY_QUOTAS, currentPlan, PLAN_NAMES, PLANS, UPGRADE_PATH } from "../plans/plans.ts";
+import { lockUser } from "../../db/locks.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -37,7 +38,7 @@ export function reserveAiCall(
   now: Date,
 ): Promise<{ id: string }> {
   return db.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT 1 FROM users WHERE id = ${call.userId}::uuid FOR UPDATE`;
+    await lockUser(tx, call.userId);
     const { plan } = await currentPlan(tx, call.userId, now);
     const limit = AI_DAILY_QUOTAS[plan];
     const used = await usedToday(tx, call.userId, now);

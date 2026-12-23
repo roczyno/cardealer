@@ -19,15 +19,18 @@ import type { Config } from "./config.ts";
 import { createDatabaseClient, type Database } from "./db/client.ts";
 import { jobDefinitions } from "./jobs.ts";
 import { createLogger, type Logger } from "./logger.ts";
-import { AuctionEventBus, auctionEventSubscribers } from "./modules/auctions/auction-event-bus.ts";
+import { EventBus } from "./events/event-bus.ts";
 import { auctionJobScheduler } from "./modules/auctions/auction-jobs.ts";
-import { ConversationEventBus, conversationEventSubscribers } from "./modules/conversations/conversation-events.ts";
-import { RatingEventBus, ratingEventSubscribers } from "./modules/ratings/rating-events.ts";
-import { SaleEventBus } from "./modules/sales/sale-events.ts";
+import { auctionEventSubscribers } from "./modules/auctions/auction-subscribers.ts";
+import { createConversationEvents, type ConversationEvents } from "./modules/conversations/conversation-events.ts";
+import { conversationEventSubscribers } from "./modules/conversations/conversation-subscribers.ts";
+import { createRatingEvents, type RatingEvents } from "./modules/ratings/rating-events.ts";
+import { ratingEventSubscribers } from "./modules/ratings/rating-subscribers.ts";
+import { createSaleEvents, type SaleEvents } from "./modules/sales/sale-events.ts";
 import { saleEventSubscribers } from "./modules/sales/sale-subscribers.ts";
 import { RealtimeServer } from "./realtime/realtime-server.ts";
 import type { AiClient } from "./ports/ai-client.ts";
-import type { AuctionEvents } from "./ports/auction-events.ts";
+import type { AuctionEvent, AuctionEvents } from "./ports/auction-events.ts";
 import type { AuctionScheduler } from "./ports/auction-scheduler.ts";
 import type { Clock } from "./ports/clock.ts";
 import type { EmailSender } from "./ports/email-sender.ts";
@@ -63,7 +66,7 @@ export interface Dependencies {
    * The post-commit Auction hook: Bids, starts and closes, sent to the Auction's Socket.IO room (the
    * AuctionEvents adapter) and then to `auctionEventSubscribers` (Notifications, ...).
    */
-  auctionEvents: AuctionEventBus;
+  auctionEvents: AuctionEvents;
   /** Background jobs (pg-boss, ADR-0005). Every job is defined in `src/jobs.ts`; `main.ts` starts it. */
   jobs: JobQueue;
   /** Schedules the Auction lifecycle jobs (on `jobs`) when Auctions are created, extended or closed. */
@@ -74,17 +77,17 @@ export interface Dependencies {
    * The post-commit Sale hook: "Sale created / Sale state changed / reminder" for Conversations,
    * Notifications and Ratings. Subscribers are listed in `modules/sales/sale-subscribers.ts`.
    */
-  saleEvents: SaleEventBus;
+  saleEvents: SaleEvents;
   /**
-   * The post-commit Conversation hook ("New message" for #28 Notifications). Subscribers are listed in
-   * `conversationEventSubscribers` (`modules/conversations/conversation-events.ts`).
+   * The post-commit Conversation hook ("New message" for Notifications). Subscribers are listed in
+   * `conversationEventSubscribers` (`modules/conversations/conversation-subscribers.ts`).
    */
-  conversationEvents: ConversationEventBus;
+  conversationEvents: ConversationEvents;
   /**
-   * The post-commit Rating hook ("A Rating was received" for #28 Notifications). Subscribers are listed
-   * in `ratingEventSubscribers` (`modules/ratings/rating-events.ts`).
+   * The post-commit Rating hook ("A Rating was received" for Notifications). Subscribers are listed
+   * in `ratingEventSubscribers` (`modules/ratings/rating-subscribers.ts`).
    */
-  ratingEvents: RatingEventBus;
+  ratingEvents: RatingEvents;
   /**
    * Paystack (spec 4.2): starts and verifies Plan purchases. A `FakePaystack` (with its own checkout page,
    * served by the API) in tests and whenever no secret key is configured.
@@ -107,7 +110,10 @@ export function buildContainer(config: Config, overrides: DependencyOverrides = 
   const clock = overrides.clock ?? new SystemClock();
   const jobs = overrides.jobs ?? new PgBossJobQueue({ connectionString: config.DATABASE_URL, logger });
   const realtime = overrides.realtime ?? new RealtimeServer({ config, logger });
-  const auctionEvents = new AuctionEventBus(logger);
+  const auctionEvents = new EventBus<AuctionEvent>(logger, {
+    failureMessage: "Could not publish an Auction event",
+    logContext: (event) => ({ auctionId: event.auctionId }),
+  });
   const auctionEventsAdapter = overrides.auctionEvents ?? new SocketIoAuctionEvents({ realtime, clock });
   auctionEvents.subscribe((event) => auctionEventsAdapter.publish(event));
   const deps: Dependencies = {
@@ -124,13 +130,13 @@ export function buildContainer(config: Config, overrides: DependencyOverrides = 
     jobs,
     auctionScheduler: overrides.auctionScheduler ?? auctionJobScheduler(jobs),
     ai: overrides.ai !== undefined ? overrides.ai : aiClient(config),
-    saleEvents: overrides.saleEvents ?? new SaleEventBus(logger),
-    conversationEvents: overrides.conversationEvents ?? new ConversationEventBus(logger),
-    ratingEvents: overrides.ratingEvents ?? new RatingEventBus(logger),
+    saleEvents: overrides.saleEvents ?? createSaleEvents(logger),
+    conversationEvents: overrides.conversationEvents ?? createConversationEvents(logger),
+    ratingEvents: overrides.ratingEvents ?? createRatingEvents(logger),
     payments: overrides.payments ?? paymentGateway(config, clock),
   };
   for (const definition of jobDefinitions(deps)) jobs.define(definition);
-  for (const subscriber of auctionEventSubscribers(deps)) deps.auctionEvents.subscribe(subscriber);
+  for (const subscriber of auctionEventSubscribers(deps)) auctionEvents.subscribe(subscriber);
   for (const subscriber of saleEventSubscribers(deps)) deps.saleEvents.subscribe(subscriber);
   for (const subscriber of conversationEventSubscribers(deps)) deps.conversationEvents.subscribe(subscriber);
   for (const subscriber of ratingEventSubscribers(deps)) deps.ratingEvents.subscribe(subscriber);

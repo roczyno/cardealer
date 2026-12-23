@@ -31,7 +31,7 @@ const PriceSetSchema = z.object({
           mileageKm: z.number().int(),
           priceGhs: z.number().int().positive(),
           closedDaysAgo: z.number().int().min(0).max(365),
-          closeReason: z.enum(["ENDED", "BUY_NOW"]),
+          closeReason: z.enum(["END_TIME_PASSED", "BUY_NOW"]),
         }),
       ),
       expected: z.object({

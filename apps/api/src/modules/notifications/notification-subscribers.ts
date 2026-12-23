@@ -10,9 +10,8 @@ import { newMessageGroupKey, type SaleChange } from "./notification-content.ts";
 import { notificationService } from "./notifications.ts";
 
 // Notifications react to the other modules' post-commit hooks; those modules never call Notifications.
-// Each subscriber is listed with its hook: `auctionEventSubscribers` (auctions/auction-event-bus.ts),
-// `saleEventSubscribers` (sales/sale-subscribers.ts), `conversationEventSubscribers`
-// (conversations/conversation-events.ts).
+// Each subscriber is listed with its hook in `<module>/<module>-subscribers.ts` (auctions, sales,
+// conversations, ratings).
 
 /**
  * BID_PLACED: "You were outbid" to whoever held the Current Bid before (Bids strictly increase, so it
@@ -48,7 +47,7 @@ export function notificationAuctionSubscriber(deps: Dependencies) {
         where: { id: event.auctionId },
         select: { id: true, title: true, sellerId: true },
       });
-      await notifications.notify({ type: "AUCTION_ENDED", userId: auction.sellerId, auction, outcome: "UNSOLD" });
+      await notifications.notify({ type: "AUCTION_CLOSED", userId: auction.sellerId, auction, outcome: "UNSOLD" });
       return;
     }
     if (event.type === "AUCTION_REMOVED") {
@@ -130,7 +129,7 @@ export function notificationSaleSubscriber(deps: Dependencies) {
           amount: sale.amount,
         });
         await notifications.notify({
-          type: "AUCTION_ENDED",
+          type: "AUCTION_CLOSED",
           userId: sale.seller.id,
           auction: sale.auction,
           outcome: "SOLD",

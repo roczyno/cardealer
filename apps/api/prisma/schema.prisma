@@ -55,7 +55,7 @@ model User {
   salesAsSeller           Sale[]                   @relation("SaleSeller")
   salesAsWinner           Sale[]                   @relation("SaleWinner")
   conversationsAsSeller   Conversation[]           @relation("ConversationSeller")
-  conversationsAsBuyer    Conversation[]           @relation("ConversationBuyer")
+  conversationsAsEnquirer    Conversation[]           @relation("ConversationEnquirer")
   messagesSent            Message[]
   ratingsGiven            Rating[]                 @relation("RatingRater")
   ratingsReceived         Rating[]                 @relation("RatingRatee")
@@ -70,28 +70,28 @@ model User {
   @@map("users")
 }
 
-/// A provider a user can sign in with instead of (or as well as) a password.
-enum IdentityProvider {
+/// A Sign-in Method other than email and password, held as an external identity.
+enum ExternalSignInMethod {
   GOOGLE
 }
 
-/// A sign-in identity at an outside provider (e.g. a Google account), linked to one user.
-/// A user has at most one identity per provider.
+/// A sign-in identity outside CarDealer (e.g. a Google account), linked to one user.
+/// A user has at most one identity per Sign-in Method.
 model ExternalIdentity {
-  id             String           @id @default(uuid(7)) @db.Uuid
-  userId         String           @map("user_id") @db.Uuid
-  provider       IdentityProvider
-  /// The provider's stable id for the account (Google's `sub`), never the email, which can change.
-  providerUserId String           @map("provider_user_id")
-  /// The email the provider reported when the identity was linked or last used.
-  email          String
-  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
-  lastUsedAt     DateTime         @default(now()) @map("last_used_at") @db.Timestamptz(3)
+  id         String               @id @default(uuid(7)) @db.Uuid
+  userId     String               @map("user_id") @db.Uuid
+  method     ExternalSignInMethod
+  /// The stable id of the account at Google (its `sub`), never the email, which can change.
+  subject    String
+  /// The email Google reported when the identity was linked or last used.
+  email      String
+  createdAt  DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastUsedAt DateTime             @default(now()) @map("last_used_at") @db.Timestamptz(3)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@unique([provider, providerUserId])
-  @@unique([userId, provider])
+  @@unique([method, subject])
+  @@unique([userId, method])
   @@map("external_identities")
 }
 
@@ -265,7 +265,7 @@ enum AuctionStatus {
 
 enum AuctionCloseReason {
   /// The end time passed (close job).
-  ENDED
+  END_TIME_PASSED
   BUY_NOW
   /// The Seller closed it before any Bid: Unsold.
   SELLER_CLOSED
@@ -314,7 +314,7 @@ model Auction {
   endsAt        DateTime            @map("ends_at") @db.Timestamptz(3)
   closedAt      DateTime?           @map("closed_at") @db.Timestamptz(3)
   closeReason   AuctionCloseReason? @map("close_reason")
-  /// Set on close when there is a Winner (highest Bidder or Buy Now buyer); null when Unsold.
+  /// Set on close when there is a Winner (highest Bidder, or whoever used Buy Now); null when Unsold.
   winnerId      String?             @map("winner_id") @db.Uuid
   /// Set with status REMOVED.
   removedAt     DateTime?           @map("removed_at") @db.Timestamptz(3)
@@ -398,7 +398,7 @@ model Bid {
 }
 
 // ---------------------------------------------------------------------------
-// Sales (#26, ADR-0006): the agreement between the Winner and the Seller of a Closed Auction, settled
+// Sales (ADR-0006): the agreement between the Winner and the Seller of a Closed Auction, settled
 // off-platform. Created by the after-close job (or the Sales sweep); one per Auction.
 // ---------------------------------------------------------------------------
 
@@ -452,8 +452,8 @@ model Sale {
 }
 
 // ---------------------------------------------------------------------------
-// Conversations (#27): private messages about one Auction between its Seller and one other user (the
-// buyer: someone who asked, or the Winner). One per Auction per buyer. Check (migration): seller <> buyer.
+// Conversations: private messages about one Auction between its Seller and one other user (the
+// Enquirer: someone who asked, or the Winner). One per Auction per Enquirer. Check (migration): seller <> enquirer.
 // ---------------------------------------------------------------------------
 
 /// One party of a Completed Sale rating the other (3.5): 1-5 with a comment. One per party per Sale,
@@ -489,14 +489,14 @@ model Conversation {
   /// Copied from the Auction (never changes), so access checks and inbox queries need no join.
   sellerId  String @map("seller_id") @db.Uuid
   /// The other participant.
-  buyerId   String @map("buyer_id") @db.Uuid
+  enquirerId   String @map("enquirer_id") @db.Uuid
 
   /// Read state per participant: the time they last read, and the last message they had read then
   /// (its `seq`, 0 for none). Unread = messages from others with a higher `seq`.
   sellerLastReadAt  DateTime? @map("seller_last_read_at") @db.Timestamptz(3)
   sellerLastReadSeq Int       @default(0) @map("seller_last_read_seq")
-  buyerLastReadAt   DateTime? @map("buyer_last_read_at") @db.Timestamptz(3)
-  buyerLastReadSeq  Int       @default(0) @map("buyer_last_read_seq")
+  enquirerLastReadAt   DateTime? @map("enquirer_last_read_at") @db.Timestamptz(3)
+  enquirerLastReadSeq  Int       @default(0) @map("enquirer_last_read_seq")
 
   /// The latest message's time (inbox order); null until the first message.
   lastMessageAt DateTime? @map("last_message_at") @db.Timestamptz(3)
@@ -507,12 +507,12 @@ model Conversation {
 
   auction  Auction   @relation(fields: [auctionId], references: [id], onDelete: Restrict)
   seller   User      @relation("ConversationSeller", fields: [sellerId], references: [id], onDelete: Restrict)
-  buyer    User      @relation("ConversationBuyer", fields: [buyerId], references: [id], onDelete: Restrict)
+  enquirer User      @relation("ConversationEnquirer", fields: [enquirerId], references: [id], onDelete: Restrict)
   messages Message[]
 
-  @@unique([auctionId, buyerId])
+  @@unique([auctionId, enquirerId])
   @@index([sellerId, lastMessageAt(sort: Desc)])
-  @@index([buyerId, lastMessageAt(sort: Desc)])
+  @@index([enquirerId, lastMessageAt(sort: Desc)])
   @@map("conversations")
 }
 
@@ -553,7 +553,7 @@ enum Plan {
 }
 
 /// A Seller's paid period on STANDARD or PREMIUM (never FREE: check constraint). One row per user,
-/// extended or replaced by each purchase (#32). The Plan applies while starts_at <= now < ends_at;
+/// extended or replaced by each purchase. The Plan applies while starts_at <= now < ends_at;
 /// once ends_at passes the Subscription has lapsed and the Seller is on FREE (read with the clock,
 /// no job needed). Read it through `currentPlan` / `onPlanAt` in src/modules/plans/plans.ts.
 model Subscription {
@@ -573,7 +573,7 @@ model Subscription {
 }
 
 // ---------------------------------------------------------------------------
-// AI platform (#34): one row per AI call. The usage log, the daily quota and the monthly budget all read it.
+// AI platform: one row per AI call. The usage log, the daily quota and the monthly budget all read it.
 // ---------------------------------------------------------------------------
 
 /// What became of a Payment: PENDING until Paystack's webhook (or the server's verify call) settles it.
@@ -583,7 +583,7 @@ enum PaymentStatus {
   FAILED
 }
 
-/// One purchase of a paid Plan through Paystack (#32): the payment history and receipts. Its reference is
+/// One purchase of a paid Plan through Paystack: the payment history and receipts. Its reference is
 /// Paystack's transaction reference; it is applied to the user's Subscription at most once.
 model Payment {
   id             String        @id @default(uuid(7)) @db.Uuid
@@ -593,6 +593,7 @@ model Payment {
   plan           Plan
   /// In pesewas: the configured price when checkout started. Paystack's amount must match it.
   amount         Int
+  /// Always the Platform Currency, GHS (check constraint).
   currency       String
   status         PaymentStatus @default(PENDING)
   failureReason  String?       @map("failure_reason")
@@ -668,34 +669,34 @@ model AiBudgetAlarm {
 }
 
 // ---------------------------------------------------------------------------
-// Notifications (#28): the in-app notification centre, with email copies the user can switch off per type.
+// Notifications: the in-app notification centre, with email copies the user can switch off per type.
 // ---------------------------------------------------------------------------
 
 /// What a notification is about. Email preferences are per type.
 enum NotificationType {
   /// Someone outbid you (repeats on one Auction within a minute are merged).
   OUTBID
-  /// An Auction on your Watchlist ends in 1 hour (#29).
+  /// An Auction on your Watchlist ends in 1 hour.
   WATCHED_AUCTION_ENDING
-  /// An Auction on your Watchlist closed (#29).
+  /// An Auction on your Watchlist closed.
   WATCHED_AUCTION_CLOSED
   /// You won an Auction.
   AUCTION_WON
   /// Your Auction sold, or went Unsold.
-  AUCTION_ENDED
+  AUCTION_CLOSED
   /// A new message in one of your Conversations (merged per Conversation while unread).
   NEW_MESSAGE
   /// A Sale changed state or needs your action.
   SALE_UPDATE
-  /// Someone rated you (#30).
+  /// Someone rated you.
   RATING_RECEIVED
   /// An Admin removed an Auction you sell or bid on, and why (6.1).
   AUCTION_REMOVED
   /// A suspended Bidder's Bids on an Auction you sell or bid on were voided; the Current Bid changed (6.1).
   BIDS_VOIDED
-  /// Your paid Plan ends in 3 days (#32).
+  /// Your paid Plan ends in 3 days.
   PLAN_EXPIRING
-  /// Your paid Plan ended: you are back on Free (#32).
+  /// Your paid Plan ended: you are back on Free.
   PLAN_LAPSED
 }
 
@@ -742,7 +743,7 @@ model NotificationPreference {
 }
 
 // ---------------------------------------------------------------------------
-// Moderation (#40, spec 6.1): Reports from users, and the audit log of every admin action.
+// Moderation (spec 6.1): Reports from users, and the audit log of every admin action.
 // ---------------------------------------------------------------------------
 
 /**
@@ -784,7 +785,7 @@ model Report {
   /// From the app clock.
   createdAt      DateTime       @map("created_at") @db.Timestamptz(3)
 
-  /// A Seller may delete an Auction before its first Bid; its Reports go with it.
+  /// A Seller may delete an Auction only with no open Report (ADR-0010); dismissed ones go with it.
   auction    Auction @relation(fields: [auctionId], references: [id], onDelete: Cascade)
   reporter   User    @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Restrict)
   resolvedBy User?   @relation("ReportResolver", fields: [resolvedById], references: [id], onDelete: Restrict)
@@ -839,7 +840,7 @@ model AuditLogEntry {
   @@map("audit_log")
 }
 
-/// An Auction on a user's Watchlist (#29). Bidding adds one automatically. Watching drives the
+/// An Auction on a user's Watchlist. Bidding adds one automatically. Watching drives the
 /// "ends in 1 hour" and "closed" notifications.
 model WatchlistEntry {
   userId           String    @map("user_id") @db.Uuid

@@ -39,14 +39,14 @@ export function useConversationLive(conversationId: string): ConversationLiveSta
       addMessage(queryClient, message);
       // Unread counts and the preview changed.
       void queryClient.invalidateQueries({ queryKey: conversationKeys.detail(conversationId), exact: true });
-      void queryClient.invalidateQueries({ queryKey: ["conversations", "inbox"] });
+      void queryClient.invalidateQueries({ queryKey: conversationKeys.inboxes });
       void queryClient.invalidateQueries({ queryKey: conversationKeys.unread });
     };
     const onRead = (message: ConversationReadMessage) => {
       if (message.conversationId !== conversationId) return;
       queryClient.setQueryData<Conversation>(conversationKeys.detail(conversationId), (conversation) => {
         if (!conversation) return conversation;
-        const side = conversation.seller.id === message.userId ? "seller" : "buyer";
+        const side = conversation.seller.id === message.userId ? "seller" : "enquirer";
         return { ...conversation, [side]: { ...conversation[side], lastReadAt: message.lastReadAt } };
       });
       // A refetch already in flight (sending a message starts one) may have been answered before the

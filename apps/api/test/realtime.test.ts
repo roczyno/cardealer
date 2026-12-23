@@ -89,7 +89,7 @@ describe("Auction rooms hear about", () => {
       message: {
         auctionId: auction.id,
         status: "CLOSED",
-        closeReason: "ENDED",
+        closeReason: "END_TIME_PASSED",
         outcome: "WINNER",
         winnerId: kofi.user.id,
         currentBid: 5_000_000,

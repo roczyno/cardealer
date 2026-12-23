@@ -3,6 +3,7 @@ import { z } from "zod";
 import { ErrorResponseSchema } from "./errors.ts";
 import { jsonContent } from "./http.ts";
 import { LocationSchema } from "./locations.ts";
+import { PesewasSchema } from "./money.ts";
 import { PhotoIdsSchema, PhotoSchema } from "./photos.ts";
 import { PlanLimitReachedErrorSchema } from "./plans.ts";
 import { ReputationSchema } from "./reputation.ts";
@@ -52,24 +53,13 @@ export type ListedAuctionStatus = z.infer<typeof ListedAuctionStatusSchema>;
 
 /** Why a Closed Auction closed: its end time passed, someone used Buy Now, or the Seller closed it before any Bid. */
 export const AuctionCloseReasonSchema = z
-  .enum(["ENDED", "BUY_NOW", "SELLER_CLOSED"])
+  .enum(["END_TIME_PASSED", "BUY_NOW", "SELLER_CLOSED"])
   .meta({ id: "AuctionCloseReason" });
 export type AuctionCloseReason = z.infer<typeof AuctionCloseReasonSchema>;
 
 /** WINNER: the Auction has a Winner. UNSOLD: it closed with no Bids. */
 export const AuctionOutcomeSchema = z.enum(["WINNER", "UNSOLD"]).meta({ id: "AuctionOutcome" });
 export type AuctionOutcome = z.infer<typeof AuctionOutcomeSchema>;
-
-/** The largest amount the platform accepts, in pesewas (GHS 10,000,000); amounts are stored as 32-bit integers. */
-export const MAX_AMOUNT_PESEWAS = 1_000_000_000;
-
-/** An amount of money in pesewas (GHS 1 = 100 pesewas). */
-export const PesewasSchema = z
-  .number()
-  .int("Use whole pesewas")
-  .positive("Enter an amount above zero")
-  .max(MAX_AMOUNT_PESEWAS, "Enter at most GHS 10,000,000")
-  .meta({ description: "Amount in pesewas (GHS 1 = 100 pesewas)", example: 5_000_000 });
 
 const text = (label: string, min: number, max: number) =>
   z
@@ -250,6 +240,8 @@ export const AuctionErrorCode = {
   Closed: "AUCTION_CLOSED",
   /** CarDealer removed it: nothing more can be done with it. */
   Removed: "AUCTION_REMOVED",
+  /** Other users have a Conversation or an open Report about it, so it can only be closed, not deleted. */
+  NotDeletable: "AUCTION_NOT_DELETABLE",
 } as const;
 export type AuctionErrorCode = (typeof AuctionErrorCode)[keyof typeof AuctionErrorCode];
 
@@ -324,7 +316,9 @@ export function registerAuctionPaths(registry: OpenAPIRegistry) {
     operationId: "deleteAuction",
     tags: ["Auctions"],
     summary: "Delete an Auction",
-    description: "Only the Seller, and only while it has no Bids and no Winner.",
+    description:
+      "Only the Seller, and only while it has no Bids and no Winner. An Auction someone has a Conversation about, " +
+      "or with a Report waiting for an Admin, can't be deleted (AUCTION_NOT_DELETABLE): close it instead.",
     security: bearerSecurity,
     request: { params: AuctionIdParamsSchema },
     responses: {
@@ -332,7 +326,10 @@ export function registerAuctionPaths(registry: OpenAPIRegistry) {
       ...protectedResponses,
       403: jsonContent(ErrorResponseSchema, AuctionErrorCode.NotSeller),
       404: jsonContent(ErrorResponseSchema, AuctionErrorCode.NotFound),
-      409: jsonContent(ErrorResponseSchema, AuctionErrorCode.HasBids),
+      409: jsonContent(
+        ErrorResponseSchema,
+        `${AuctionErrorCode.HasBids}, ${AuctionErrorCode.Removed} or ${AuctionErrorCode.NotDeletable}`,
+      ),
     },
   });
 }

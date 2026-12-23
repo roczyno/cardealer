@@ -11,7 +11,7 @@ export function askSellerPath(auctionId: string, draft?: string): string {
 /**
  * "Ask the Seller" (spec 3.2) for an Auction page. Self-contained: drop it next to the Seller card
  * with the Auction's id and Seller id. Hidden for the Seller themselves. Visitors are sent to log in
- * first and come back to the Conversation. `draft` pre-fills the message box (e.g. #38's unanswered
+ * first and come back to the Conversation. `draft` pre-fills the message box (e.g. Ask about this car's unanswered
  * question).
  */
 export function AskSellerButton({

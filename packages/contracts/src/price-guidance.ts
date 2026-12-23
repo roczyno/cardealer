@@ -1,14 +1,8 @@
 import type { OpenAPIRegistry } from "@asteasolutions/zod-to-openapi";
 import { z } from "zod";
 import { aiFeatureResponses } from "./ai.ts";
-import {
-  BodyTypeSchema,
-  ConditionIssueSchema,
-  FuelTypeSchema,
-  MAX_AMOUNT_PESEWAS,
-  PesewasSchema,
-  TransmissionSchema,
-} from "./auctions.ts";
+import { BodyTypeSchema, ConditionIssueSchema, FuelTypeSchema, TransmissionSchema } from "./auctions.ts";
+import { MAX_AMOUNT_PESEWAS, PesewasSchema } from "./money.ts";
 import { ErrorResponseSchema } from "./errors.ts";
 import { jsonContent } from "./http.ts";
 import { bearerSecurity, verifiedOnlyResponses } from "./sessions.ts";

@@ -420,7 +420,7 @@ export async function seedDemoMarketplace(context: CommandContext): Promise<void
           // Buy Now closes an Auction before its end time.
           endsAt: buyNow ? new Date(closedAt.getTime() + 3 * DAY) : closedAt,
           closedAt,
-          closeReason: buyNow ? "BUY_NOW" : "ENDED",
+          closeReason: buyNow ? "BUY_NOW" : "END_TIME_PASSED",
           createdAt: startsAt,
           ...(bids
             ? { currentBid: bids.final * GHS, bidCount: bids.count, highBidderId: id(bids.leader), winnerId: id(bids.leader) }
@@ -452,8 +452,8 @@ export async function seedDemoMarketplace(context: CommandContext): Promise<void
       // A question before bidding, answered by the Seller.
       const corolla = auctionIds.get("corolla-2019");
       if (corolla) {
-        await conversations.write({ auctionId: corolla, sellerId: id("seller"), buyerId: id("bidder") }, [
-          { from: "buyer", body: "Hello, has the timing chain or water pump ever been changed?", ago: 2 * DAY },
+        await conversations.write({ auctionId: corolla, sellerId: id("seller"), enquirerId: id("bidder") }, [
+          { from: "enquirer", body: "Hello, has the timing chain or water pump ever been changed?", ago: 2 * DAY },
           { from: "seller", body: "Water pump was replaced at 70,000 km; the chain has never needed it. Happy to show you the receipts.", ago: 2 * DAY - 3 * HOUR },
         ], { readByBoth: true });
       }
@@ -575,7 +575,7 @@ async function createSale(
 }
 
 interface Line {
-  from: "buyer" | "seller";
+  from: "enquirer" | "seller";
   body: string;
   /** How long before now it was sent. */
   ago: number;
@@ -583,7 +583,7 @@ interface Line {
 
 function conversationWriter(tx: Prisma.TransactionClient, now: Date) {
   async function write(
-    parties: { auctionId: string; sellerId: string; buyerId: string },
+    parties: { auctionId: string; sellerId: string; enquirerId: string },
     lines: Line[],
     options: { system?: { saleId: string; body: string; at: Date }; readByBoth?: boolean },
   ) {
@@ -593,7 +593,7 @@ function conversationWriter(tx: Prisma.TransactionClient, now: Date) {
       ...lines.map((line) => ({
         conversationId: conversation.id,
         kind: "USER" as const,
-        senderId: line.from === "buyer" ? parties.buyerId : parties.sellerId,
+        senderId: line.from === "enquirer" ? parties.enquirerId : parties.sellerId,
         body: line.body,
         createdAt: new Date(now.getTime() - line.ago),
       })),
@@ -603,7 +603,7 @@ function conversationWriter(tx: Prisma.TransactionClient, now: Date) {
     for (const message of messages) created.push(await tx.message.create({ data: message, select: { seq: true, createdAt: true } }));
     const last = created.at(-1);
     if (!last) return;
-    const read = options.readByBoth ? { sellerLastReadAt: last.createdAt, sellerLastReadSeq: last.seq, buyerLastReadAt: last.createdAt, buyerLastReadSeq: last.seq } : {};
+    const read = options.readByBoth ? { sellerLastReadAt: last.createdAt, sellerLastReadSeq: last.seq, enquirerLastReadAt: last.createdAt, enquirerLastReadSeq: last.seq } : {};
     await tx.conversation.update({ where: { id: conversation.id }, data: { lastMessageAt: last.createdAt, ...read } });
   }
 
@@ -621,11 +621,11 @@ function conversationWriter(tx: Prisma.TransactionClient, now: Date) {
       const opened = input.sale.createdAt.getTime();
       const ago = (after: number) => now.getTime() - (opened + after);
       const lines: Line[] = [
-        { from: "buyer", body: "Thank you! When can I come and see the car?", ago: ago(2 * HOUR) },
+        { from: "enquirer", body: "Thank you! When can I come and see the car?", ago: ago(2 * HOUR) },
         { from: "seller", body: `Any day this week after 4pm, in ${input.city}. I will send you the exact location.`, ago: ago(3 * HOUR) },
       ];
       await write(
-        { auctionId: input.auctionId, sellerId: input.sellerId, buyerId: input.winnerId },
+        { auctionId: input.auctionId, sellerId: input.sellerId, enquirerId: input.winnerId },
         lines,
         { system: { saleId: input.sale.id, body: input.summary, at: input.sale.createdAt }, readByBoth: input.sale.status !== "PENDING" },
       );

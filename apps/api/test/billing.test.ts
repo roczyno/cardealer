@@ -316,6 +316,39 @@ describe("callback status and the verify fallback", () => {
     expect((await myPlan(app, ama)).plan).toBe("FREE");
   });
 
+  it("settles a declined Payment once the payer retries on the same checkout and Paystack confirms it, once", async () => {
+    const app = createTestApp();
+    const ama = await signIn(app);
+    const reference = await startCheckout(app, ama, "STANDARD");
+    app.paystack.decline(reference);
+    await app.http.post(`/api/v1/billing/payments/${reference}/verify`).set(ama.auth).expect(200);
+
+    const event = app.paystack.pay(reference);
+    await deliverWebhook(app, event).expect(200);
+    await deliverWebhook(app, event).expect(200);
+
+    expect(await paymentOf(app, ama, reference)).toMatchObject({
+      status: "SUCCEEDED",
+      failureReason: null,
+      periodEndsAt: at(app, 30 * DAY),
+    });
+    expect(await myPlan(app, ama)).toMatchObject({ plan: "STANDARD", endsAt: at(app, 30 * DAY) });
+  });
+
+  it("verifies a declined Payment again after the payer retried it", async () => {
+    const app = createTestApp();
+    const ama = await signIn(app);
+    const reference = await startCheckout(app, ama, "STANDARD");
+    app.paystack.decline(reference);
+    await app.http.post(`/api/v1/billing/payments/${reference}/verify`).set(ama.auth).expect(200);
+    app.paystack.pay(reference);
+
+    const verified = await app.http.post(`/api/v1/billing/payments/${reference}/verify`).set(ama.auth).expect(200);
+
+    expect(verified.body).toMatchObject({ status: "SUCCEEDED", failureReason: null });
+    expect((await myPlan(app, ama)).plan).toBe("STANDARD");
+  });
+
   it("checks the amount on the verify path too", async () => {
     const app = createTestApp();
     const ama = await signIn(app);
@@ -493,5 +526,15 @@ describe("the fake Paystack checkout page (tests, Playwright, local development)
     const verified = await app.http.post(`/api/v1/billing/payments/${reference}/verify`).set(ama.auth).expect(200);
     expect(verified.body.status).toBe("FAILED");
     expect((await myPlan(app, ama)).plan).toBe("FREE");
+  });
+
+  it("answers an unknown checkout in the API's error shape", async () => {
+    const app = createTestApp();
+    const path = "/api/v1/__fake-paystack__/checkout/no-such-reference";
+
+    for (const response of [await app.http.get(path), await app.http.post(path).type("form").send({ outcome: "pay" })]) {
+      expect(response.status).toBe(404);
+      expect(response.body).toEqual({ message: expect.any(String), code: "NOT_FOUND" });
+    }
   });
 });

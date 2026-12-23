@@ -68,7 +68,7 @@ describe("close job", () => {
 
     expect((await app.http.get(`/api/v1/auctions/${auction.id}`)).body).toMatchObject({
       status: "CLOSED",
-      closeReason: "ENDED",
+      closeReason: "END_TIME_PASSED",
       closedAt: auction.endsAt,
       outcome: "WINNER",
       currentBid: 5_100_000,
@@ -76,7 +76,7 @@ describe("close job", () => {
     expect(app.auctionEvents.published.at(-1)).toEqual({
       type: "AUCTION_CLOSED",
       auctionId: auction.id,
-      closeReason: "ENDED",
+      closeReason: "END_TIME_PASSED",
       winnerId: esi.user.id,
       currentBid: 5_100_000,
       closedAt: new Date(auction.endsAt),
@@ -92,7 +92,7 @@ describe("close job", () => {
 
     expect((await app.http.get(`/api/v1/auctions/${auction.id}`)).body).toMatchObject({
       status: "CLOSED",
-      closeReason: "ENDED",
+      closeReason: "END_TIME_PASSED",
       outcome: "UNSOLD",
       currentBid: null,
     });
@@ -209,7 +209,7 @@ describe("recovery sweep", () => {
 
     expect((await app.http.get(`/api/v1/auctions/${ending.id}`)).body).toMatchObject({
       status: "CLOSED",
-      closeReason: "ENDED",
+      closeReason: "END_TIME_PASSED",
       closedAt: ending.endsAt,
       outcome: "WINNER",
     });
@@ -267,7 +267,7 @@ describe("after-close job", () => {
     expect(closes).toHaveLength(3);
     expect(closes).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ auctionId: ended.id, closeReason: "ENDED", outcome: "UNSOLD" }),
+        expect.objectContaining({ auctionId: ended.id, closeReason: "END_TIME_PASSED", outcome: "UNSOLD" }),
         expect.objectContaining({ auctionId: bought.id, closeReason: "BUY_NOW", outcome: "WINNER" }),
         expect.objectContaining({ auctionId: withdrawn.id, closeReason: "SELLER_CLOSED", outcome: "UNSOLD" }),
       ]),

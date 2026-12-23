@@ -423,7 +423,7 @@ export interface paths {
         post?: never;
         /**
          * Delete an Auction
-         * @description Only the Seller, and only while it has no Bids and no Winner.
+         * @description Only the Seller, and only while it has no Bids and no Winner. An Auction someone has a Conversation about, or with a Report waiting for an Admin, can't be deleted (AUCTION_NOT_DELETABLE): close it instead.
          */
         delete: operations["deleteAuction"];
         options?: never;
@@ -642,8 +642,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Ask Paystack about a pending Payment
-         * @description The fallback for a late webhook: the server asks Paystack for the transaction and applies it exactly as the webhook would (same checks, applied once). Nothing the client sends decides the outcome.
+         * Ask Paystack about an unpaid Payment
+         * @description The fallback for a late webhook: the server asks Paystack for the transaction and applies it exactly as the webhook would (same checks, applied once). A FAILED Payment is asked about again, in case the payer retried it. Nothing the client sends decides the outcome.
          */
         post: operations["verifyPayment"];
         delete?: never;
@@ -663,7 +663,7 @@ export interface paths {
         put?: never;
         /**
          * Paystack webhook
-         * @description Called by Paystack, not by the web app. The body must be signed: `x-paystack-signature` is the hex HMAC SHA-512 of the raw body with the Paystack secret key. `charge.success` applies the Payment once per reference, only if its amount and currency match; a mismatch marks the Payment FAILED. Other events are acknowledged and ignored.
+         * @description Called by Paystack, not by the web app. The body must be signed: `x-paystack-signature` is the hex HMAC SHA-512 of the raw body with the Paystack secret key. `charge.success` applies the Payment once per reference, only if its amount and currency match (also after a decline marked it FAILED); a mismatch marks a PENDING Payment FAILED. Other events are acknowledged and ignored.
          */
         post: operations["paystackWebhook"];
         delete?: never;
@@ -1859,7 +1859,7 @@ export interface components {
             resolvedSales: number;
         };
         /** @enum {string|null} */
-        AuctionCloseReason: "ENDED" | "BUY_NOW" | "SELLER_CLOSED" | null;
+        AuctionCloseReason: "END_TIME_PASSED" | "BUY_NOW" | "SELLER_CLOSED" | null;
         PlanLimitReachedError: {
             /** @example Route not found */
             message: string;
@@ -2233,8 +2233,7 @@ export interface components {
              * @example 15000
              */
             amount: number;
-            /** @example GHS */
-            currency: string;
+            currency: components["schemas"]["PlatformCurrency"];
             status: components["schemas"]["PaymentStatus"];
             /** @description Why a FAILED payment failed */
             failureReason: string | null;
@@ -2256,7 +2255,12 @@ export interface components {
             periodEndsAt: string | null;
         };
         /**
-         * @description PENDING: waiting for Paystack. SUCCEEDED: paid and verified; the Plan was applied. FAILED: not paid, or Paystack's amount or currency did not match (no Plan applied).
+         * @description The Platform Currency (Ghana cedis)
+         * @enum {string}
+         */
+        PlatformCurrency: "GHS";
+        /**
+         * @description PENDING: waiting for Paystack. SUCCEEDED: paid and verified; the Plan was applied. FAILED: not paid, or Paystack's amount or currency did not match (no Plan applied). A declined Payment the payer then retries on the same checkout still becomes SUCCEEDED when Paystack confirms it.
          * @enum {string}
          */
         PaymentStatus: "PENDING" | "SUCCEEDED" | "FAILED";
@@ -2439,9 +2443,9 @@ export interface components {
              * @description The caller's side
              * @enum {string}
              */
-            role: "SELLER" | "BUYER";
+            role: "SELLER" | "ENQUIRER";
             seller: components["schemas"]["ConversationParticipant"];
-            buyer: components["schemas"]["ConversationParticipant"];
+            enquirer: components["schemas"]["ConversationParticipant"];
             /** @description The participant who is not the caller */
             otherParty: {
                 /** Format: uuid */
@@ -2520,7 +2524,7 @@ export interface components {
             lastReadAt: string | null;
         };
         /** @enum {string} */
-        ConversationRole: "SELLER" | "BUYER";
+        ConversationRole: "SELLER" | "ENQUIRER";
         /** @enum {string} */
         MessageKind: "USER" | "SYSTEM";
         Inbox: {
@@ -2610,10 +2614,10 @@ export interface components {
             updatedAt: string;
         };
         /**
-         * @description OUTBID: you were outbid. WATCHED_AUCTION_ENDING / WATCHED_AUCTION_CLOSED: an Auction on your Watchlist ends in 1 hour / closed. AUCTION_WON: you won. AUCTION_ENDED: your Auction sold, or went Unsold. NEW_MESSAGE: a new message. SALE_UPDATE: a Sale changed state or needs your action. RATING_RECEIVED: someone rated you. AUCTION_REMOVED: CarDealer removed an Auction you sell or bid on. BIDS_VOIDED: a suspended Bidder's Bids on an Auction you sell or bid on were voided and the Current Bid changed. PLAN_EXPIRING: your paid Plan ends in 3 days. PLAN_LAPSED: your paid Plan ended (you are back on Free).
+         * @description OUTBID: you were outbid. WATCHED_AUCTION_ENDING / WATCHED_AUCTION_CLOSED: an Auction on your Watchlist ends in 1 hour / closed. AUCTION_WON: you won. AUCTION_CLOSED: your Auction sold, or went Unsold. NEW_MESSAGE: a new message. SALE_UPDATE: a Sale changed state or needs your action. RATING_RECEIVED: someone rated you. AUCTION_REMOVED: CarDealer removed an Auction you sell or bid on. BIDS_VOIDED: a suspended Bidder's Bids on an Auction you sell or bid on were voided and the Current Bid changed. PLAN_EXPIRING: your paid Plan ends in 3 days. PLAN_LAPSED: your paid Plan ended (you are back on Free).
          * @enum {string}
          */
-        NotificationType: "OUTBID" | "WATCHED_AUCTION_ENDING" | "WATCHED_AUCTION_CLOSED" | "AUCTION_WON" | "AUCTION_ENDED" | "NEW_MESSAGE" | "SALE_UPDATE" | "RATING_RECEIVED" | "AUCTION_REMOVED" | "BIDS_VOIDED" | "PLAN_EXPIRING" | "PLAN_LAPSED";
+        NotificationType: "OUTBID" | "WATCHED_AUCTION_ENDING" | "WATCHED_AUCTION_CLOSED" | "AUCTION_WON" | "AUCTION_CLOSED" | "NEW_MESSAGE" | "SALE_UPDATE" | "RATING_RECEIVED" | "AUCTION_REMOVED" | "BIDS_VOIDED" | "PLAN_EXPIRING" | "PLAN_LAPSED";
         NotificationUnreadCount: {
             unreadCount: number;
         };
@@ -4459,7 +4463,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description AUCTION_HAS_BIDS */
+            /** @description AUCTION_HAS_BIDS, AUCTION_REMOVED or AUCTION_NOT_DELETABLE */
             409: {
                 headers: {
                     [name: string]: unknown;

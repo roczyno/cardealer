@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fakeGoogleIdToken } from "../src/adapters/google/fake-google-verifier.ts";
 import { DEMO_USERS } from "../src/cli/demo-marketplace.ts";
-import { verifyPassword } from "../src/modules/auth/password.ts";
 import { runCli } from "./support/cli.ts";
 import { createAuction } from "./support/auctions.ts";
 import { signIn } from "./support/sessions.ts";
@@ -35,8 +34,9 @@ describe("sample-user seed", () => {
       { email: "unverified@example.com", role: "USER", verified: false, hasPassword: true },
       { email: "verified@example.com", role: "USER", verified: true, hasPassword: true },
     ]);
-    for (const { passwordHash } of users.filter((user) => user.passwordHash)) {
-      expect(await verifyPassword(SAMPLE_PASSWORD, passwordHash ?? "")).toBe(true);
+    const { http } = createTestApp();
+    for (const { email } of users.filter((user) => user.passwordHash)) {
+      await http.post("/api/v1/auth/login").send({ email, password: SAMPLE_PASSWORD }).expect(200);
     }
     expect(run.stdout).toContain(SAMPLE_PASSWORD);
     expect(run.stdout).toContain("verified@example.com");

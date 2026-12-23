@@ -1,5 +1,12 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
-import { BillingErrorCode, CommonErrorCode, type PaidPlan, type Payment as PaymentView } from "@cardealer/contracts";
+import {
+  BillingErrorCode,
+  CommonErrorCode,
+  formatMoney,
+  PLATFORM_CURRENCY,
+  type PaidPlan,
+  type Payment as PaymentView,
+} from "@cardealer/contracts";
 import { z } from "zod";
 import type { Config } from "../../config.ts";
 import type { Dependencies } from "../../container.ts";
@@ -9,28 +16,27 @@ import { AppError } from "../../http/errors.ts";
 import { PaymentGatewayError, type ProviderTransaction } from "../../ports/payment-gateway.ts";
 import { currentPlan, paidPlanTerms, PLAN_NAMES, planAt, PLANS, type SubscriptionPeriod } from "../plans/plans.ts";
 import { scheduleSubscriptionNotices } from "./subscription-jobs.ts";
-
-/** The Platform Currency: every Plan is charged in it. */
-export const PLATFORM_CURRENCY = "GHS";
+import { lockUser } from "../../db/locks.ts";
 
 /** How many Payments the history shows. */
 const PAYMENT_HISTORY_LIMIT = 100;
 
 const DAY = 24 * 60 * 60 * 1000;
 
-const ghs = new Intl.NumberFormat("en-GH", { style: "currency", currency: "GHS" });
 /** A date as Ghana (UTC) reads it, e.g. "31 January 2026". */
 export const formatDay = (date: Date) =>
   new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "Africa/Accra" }).format(date);
-const money = (amount: number, currency: string) =>
-  currency === PLATFORM_CURRENCY ? ghs.format(amount / 100) : `${currency} ${(amount / 100).toFixed(2)}`;
+/** An amount Paystack reported, which may (wrongly) be in another currency than the Platform Currency. */
+const reported = (amount: number, currency: string) =>
+  currency === PLATFORM_CURRENCY ? formatMoney(amount) : `${currency} ${(amount / 100).toFixed(2)}`;
 
 export function toPaymentView(row: Payment): PaymentView {
   return {
     reference: row.reference,
     plan: row.plan as PaidPlan,
     amount: row.amount,
-    currency: row.currency,
+    // Every Payment is created in the Platform Currency (a check constraint keeps it so).
+    currency: PLATFORM_CURRENCY,
     status: row.status,
     failureReason: row.failureReason,
     channel: row.channel,
@@ -177,17 +183,26 @@ export function billingService(deps: Dependencies) {
 
   /**
    * Settles a Payment from what Paystack reports, at most once: "success" with the expected amount and
-   * currency applies the Plan; a mismatch or "failed" marks it FAILED; anything else leaves it PENDING.
+   * currency applies the Plan (even after an earlier decline marked it FAILED); a mismatch or "failed"
+   * marks a PENDING one FAILED; anything else changes nothing.
    * Returns the Payment as it stands, or null if the reference is not ours.
    */
   async function settle(transaction: ProviderTransaction): Promise<Payment | null> {
     const now = clock.now();
+    const matches = (payment: Payment) =>
+      transaction.amount === payment.amount && transaction.currency === payment.currency;
     const outcome = await db.$transaction(async (tx) => {
       const [locked] = await tx.$queryRaw<Array<{ id: string }>>`
         SELECT id FROM payments WHERE reference = ${transaction.reference} FOR UPDATE`;
       if (!locked) return null;
-      const payment = await tx.payment.findUniqueOrThrow({ where: { id: locked.id } });
-      if (payment.status !== "PENDING") return { payment, applied: null };
+      const payment = await tx.payment.findUniqueOrThrow({ where: { id: locked.id }, include: { user: true } });
+      if (payment.status === "SUCCEEDED") return { payment, applied: null };
+      if (payment.status === "FAILED") {
+        // The payer may retry a declined charge on the same checkout: Paystack's success still buys the
+        // Plan. Nothing else reopens a Failed Payment, and a deleted account's checkout stays cancelled.
+        const retriedAndPaid = transaction.status === "success" && matches(payment) && payment.user.deletedAt === null;
+        if (!retriedAndPaid) return { payment, applied: null };
+      }
 
       if (transaction.status === "failed") {
         const failed = await tx.payment.update({
@@ -198,7 +213,7 @@ export function billingService(deps: Dependencies) {
       }
       if (transaction.status !== "success") return { payment, applied: null };
 
-      if (transaction.amount !== payment.amount || transaction.currency !== payment.currency) {
+      if (!matches(payment)) {
         logger.error(
           {
             reference: payment.reference,
@@ -213,15 +228,15 @@ export function billingService(deps: Dependencies) {
             status: "FAILED",
             channel: transaction.channel,
             failureReason:
-              `Paystack reported ${money(transaction.amount, transaction.currency)} instead of ` +
-              `${money(payment.amount, payment.currency)}, so no Plan was applied. Contact support for a refund.`,
+              `Paystack reported ${reported(transaction.amount, transaction.currency)} instead of ` +
+              `${formatMoney(payment.amount)}, so no Plan was applied. Contact support for a refund.`,
           },
         });
         return { payment: rejected, applied: null };
       }
 
       // Serialises purchases (and Auction creation's limit check) per user.
-      await tx.$queryRaw`SELECT 1 FROM users WHERE id = ${payment.userId}::uuid FOR UPDATE`;
+      await lockUser(tx, payment.userId);
       const current = await tx.subscription.findUnique({ where: { userId: payment.userId } });
       const plan = payment.plan as PaidPlan;
       const bought = purchase(current, plan, now, paidPlanTerms(config, plan).durationDays);
@@ -234,6 +249,7 @@ export function billingService(deps: Dependencies) {
         where: { id: payment.id },
         data: {
           status: "SUCCEEDED",
+          failureReason: null,
           paidAt: transaction.paidAt ?? now,
           channel: transaction.channel,
           periodStartsAt: bought.periodStartsAt,
@@ -287,12 +303,12 @@ export function billingService(deps: Dependencies) {
   }
 
   /**
-   * The fallback for a late webhook: asks Paystack for the user's PENDING Payment and settles it the
-   * same way. A Payment that is no longer PENDING is returned as it is.
+   * The fallback for a late webhook: asks Paystack about the user's unpaid Payment (Pending, or Failed and
+   * perhaps retried since) and settles it the same way. A Paid one is returned as it is.
    */
   async function verify(userId: string, reference: string): Promise<PaymentView> {
     const payment = await ownPayment(userId, reference);
-    if (payment.status !== "PENDING") return toPaymentView(payment);
+    if (payment.status === "SUCCEEDED") return toPaymentView(payment);
     let transaction: ProviderTransaction | null;
     try {
       transaction = await gateway.fetchTransaction(reference);

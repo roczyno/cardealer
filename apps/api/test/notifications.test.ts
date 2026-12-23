@@ -171,13 +171,13 @@ describe("Auction closed", () => {
     ]);
     expect((await notificationsOf(app, seller)).items).toEqual([
       expect.objectContaining({
-        type: "AUCTION_ENDED",
+        type: "AUCTION_CLOSED",
         title: "Your 2018 Toyota Corolla LE, one owner sold",
         body: expect.stringContaining("It sold for GH₵51,000.00."),
         link: `/sales/${sale.id}`,
       }),
     ]);
-    // The outbid, and the close of the Auction they watch since bidding (#29); the Sale summary message in
+    // The outbid, and the close of the Auction they watch since bidding; the Sale summary message in
     // the Winner's Conversation adds no "New message".
     expect(await typesOf(app, outbid)).toEqual(["WATCHED_AUCTION_CLOSED", "OUTBID"]);
     expect(auction.id).toBeDefined();
@@ -192,7 +192,7 @@ describe("Auction closed", () => {
     await app.jobs.runDue();
 
     expect(await typesOf(app, winner)).toEqual(["AUCTION_WON"]);
-    expect(await typesOf(app, seller)).toEqual(["AUCTION_ENDED"]);
+    expect(await typesOf(app, seller)).toEqual(["AUCTION_CLOSED"]);
     expect(emailsTo(app, winner).filter((email) => /You won/.test(email.subject))).toHaveLength(1);
   });
 
@@ -204,7 +204,7 @@ describe("Auction closed", () => {
     await app.jobs.runDue();
 
     expect(await typesOf(app, esi)).toEqual(["AUCTION_WON"]);
-    expect(await typesOf(app, seller)).toEqual(["AUCTION_ENDED"]);
+    expect(await typesOf(app, seller)).toEqual(["AUCTION_CLOSED"]);
   });
 
   it("tells the Seller when their Auction went Unsold, but not when they closed it themselves", async () => {
@@ -216,7 +216,7 @@ describe("Auction closed", () => {
 
     expect((await notificationsOf(app, fresh)).items).toEqual([
       expect.objectContaining({
-        type: "AUCTION_ENDED",
+        type: "AUCTION_CLOSED",
         title: "Your 2018 Toyota Corolla LE, one owner went Unsold",
         link: `/auctions/${auction.id}`,
       }),
@@ -240,7 +240,7 @@ describe("Sale changes", () => {
       title: "Ama M. confirmed the Sale of 2018 Toyota Corolla LE, one owner",
       link: `/sales/${sale.id}`,
     });
-    expect(await typesOf(app, seller)).toEqual(["AUCTION_ENDED"]);
+    expect(await typesOf(app, seller)).toEqual(["AUCTION_CLOSED"]);
 
     await app.http.post(`/api/v1/sales/${sale.id}/confirm`).set(winner.auth).expect(200);
     expect((await notificationsOf(app, seller)).items[0]).toMatchObject({
@@ -415,7 +415,7 @@ describe("email preferences", () => {
         "WATCHED_AUCTION_ENDING",
         "WATCHED_AUCTION_CLOSED",
         "AUCTION_WON",
-        "AUCTION_ENDED",
+        "AUCTION_CLOSED",
         "NEW_MESSAGE",
         "SALE_UPDATE",
         "RATING_RECEIVED",

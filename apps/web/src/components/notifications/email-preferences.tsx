@@ -11,7 +11,7 @@ export const notificationTypeLabels: Record<NotificationType, string> = {
   WATCHED_AUCTION_ENDING: "A watched Auction ends in 1 hour",
   WATCHED_AUCTION_CLOSED: "A watched Auction closed",
   AUCTION_WON: "You won an Auction",
-  AUCTION_ENDED: "Your Auction sold or went Unsold",
+  AUCTION_CLOSED: "Your Auction sold or went Unsold",
   NEW_MESSAGE: "New messages",
   SALE_UPDATE: "A Sale changed or needs your action",
   RATING_RECEIVED: "Someone rated you",

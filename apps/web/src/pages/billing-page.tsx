@@ -118,7 +118,7 @@ function PaymentRow({ payment }: { payment: Payment }) {
     <tr className="border-t">
       <td className="py-2 pr-3">{formatDayTime(payment.paidAt ?? payment.createdAt)}</td>
       <td className="py-2 pr-3">{planName(payment.plan)}</td>
-      <td className="py-2 pr-3">{formatAmount(payment.amount, payment.currency)}</td>
+      <td className="py-2 pr-3">{formatAmount(payment.amount)}</td>
       <td className="py-2 pr-3">
         <span className={cn(payment.status === "FAILED" && "text-destructive")} title={payment.failureReason ?? undefined}>
           {paymentStatusLabels[payment.status]}

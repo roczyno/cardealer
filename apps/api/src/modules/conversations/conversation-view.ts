@@ -13,7 +13,7 @@ export type MessageWithSender = MessageRow & { sender: Pick<User, "id" | "firstN
 /** Include this when loading a Conversation for `toConversationView`. */
 export const conversationViewInclude = {
   seller: { select: userSelect },
-  buyer: { select: userSelect },
+  enquirer: { select: userSelect },
   auction: {
     select: {
       id: true,
@@ -38,7 +38,7 @@ type AuctionCard = Pick<
 
 export type ConversationWithDetails = ConversationRow & {
   seller: Pick<User, "id" | "firstName" | "lastName">;
-  buyer: Pick<User, "id" | "firstName" | "lastName">;
+  enquirer: Pick<User, "id" | "firstName" | "lastName">;
   auction: AuctionCard;
   /** The latest message only. */
   messages: MessageWithSender[];
@@ -47,9 +47,9 @@ export type ConversationWithDetails = ConversationRow & {
 type Storage = Pick<ObjectStorage, "publicUrl">;
 
 /** Which side of the Conversation `userId` is on, or null when they are not in it. */
-export function roleIn(conversation: Pick<ConversationRow, "sellerId" | "buyerId">, userId: string): ConversationRole | null {
+export function roleIn(conversation: Pick<ConversationRow, "sellerId" | "enquirerId">, userId: string): ConversationRole | null {
   if (conversation.sellerId === userId) return "SELLER";
-  if (conversation.buyerId === userId) return "BUYER";
+  if (conversation.enquirerId === userId) return "ENQUIRER";
   return null;
 }
 
@@ -96,8 +96,8 @@ export function toConversationView(
     auction: toConversationAuction(row.auction, storage),
     role,
     seller: { ...publicUser(row.seller), role: "SELLER", lastReadAt: row.sellerLastReadAt?.toISOString() ?? null },
-    buyer: { ...publicUser(row.buyer), role: "BUYER", lastReadAt: row.buyerLastReadAt?.toISOString() ?? null },
-    otherParty: publicUser(role === "SELLER" ? row.buyer : row.seller),
+    enquirer: { ...publicUser(row.enquirer), role: "ENQUIRER", lastReadAt: row.enquirerLastReadAt?.toISOString() ?? null },
+    otherParty: publicUser(role === "SELLER" ? row.enquirer : row.seller),
     unreadCount,
     lastMessage: last ? toMessageView(last) : null,
     createdAt: row.createdAt.toISOString(),

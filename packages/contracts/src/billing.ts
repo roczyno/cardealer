@@ -2,6 +2,7 @@ import type { OpenAPIRegistry } from "@asteasolutions/zod-to-openapi";
 import { z } from "zod";
 import { CommonErrorCode, ErrorResponseSchema } from "./errors.ts";
 import { jsonContent } from "./http.ts";
+import { PesewasSchema, PlatformCurrencySchema } from "./money.ts";
 import { PlanSchema } from "./plans.ts";
 import { bearerSecurity, protectedResponses, verifiedOnlyResponses } from "./sessions.ts";
 
@@ -44,7 +45,8 @@ export const PaymentStatusSchema = z.enum(["PENDING", "SUCCEEDED", "FAILED"]).me
   id: "PaymentStatus",
   description:
     "PENDING: waiting for Paystack. SUCCEEDED: paid and verified; the Plan was applied. FAILED: not paid, or " +
-    "Paystack's amount or currency did not match (no Plan applied).",
+    "Paystack's amount or currency did not match (no Plan applied). A declined Payment the payer then retries on " +
+    "the same checkout still becomes SUCCEEDED when Paystack confirms it.",
 });
 export type PaymentStatus = z.infer<typeof PaymentStatusSchema>;
 
@@ -53,8 +55,8 @@ export const PaymentSchema = z
   .object({
     reference: z.string(),
     plan: PaidPlanSchema,
-    amount: z.number().int().positive().meta({ description: "In pesewas, set on the server", example: 15_000 }),
-    currency: z.string().meta({ example: "GHS" }),
+    amount: PesewasSchema.meta({ description: "In pesewas, set on the server", example: 15_000 }),
+    currency: PlatformCurrencySchema,
     status: PaymentStatusSchema,
     failureReason: z.string().nullable().meta({ description: "Why a FAILED payment failed" }),
     channel: z.string().nullable().meta({ description: "How it was paid, from Paystack (e.g. card, mobile_money)" }),
@@ -133,10 +135,11 @@ export function registerBillingPaths(registry: OpenAPIRegistry) {
     path: "/api/v1/billing/payments/{reference}/verify",
     operationId: "verifyPayment",
     tags: ["Billing"],
-    summary: "Ask Paystack about a pending Payment",
+    summary: "Ask Paystack about an unpaid Payment",
     description:
       "The fallback for a late webhook: the server asks Paystack for the transaction and applies it exactly as the " +
-      "webhook would (same checks, applied once). Nothing the client sends decides the outcome.",
+      "webhook would (same checks, applied once). A FAILED Payment is asked about again, in case the payer retried " +
+        "it. Nothing the client sends decides the outcome.",
     security: bearerSecurity,
     request: { params: PaymentReferenceParamsSchema },
     responses: {
@@ -156,7 +159,8 @@ export function registerBillingPaths(registry: OpenAPIRegistry) {
     description:
       "Called by Paystack, not by the web app. The body must be signed: `x-paystack-signature` is the hex HMAC " +
       "SHA-512 of the raw body with the Paystack secret key. `charge.success` applies the Payment once per " +
-      "reference, only if its amount and currency match; a mismatch marks the Payment FAILED. Other events are " +
+      "reference, only if its amount and currency match (also after a decline marked it FAILED); a mismatch marks a " +
+      "PENDING Payment FAILED. Other events are " +
       "acknowledged and ignored.",
     request: {
       headers: z.object({ "x-paystack-signature": z.string().meta({ description: "Hex HMAC SHA-512 of the raw body" }) }),

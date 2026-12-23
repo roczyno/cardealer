@@ -23,7 +23,7 @@ export interface AuctionStartedEvent {
 }
 
 /**
- * The Auction was finalised as Closed: by the close job at its end time (ENDED, with the highest
+ * The Auction was finalised as Closed: by the close job at its end time (END_TIME_PASSED, with the highest
  * Bidder as Winner, or Unsold), by Buy Now, or by the Seller (Unsold). Published once per Auction.
  */
 export interface AuctionClosedEvent {

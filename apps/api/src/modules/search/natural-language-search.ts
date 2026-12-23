@@ -16,7 +16,7 @@ import { PLACE_LIST, regionOfPlace } from "./places.ts";
 
 /**
  * Fixed instructions for NATURAL_LANGUAGE_SEARCH. A constant (cached): the query and today's date go in
- * the input. The eval suite (#39) grades replies to this prompt against expected filter objects.
+ * the input. The eval suite grades replies to this prompt against expected filter objects.
  */
 export const NATURAL_LANGUAGE_SEARCH_SYSTEM = `Your task: turn a buyer's search for cars at auction, written the way people talk, into structured search filters. The query is inside <user_data label="query"> tags. Reply only in the given JSON shape.
 

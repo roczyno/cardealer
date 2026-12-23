@@ -40,7 +40,7 @@ const notFound = () => new AppError(404, NotificationErrorCode.NotFound, "There 
  * Notifications (spec 3.3): stored for the notification centre, pushed to the user's room after commit,
  * and copied by email (a job, per the user's preference for the type). Other modules don't call this
  * directly: the subscribers in `notification-subscribers.ts` react to their post-commit hooks. Modules
- * without a hook of their own (Watchlist #29, Ratings #30) call `notify`.
+ * without a hook of their own (Watchlist, Ratings) call `notify`.
  */
 export function notificationService(deps: Dependencies) {
   const { db, clock, jobs, logger, email, config } = deps;

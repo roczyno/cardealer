@@ -186,7 +186,9 @@ describe("refresh", () => {
   it("picks up changes to the user, such as becoming verified", async () => {
     const app = createTestApp();
     const kofi = await signIn(app, { verified: false });
-    await app.deps.db.user.update({ where: { id: kofi.user.id }, data: { emailVerifiedAt: app.clock.now() } });
+    await app.http.post("/api/v1/auth/resend-verification").send({ email: kofi.user.email }).expect(202);
+    const token = app.outbox.lastTo(kofi.user.email)?.text.match(/verify-email\?token=([\w-]+)/)?.[1];
+    await app.http.post("/api/v1/auth/verify-email").send({ token }).expect(200);
 
     const response = await refresh(app, kofi.refreshToken);
 
