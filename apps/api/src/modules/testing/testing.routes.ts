@@ -8,12 +8,10 @@ import { AppError } from "../../http/errors.ts";
 import { aiPlatform, image, instructions, userWritten } from "../ai/ai.ts";
 import { authGuards, currentUser } from "../auth/authenticate.ts";
 import { removeOrphanedPhotosJob } from "../photos/orphaned-photos.ts";
-import { paidPlanTerms } from "../plans/plans.ts";
 import { realtimeTransaction } from "../../realtime/realtime-transaction.ts";
 
 const ProbeBody = z.object({ name: z.string() });
 const LastEmailQuery = z.object({ to: z.string().min(1) });
-const SubscriptionBody = z.object({ plan: z.enum(["STANDARD", "PREMIUM"]) });
 const EmitInTransactionBody = z.object({ room: z.string(), event: z.string(), message: z.unknown(), rollback: z.boolean() });
 
 /** The AI probe: one question (and optional photos) asked through the AI platform as `feature`. */
@@ -45,7 +43,7 @@ const AI_PROBE_SYSTEM = "You answer test questions about a car. Say how confiden
  * Test-only helpers (e.g. reading the email outbox) belong here, never in the OpenAPI document.
  */
 export function testingRoutes(deps: Dependencies): Router {
-  const { email, db, clock, config } = deps;
+  const { email, db } = deps;
   const router = Router();
   const auth = authGuards(deps);
 
@@ -95,16 +93,11 @@ export function testingRoutes(deps: Dependencies): Router {
   });
 
   /**
-   * Puts the signed-in user on a paid Plan from now, replacing any Subscription: a stand-in for
-   * buying one until Paystack checkout (#32) has a faked flow Playwright can drive.
+   * Makes the signed-in user an Admin (Playwright's stand-in for `pnpm admin:create`, which is the only
+   * real way). Log in again afterwards: the session's role is read at log in.
    */
-  router.post("/me/subscription", auth.requireAuth, async (req, res) => {
-    const { plan } = SubscriptionBody.parse(req.body);
-    const userId = currentUser(req).id;
-    const startsAt = clock.now();
-    const endsAt = new Date(startsAt.getTime() + paidPlanTerms(config, plan).durationDays * 24 * 60 * 60 * 1000);
-    const period = { plan, startsAt, endsAt };
-    await db.subscription.upsert({ where: { userId }, create: { userId, ...period }, update: period });
+  router.post("/me/admin", auth.requireAuth, async (req, res) => {
+    await db.user.update({ where: { id: currentUser(req).id }, data: { role: "ADMIN" } });
     res.status(204).end();
   });
 

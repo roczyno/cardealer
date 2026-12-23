@@ -88,6 +88,7 @@ All settings come from the environment, loaded from the untracked repo-root `.en
 | `TRUST_PROXY` | Number of reverse proxies whose `X-Forwarded-For` is trusted, so rate limits see the real client IP (default 0). |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Send email through Resend. Without a key, email is written to the log (tests record it instead). Required in production. |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_PUBLIC_URL` | Photo storage in Cloudflare R2 (all or none; required in production). The bucket needs public read access at `R2_PUBLIC_URL` and a CORS rule allowing `PUT` with `Content-Type` from the web origin. Without them, photos are kept in memory and served by the API under `/api/v1/__storage__` (lost on restart). |
+| `PAYSTACK_SECRET_KEY` | Paystack secret key for Plan purchases: starts and verifies transactions and checks webhook signatures (HMAC SHA-512). Required in production; set the Paystack webhook URL to `<API origin>/api/v1/billing/paystack/webhook`. Without it (and always on test-mode servers) a fake Paystack serves its own checkout page under `/api/v1/__fake-paystack__` (no money moves). `PAYSTACK_BASE_URL` only points it at a stand-in. |
 | `DISABLE_RATE_LIMITS` | Turns rate limiting off; only the Playwright API server sets it. Refused in production. |
 | `PASSWORD_HASH_ROUNDS` | bcrypt cost factor (default 12; tests use 4). |
 | `JWT_SECRET` | Signs access tokens (at least 32 characters). Required in production; elsewhere a random one is made at startup. |

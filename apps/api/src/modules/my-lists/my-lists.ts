@@ -1,17 +1,19 @@
-import { MyListQuerySchema, type BidStanding, type MyAuctionsPage, type MyBidsPage, type MyListQuery } from "@cardealer/contracts";
+import { MyListQuerySchema, type AuctionStatus, type BidStanding, type MyAuctionsPage, type MyBidsPage, type MyListQuery } from "@cardealer/contracts";
 import type { Dependencies } from "../../container.ts";
 import { auctionStatusAt } from "../auctions/auction-status.ts";
 import { auctionViewInclude, toAuctionSummary, toAuctionView } from "../auctions/auction-view.ts";
 import { reputationOf } from "../ratings/reputation.ts";
+import { watcherCounts } from "../watchlist/watchlist.ts";
 
 const paging = (page: number, pageSize: number, total: number) => ({ page, pageSize, total, totalPages: Math.ceil(total / pageSize) });
 
 /**
  * WINNING or OUTBID while the Auction is open; WON or LOST once Closed. The Winner is the high
  * Bidder at close (or the Buy Now buyer, who also becomes the high Bidder), so the high Bidder
- * decides it even before the close job has finalised the Auction.
+ * decides it even before the close job has finalised the Auction. REMOVED once CarDealer removed it.
  */
-function standingOf(auction: { highBidderId: string | null; status: "SCHEDULED" | "ACTIVE" | "CLOSED" }, userId: string): BidStanding {
+function standingOf(auction: { highBidderId: string | null; status: AuctionStatus }, userId: string): BidStanding {
+  if (auction.status === "REMOVED") return "REMOVED";
   const top = auction.highBidderId === userId;
   if (auction.status === "CLOSED") return top ? "WON" : "LOST";
   return top ? "WINNING" : "OUTBID";
@@ -38,10 +40,12 @@ export function myListsService(deps: Dependencies) {
         // Every row has the same Seller: the caller.
         reputationOf(db, userId),
       ]);
+      const watchers = await watcherCounts(db, rows.map((row) => row.id));
       return {
         items: rows.map((row) => {
           const { outcome, closeReason } = toAuctionView(row, now, deps, reputation);
-          return { ...toAuctionSummary(row, now, deps), outcome, closeReason };
+          const watcherCount = watchers.get(row.id) ?? 0;
+          return { ...toAuctionSummary(row, now, deps), outcome, closeReason, watcherCount };
         }),
         ...paging(page, pageSize, total),
         serverTime: now.toISOString(),
@@ -52,11 +56,12 @@ export function myListsService(deps: Dependencies) {
       const { page, pageSize } = MyListQuerySchema.parse(query);
       const now = clock.now();
       const [counted] = await db.$queryRaw<Array<{ total: number }>>`
-        SELECT count(DISTINCT "auction_id")::int AS total FROM "bids" WHERE "bidder_id" = ${userId}::uuid`;
+        SELECT count(DISTINCT "auction_id")::int AS total FROM "bids"
+        WHERE "bidder_id" = ${userId}::uuid AND "voided_at" IS NULL`;
       const groups = await db.$queryRaw<Array<{ auctionId: string; highest: number; count: number; lastBidAt: Date }>>`
         SELECT "auction_id" AS "auctionId", max("amount")::int AS "highest", count(*)::int AS "count",
                max("placed_at") AS "lastBidAt"
-        FROM "bids" WHERE "bidder_id" = ${userId}::uuid
+        FROM "bids" WHERE "bidder_id" = ${userId}::uuid AND "voided_at" IS NULL
         GROUP BY "auction_id"
         ORDER BY "lastBidAt" DESC, "auction_id"
         LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`;

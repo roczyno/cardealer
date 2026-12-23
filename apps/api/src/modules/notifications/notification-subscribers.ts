@@ -19,6 +19,8 @@ import { notificationService } from "./notifications.ts";
  * is the bidder of the next highest Bid; nobody when the high bidder used Buy Now themselves).
  * AUCTION_CLOSED with no Winner: "Your Auction went Unsold" to the Seller, unless they closed it
  * themselves. Won and sold are told on SALE_CREATED, which links to the Sale.
+ * AUCTION_REMOVED: the Seller and every Bidder, with the reason. BIDS_VOIDED: the Seller and every other
+ * Bidder with a valid Bid left, saying the new Current Bid (and telling its holder).
  */
 export function notificationAuctionSubscriber(deps: Dependencies) {
   const { db } = deps;
@@ -27,7 +29,7 @@ export function notificationAuctionSubscriber(deps: Dependencies) {
   return async (event: AuctionEvent): Promise<void> => {
     if (event.type === "BID_PLACED") {
       const previous = await db.bid.findFirst({
-        where: { auctionId: event.auctionId, amount: { lt: event.currentBid } },
+        where: { auctionId: event.auctionId, amount: { lt: event.currentBid }, voidedAt: null },
         orderBy: { amount: "desc" },
         select: { bidderId: true, auction: { select: { id: true, title: true } } },
       });
@@ -47,6 +49,42 @@ export function notificationAuctionSubscriber(deps: Dependencies) {
         select: { id: true, title: true, sellerId: true },
       });
       await notifications.notify({ type: "AUCTION_ENDED", userId: auction.sellerId, auction, outcome: "UNSOLD" });
+      return;
+    }
+    if (event.type === "AUCTION_REMOVED") {
+      const auction = await db.auction.findUniqueOrThrow({
+        where: { id: event.auctionId },
+        select: { id: true, title: true, sellerId: true, bids: { select: { bidderId: true }, distinct: ["bidderId"] } },
+      });
+      const { sellerId, bids, ...named } = auction;
+      await notifications.notify({ type: "AUCTION_REMOVED", userId: sellerId, auction: named, role: "SELLER", reason: event.reason });
+      for (const { bidderId } of bids) {
+        await notifications.notify({ type: "AUCTION_REMOVED", userId: bidderId, auction: named, role: "BIDDER", reason: event.reason });
+      }
+      return;
+    }
+    if (event.type === "BIDS_VOIDED") {
+      const auction = await db.auction.findUniqueOrThrow({
+        where: { id: event.auctionId },
+        select: {
+          id: true,
+          title: true,
+          sellerId: true,
+          bids: { where: { voidedAt: null }, select: { bidderId: true }, distinct: ["bidderId"] },
+        },
+      });
+      const { sellerId, bids, ...named } = auction;
+      const tell = (userId: string, role: "SELLER" | "HIGH_BIDDER" | "BIDDER") =>
+        notifications.notify({
+          type: "BIDS_VOIDED",
+          userId,
+          auction: named,
+          voidedBidderId: event.voidedBidderId,
+          role,
+          currentBid: event.currentBid,
+        });
+      await tell(sellerId, "SELLER");
+      for (const { bidderId } of bids) await tell(bidderId, bidderId === event.highBidderId ? "HIGH_BIDDER" : "BIDDER");
     }
   };
 }

@@ -9,6 +9,8 @@ import { AskAboutThisCar } from "@/components/auctions/ask-about-this-car";
 import { AuctionStatusBadge } from "@/components/auctions/auction-status-badge";
 import { BidPanel } from "@/components/auctions/bid-panel";
 import { PhotoGallery } from "@/components/auctions/photo-gallery";
+import { ReportAuction } from "@/components/moderation/report-auction";
+import { WatchButton } from "@/components/auctions/watch-button";
 import { Alert } from "@/components/ui/alert";
 import { cn } from "@/lib/utils";
 import { useAuctionLive, type AuctionLiveStatus } from "@/realtime/use-auction-live";
@@ -79,22 +81,35 @@ export function AuctionPage() {
           {data.status === "SCHEDULED" ? "Your Auction is scheduled. Bidding opens at its start time." : "Your Auction is live. Share it with buyers!"}
         </Alert>
       )}
+      {data.removal && (
+        <Alert variant="destructive">
+          <p className="font-semibold">CarDealer removed this Auction.</p>
+          <p>{data.removal.reason}</p>
+        </Alert>
+      )}
       <header className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <AuctionStatusBadge status={data.status} />
           {data.featured && <FeaturedBadge />}
           <LiveIndicator status={live} />
         </div>
-        <h1 className="text-2xl font-bold tracking-tight text-balance sm:text-3xl">{data.title}</h1>
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-          <span>
-            {vehicle.year} {vehicle.make} {vehicle.model}
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <MapPin className="size-3.5" aria-hidden />
-            {data.location.city}, {GHANA_REGIONS[data.location.region].name}
-          </span>
-        </p>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex min-w-0 flex-col gap-2">
+            <h1 className="text-2xl font-bold tracking-tight text-balance sm:text-3xl">{data.title}</h1>
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+              <span>
+                {vehicle.year} {vehicle.make} {vehicle.model}
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <MapPin className="size-3.5" aria-hidden />
+                {data.location.city}, {GHANA_REGIONS[data.location.region].name}
+              </span>
+            </p>
+          </div>
+          <div className="shrink-0">
+            <WatchButton auction={data} />
+          </div>
+        </div>
       </header>
 
       {/* One column on small screens (photos, bidding, the details, then Ask about this car and the Seller); two from lg, the bidding on the right. */}
@@ -121,8 +136,9 @@ export function AuctionPage() {
           <div className="order-2">
             <BidPanel auction={data} clockOffset={data.clockOffset} bids={bids.data?.items} />
           </div>
-          <div className="order-7">
+          <div className="order-7 grid gap-2">
             <SellerCard auction={data} />
+            <ReportAuction auction={data} />
           </div>
           <div className="order-8">
             <BidHistory bids={bids.data?.items} />

@@ -1,9 +1,11 @@
 import { AuctionErrorCode, CommonErrorCode, type CreateAuctionInput } from "@cardealer/contracts";
 import type { Dependencies } from "../../container.ts";
 import { AppError } from "../../http/errors.ts";
+import { lockUnlessSuspended } from "../moderation/suspension.ts";
 import { assertCanAddAuction } from "../plans/plans.ts";
 import { photoService } from "../photos/photos.ts";
 import { afterCommit } from "./after-commit.ts";
+import { OPEN_STATUSES } from "./auction-status.ts";
 import { reputationOf } from "../ratings/reputation.ts";
 import { auctionViewInclude, toAuctionView, type AuctionWithSeller } from "./auction-view.ts";
 
@@ -20,6 +22,8 @@ const notFound = () => new AppError(404, AuctionErrorCode.NotFound, "There is no
 const notSeller = () => new AppError(403, AuctionErrorCode.NotSeller, "Only the Seller can do this.");
 const hasBids = () =>
   new AppError(409, AuctionErrorCode.HasBids, "This Auction has Bids, so it now runs to its end time.");
+export const removed = () =>
+  new AppError(409, AuctionErrorCode.Removed, "CarDealer removed this Auction, so it can't be changed.");
 const alreadyClosed = () => new AppError(409, AuctionErrorCode.Closed, "This Auction is already Closed.");
 
 function formatDuration(ms: number): string {
@@ -35,8 +39,12 @@ const noBidsYet = { bidCount: 0, winnerId: null } as const;
  * Why a Seller's close or delete matched no row. Not the Seller, then Bids (or a Winner), else the
  * Auction is Closed or past its end time (only close checks that, so delete never gets here).
  */
-function whyRefused(row: { sellerId: string; bidCount: number; winnerId: string | null }, userId: string): AppError {
+function whyRefused(
+  row: { sellerId: string; bidCount: number; winnerId: string | null; status: string },
+  userId: string,
+): AppError {
   if (row.sellerId !== userId) return notSeller();
+  if (row.status === "REMOVED") return removed();
   if (row.bidCount > 0 || row.winnerId !== null) return hasBids();
   return alreadyClosed();
 }
@@ -89,6 +97,8 @@ export function auctionService(deps: Dependencies) {
       const status = startsAt > now ? "SCHEDULED" : "ACTIVE";
       const row = await db.$transaction(async (tx) => {
         await assertCanAddAuction(tx, sellerId, now);
+        // assertCanAddAuction locked the Seller's row: a suspension can't slip in before this insert.
+        await lockUnlessSuspended(tx, sellerId);
         const auction = await tx.auction.create({
           data: {
             sellerId,
@@ -135,7 +145,7 @@ export function auctionService(deps: Dependencies) {
     async closeBySeller(id: string, userId: string) {
       const now = clock.now();
       const { count } = await db.auction.updateMany({
-        where: { id, sellerId: userId, ...noBidsYet, status: { not: "CLOSED" }, endsAt: { gt: now } },
+        where: { id, sellerId: userId, ...noBidsYet, status: { in: [...OPEN_STATUSES] }, endsAt: { gt: now } },
         data: { status: "CLOSED", closedAt: now, closeReason: "SELLER_CLOSED", updatedAt: now },
       });
       const row = await load(id);
@@ -157,7 +167,10 @@ export function auctionService(deps: Dependencies) {
 
     /** The Seller deletes their Auction: only while it has no Bids and no Winner. */
     async deleteBySeller(id: string, userId: string) {
-      const { count } = await db.auction.deleteMany({ where: { id, sellerId: userId, ...noBidsYet } });
+      // A Removed Auction stays, as the record of the moderation.
+      const { count } = await db.auction.deleteMany({
+        where: { id, sellerId: userId, ...noBidsYet, status: { not: "REMOVED" } },
+      });
       if (count === 0) throw whyRefused(await load(id), userId);
     },
   };

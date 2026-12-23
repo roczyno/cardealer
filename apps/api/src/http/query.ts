@@ -9,7 +9,7 @@ function unwrap(schema: z.ZodType): z.ZodType {
 
 /**
  * Turns a query string (all strings) into input for an object schema whose fields are numbers, strings
- * or lists: empty values are dropped, numbers are converted, and list fields accept the parameter
+ * booleans or lists: empty values are dropped, numbers and `true`/`false` are converted, and list fields accept the parameter
  * repeated or comma-separated. Anything else is left for the schema to reject.
  */
 export function queryInput(query: unknown, schema: z.ZodObject): Record<string, unknown> {
@@ -27,6 +27,8 @@ export function queryInput(query: unknown, schema: z.ZodObject): Record<string, 
     else if (present.length > 1) input[key] = present;
     else if (inner instanceof z.ZodNumber && typeof present[0] === "string" && /^-?\d+$/.test(present[0])) {
       input[key] = Number(present[0]);
+    } else if (inner instanceof z.ZodBoolean && (present[0] === "true" || present[0] === "false")) {
+      input[key] = present[0] === "true";
     } else input[key] = present[0];
   }
   return input;

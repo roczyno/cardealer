@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createAuction } from "./support/auctions.ts";
-import { signIn } from "./support/sessions.ts";
+import { logInAs, signIn } from "./support/sessions.ts";
 import { createTestApp } from "./support/test-app.ts";
 
 describe("test-only email inbox", () => {
@@ -27,16 +27,15 @@ describe("test-only email inbox", () => {
   });
 });
 
-describe("test-only Plan purchase", () => {
-  it("puts the signed-in user on a paid Plan for 30 days, for end-to-end tests", async () => {
+describe("test-only Admin promotion", () => {
+  it("makes the signed-in user an Admin, who gets in to admin routes after logging in again", async () => {
     const app = createTestApp();
-    const seller = await signIn(app);
+    const ama = await signIn(app);
 
-    const response = await app.http.post("/api/v1/__test__/me/subscription").set(seller.auth).send({ plan: "PREMIUM" });
+    await app.http.post("/api/v1/__test__/me/admin").set(ama.auth).expect(204);
 
-    expect(response.status).toBe(204);
-    const plan = await app.http.get("/api/v1/me/plan").set(seller.auth);
-    expect(plan.body).toMatchObject({ plan: "PREMIUM", endsAt: "2026-01-31T09:00:00.000Z" });
+    const again = await logInAs(app, ama.user);
+    await app.http.get("/api/v1/admin/reports").set(again.auth).expect(200);
   });
 });
 

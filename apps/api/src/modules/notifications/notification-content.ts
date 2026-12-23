@@ -1,4 +1,5 @@
 import type { NotificationType } from "@cardealer/contracts";
+import { AUCTION_LIMITS, PLAN_NAMES, type PaidPlan } from "../plans/plans.ts";
 
 // What each notification says. Notifications are rendered once, when created (and again when a
 // repeat is merged into one), and stored: the notification centre and the email show the same text.
@@ -8,6 +9,10 @@ const MINUTE = 60 * 1000;
 const ghs = new Intl.NumberFormat("en-GH", { style: "currency", currency: "GHS" });
 /** Pesewas as "GH₵51,000.00". */
 const money = (pesewas: number) => ghs.format(pesewas / 100);
+
+/** A date as Ghana (UTC) reads it, e.g. "31 January 2026 at 09:00". */
+const dateTime = (date: Date) =>
+  new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeStyle: "short", timeZone: "Africa/Accra" }).format(date);
 
 /** An Auction as a notification names it. */
 export interface NotifiedAuction {
@@ -71,7 +76,28 @@ export type NotificationEvent =
       from: string;
       /** Where it leads; default the Sale page. */
       link?: string;
-    };
+    }
+  /** CarDealer removed an Auction the user sells or bid on (6.1). At most once per Auction per user. */
+  | { type: "AUCTION_REMOVED"; userId: string; auction: NotifiedAuction; role: "SELLER" | "BIDDER"; reason: string }
+  /**
+   * A suspended Bidder's Bids on an Auction the user sells or bid on were voided (6.1). At most once per
+   * Auction per suspended Bidder per user.
+   */
+  | {
+      type: "BIDS_VOIDED";
+      userId: string;
+      auction: NotifiedAuction;
+      /** The suspended Bidder, for the dedupe key. */
+      voidedBidderId: string;
+      /** SELLER, HIGH_BIDDER (the user now holds the Current Bid) or BIDDER. */
+      role: "SELLER" | "HIGH_BIDDER" | "BIDDER";
+      /** The Current Bid after voiding, in pesewas; null when no valid Bid is left. */
+      currentBid: number | null;
+    }
+  /** #32: the user's paid Plan ends within 3 days. At most once per paid period. */
+  | { type: "PLAN_EXPIRING"; userId: string; plan: PaidPlan; endsAt: Date }
+  /** #32: the user's paid Plan ended (back on Free). At most once per paid period. */
+  | { type: "PLAN_LAPSED"; userId: string; plan: PaidPlan; endedAt: Date };
 
 export interface RenderedNotification {
   title: string;
@@ -171,6 +197,55 @@ export function renderNotification(event: NotificationEvent, count = 1): Rendere
         link: event.link ?? `/sales/${event.rating.saleId}`,
         dedupeKey: `rating:${event.rating.id}`,
       };
+    case "AUCTION_REMOVED":
+      return {
+        title:
+          event.role === "SELLER"
+            ? `CarDealer removed your Auction ${event.auction.title}`
+            : `CarDealer removed ${event.auction.title}, an Auction you bid on`,
+        body:
+          `Reason: ${preview(event.reason)} ` +
+          (event.role === "SELLER"
+            ? "It no longer accepts Bids and won't have a Winner."
+            : "Your Bids no longer count and the Auction won't have a Winner."),
+        link: `/auctions/${event.auction.id}`,
+        dedupeKey: `removed:${event.auction.id}`,
+      };
+    case "BIDS_VOIDED": {
+      const current =
+        event.currentBid === null
+          ? "No valid Bid is left, so bidding starts again from the Starting Bid."
+          : event.role === "HIGH_BIDDER"
+            ? `You now hold the Current Bid of ${money(event.currentBid)}.`
+            : `The Current Bid is now ${money(event.currentBid)}.`;
+      return {
+        title: `Bids on ${event.auction.title} were voided`,
+        body: `A Bidder's account was suspended, so their Bids no longer count. ${current} The end time is unchanged.`,
+        link: `/auctions/${event.auction.id}`,
+        dedupeKey: `voided:${event.auction.id}:${event.voidedBidderId}`,
+      };
+    }
+    case "PLAN_EXPIRING": {
+      const limit = AUCTION_LIMITS[event.plan];
+      const listing = limit === null ? "as many Auctions as you like" : `up to ${limit} Auctions at a time`;
+      return {
+        title: `Your ${PLAN_NAMES[event.plan]} Plan ends on ${dateTime(event.endsAt)}`,
+        body:
+          `Renew it to keep listing ${listing}. Renewing early adds the new days to the current end date, so you ` +
+          "lose nothing.",
+        link: "/billing",
+        dedupeKey: `plan-expiring:${event.endsAt.toISOString()}`,
+      };
+    }
+    case "PLAN_LAPSED":
+      return {
+        title: `Your ${PLAN_NAMES[event.plan]} Plan has ended`,
+        body:
+          `You're back on the Free Plan: ${AUCTION_LIMITS.FREE} Scheduled or Active Auction at a time. Auctions ` +
+          "already running continue to their end. Buy a Plan again to list more.",
+        link: "/billing",
+        dedupeKey: `plan-lapsed:${event.endedAt.toISOString()}`,
+      };
   }
 }
 
@@ -221,4 +296,8 @@ export const emailActionLabel: Record<NotificationType, string> = {
   NEW_MESSAGE: "Read and reply",
   SALE_UPDATE: "Open the Sale",
   RATING_RECEIVED: "Open in CarDealer",
+  AUCTION_REMOVED: "View the Auction",
+  BIDS_VOIDED: "View the Auction",
+  PLAN_EXPIRING: "Renew your Plan",
+  PLAN_LAPSED: "See Plans",
 };

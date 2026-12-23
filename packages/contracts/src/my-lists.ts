@@ -25,6 +25,7 @@ const pageFields = {
 export const MyAuctionSchema = AuctionSummarySchema.extend({
   outcome: AuctionOutcomeSchema.nullable().meta({ description: "Set once the Auction is finalised as Closed" }),
   closeReason: AuctionCloseReasonSchema.nullable(),
+  watcherCount: z.number().int().min(0).meta({ description: "How many users have this Auction on their Watchlist" }),
 }).meta({ id: "MyAuction" });
 export type MyAuction = z.infer<typeof MyAuctionSchema>;
 
@@ -35,9 +36,10 @@ export type MyAuctionsPage = z.infer<typeof MyAuctionsPageSchema>;
 
 /**
  * Where the user stands on an Auction they bid on. While it is open: WINNING (they hold the Current Bid)
- * or OUTBID. Once Closed (or past its end time): WON (they are the Winner) or LOST.
+ * or OUTBID. Once Closed (or past its end time): WON (they are the Winner) or LOST. REMOVED: CarDealer
+ * removed the Auction (no Winner).
  */
-export const BidStandingSchema = z.enum(["WINNING", "OUTBID", "WON", "LOST"]).meta({ id: "BidStanding" });
+export const BidStandingSchema = z.enum(["WINNING", "OUTBID", "WON", "LOST", "REMOVED"]).meta({ id: "BidStanding" });
 export type BidStanding = z.infer<typeof BidStandingSchema>;
 
 /** An Auction the user bid on, once per Auction however many Bids they placed. */

@@ -3,6 +3,8 @@ import {
   RealtimeRoom,
   type Auction,
   type AuctionClosedMessage,
+  type AuctionRemovedMessage,
+  type BidsVoidedMessage,
   type AuctionStartedMessage,
   type BidHistory,
   type BidPlacedMessage,
@@ -70,12 +72,23 @@ export function useAuctionLive(auctionId: string): AuctionLiveStatus {
       void queryClient.invalidateQueries({ queryKey: auctionKeys.detail(auctionId), exact: true });
     };
 
+    // Removal and voided Bids change several fields (and the history): read both afresh.
+    const onModerated = (message: AuctionRemovedMessage | BidsVoidedMessage) => {
+      if (message.auctionId !== auctionId) return;
+      void queryClient.invalidateQueries({ queryKey: auctionKeys.detail(auctionId), exact: true });
+      void queryClient.invalidateQueries({ queryKey: auctionKeys.bids(auctionId), exact: true });
+    };
+
     socket.on("disconnect", onDisconnect);
+    socket.on(AuctionRealtimeEvent.AuctionRemoved, onModerated);
+    socket.on(AuctionRealtimeEvent.BidsVoided, onModerated);
     socket.on(AuctionRealtimeEvent.BidPlaced, onBidPlaced);
     socket.on(AuctionRealtimeEvent.AuctionStarted, onStarted);
     socket.on(AuctionRealtimeEvent.AuctionClosed, onClosed);
     return () => {
       socket.off("disconnect", onDisconnect);
+      socket.off(AuctionRealtimeEvent.AuctionRemoved, onModerated);
+      socket.off(AuctionRealtimeEvent.BidsVoided, onModerated);
       socket.off(AuctionRealtimeEvent.BidPlaced, onBidPlaced);
       socket.off(AuctionRealtimeEvent.AuctionStarted, onStarted);
       socket.off(AuctionRealtimeEvent.AuctionClosed, onClosed);

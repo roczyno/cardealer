@@ -4,6 +4,7 @@ import type { Dependencies } from "../../container.ts";
 import type { Transaction } from "../../db/client.ts";
 import type { Role, SessionRevocationReason, User } from "../../generated/prisma/client.ts";
 import { AppError } from "../../http/errors.ts";
+import { lockUnlessSuspended } from "../moderation/suspension.ts";
 import { accessTokens } from "./access-tokens.ts";
 import { hashPassword, verifyPassword } from "./password.ts";
 
@@ -80,10 +81,15 @@ export function sessionService(deps: Dependencies) {
   }
 
   const service = {
-    /** Starts a new session family for a user (log in, password reset; later also Google sign-in). */
+    /**
+     * Starts a new session family for a user (log in, password reset, Google sign-in). Throws
+     * ACCOUNT_SUSPENDED (403) for a suspended user: that is what blocks every way of signing in.
+     */
     async start(userId: string): Promise<IssuedSession> {
       const now = clock.now();
       const { user, familyId, refresh } = await db.$transaction(async (tx) => {
+        // Suspension locks the row for update and revokes every family: no new one can start after it.
+        await lockUnlessSuspended(tx, userId);
         const user = await tx.user.findUniqueOrThrow({ where: { id: userId } });
         const family = await tx.sessionFamily.create({ data: { userId, createdAt: now, lastUsedAt: now } });
         return { user, familyId: family.id, refresh: await issueRefreshToken(tx, family.id, now) };
@@ -110,7 +116,7 @@ export function sessionService(deps: Dependencies) {
         });
         if (!stored) return fail("unknown");
         const { family } = stored;
-        if (family.revokedAt) return fail("revoked", family.id);
+        if (family.revokedAt || family.user.suspendedAt) return fail("revoked", family.id);
         if (!stored.rotatedAt && stored.expiresAt.getTime() <= now.getTime()) return fail("expired", family.id);
 
         // Conditional claim: of two concurrent refreshes with one token, only one rotates it.
@@ -163,9 +169,9 @@ export function sessionService(deps: Dependencies) {
       if (!claims) return undefined;
       const family = await db.sessionFamily.findUnique({
         where: { id: claims.sessionId },
-        select: { revokedAt: true, user: { select: { id: true, role: true, emailVerifiedAt: true } } },
+        select: { revokedAt: true, user: { select: { id: true, role: true, emailVerifiedAt: true, suspendedAt: true } } },
       });
-      if (!family || family.revokedAt || family.user.id !== claims.userId) return undefined;
+      if (!family || family.revokedAt || family.user.suspendedAt || family.user.id !== claims.userId) return undefined;
       return { id: family.user.id, role: family.user.role, verified: family.user.emailVerifiedAt !== null, sessionId: claims.sessionId };
     },
   };
