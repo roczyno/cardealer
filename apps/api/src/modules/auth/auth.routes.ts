@@ -12,13 +12,14 @@ import {
   type AvailableSignInMethods,
   type VerifyEmailResponse,
 } from "@cardealer/contracts";
-import { Router, type CookieOptions, type Request, type Response } from "express";
+import { Router, type Request, type Response } from "express";
 import type { Dependencies } from "../../container.ts";
 import { AppError } from "../../http/errors.ts";
 import { createRateLimiter, type RateLimitRule } from "../../http/rate-limit.ts";
 import { authGuards, currentUser } from "./authenticate.ts";
 import { googleSignInService } from "./google-sign-in.ts";
 import { passwordService } from "./passwords.ts";
+import { clearRefreshCookie as clearCookie, refreshCookieOptions } from "./refresh-cookie.ts";
 import { registrationService } from "./registration.ts";
 import { sessionExpired, sessionService, type IssuedSession } from "./sessions.ts";
 
@@ -78,13 +79,7 @@ export function authRoutes(deps: Dependencies): Router {
   const auth = authGuards(deps);
   const googleSignIn = googleSignInService(deps);
 
-  // The refresh token is only ever sent to the refresh endpoint, and is unreadable by scripts.
-  const refreshCookie: CookieOptions = {
-    httpOnly: true,
-    secure: true,
-    sameSite: deps.config.REFRESH_COOKIE_SAME_SITE,
-    path: REFRESH_PATH,
-  };
+  const refreshCookie = refreshCookieOptions(deps.config);
   function sendSession(res: Response, session: IssuedSession) {
     res.cookie(REFRESH_COOKIE_NAME, session.refreshToken, {
       ...refreshCookie,
@@ -92,7 +87,7 @@ export function authRoutes(deps: Dependencies): Router {
     });
     res.set("Cache-Control", "no-store").json(session.body);
   }
-  const clearRefreshCookie = (res: Response) => res.clearCookie(REFRESH_COOKIE_NAME, refreshCookie);
+  const clearRefreshCookie = (res: Response) => clearCookie(res, deps.config);
 
   router.post("/auth/register", async (req, res) => {
     await limiter.hit(authRateLimits.registerPerIp, clientIp(req));

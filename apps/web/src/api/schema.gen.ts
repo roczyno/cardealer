@@ -229,7 +229,11 @@ export interface paths {
         get: operations["getProfile"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete your account
+         * @description Anonymises the account to "Deleted user" (placeholder email; password, phone and Google sign-in removed) and ends every session. Bids, Sales, Ratings and Messages stay, shown as "Deleted user". Refused with 409 while you sell a Scheduled or Active Auction, hold the Current Bid on an Active Auction, or are a party to a Pending Sale. Clears the refresh cookie.
+         */
+        delete: operations["deleteAccount"];
         options?: never;
         head?: never;
         /**
@@ -1022,6 +1026,25 @@ export interface components {
              * @example 024 123 4567
              */
             phone?: string | null;
+        };
+        AccountDeletionBlocker: {
+            /**
+             * @description SELLING: you are the Seller of a Scheduled or Active Auction (close it before the first Bid, or wait for it to end). LEADING_BID: you hold the Current Bid on an Active Auction (Bids are binding). PENDING_SALE: you are a party to a Pending Sale (confirm it or mark it Fell Through).
+             * @enum {string}
+             */
+            kind: "SELLING" | "LEADING_BID" | "PENDING_SALE";
+            /** Format: uuid */
+            auctionId: string;
+            title: string;
+            /**
+             * Format: uuid
+             * @description Set for PENDING_SALE
+             */
+            saleId: string | null;
+        };
+        DeleteAccountRequest: {
+            /** @description Required when the account has a password */
+            currentPassword?: string;
         };
         ForgotPasswordRequest: {
             /**
@@ -2630,6 +2653,66 @@ export interface operations {
             };
         };
     };
+    deleteAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DeleteAccountRequest"];
+            };
+        };
+        responses: {
+            /** @description Account deleted and signed out everywhere */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description CURRENT_PASSWORD_INCORRECT or VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ACCOUNT_HAS_OPEN_COMMITMENTS: settle the listed Auctions and Sales first */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example Route not found */
+                        message: string;
+                        /**
+                         * @description Stable, machine-readable error code
+                         * @example NOT_FOUND
+                         */
+                        code: string;
+                        details?: {
+                            blockers: components["schemas"]["AccountDeletionBlocker"][];
+                        };
+                    };
+                };
+            };
+        };
+    };
     updateProfile: {
         parameters: {
             query?: never;
@@ -3817,6 +3900,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description PARTICIPANT_DELETED: the Seller deleted their account */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     getInbox: {
@@ -4020,6 +4112,15 @@ export interface operations {
             };
             /** @description CONVERSATION_NOT_FOUND: no such Conversation, or the caller is not in it */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PARTICIPANT_DELETED: the other participant deleted their account */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

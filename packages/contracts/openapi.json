@@ -394,6 +394,53 @@
         },
         "additionalProperties": false
       },
+      "AccountDeletionBlocker": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "SELLING",
+              "LEADING_BID",
+              "PENDING_SALE"
+            ],
+            "description": "SELLING: you are the Seller of a Scheduled or Active Auction (close it before the first Bid, or wait for it to end). LEADING_BID: you hold the Current Bid on an Active Auction (Bids are binding). PENDING_SALE: you are a party to a Pending Sale (confirm it or mark it Fell Through)."
+          },
+          "auctionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "saleId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Set for PENDING_SALE"
+          }
+        },
+        "required": [
+          "kind",
+          "auctionId",
+          "title",
+          "saleId"
+        ]
+      },
+      "DeleteAccountRequest": {
+        "type": "object",
+        "properties": {
+          "currentPassword": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "Required when the account has a password"
+          }
+        },
+        "additionalProperties": false
+      },
       "ForgotPasswordRequest": {
         "type": "object",
         "properties": {
@@ -4090,6 +4137,92 @@
             }
           }
         }
+      },
+      "delete": {
+        "operationId": "deleteAccount",
+        "tags": [
+          "Account"
+        ],
+        "summary": "Delete your account",
+        "description": "Anonymises the account to \"Deleted user\" (placeholder email; password, phone and Google sign-in removed) and ends every session. Bids, Sales, Ratings and Messages stay, shown as \"Deleted user\". Refused with 409 while you sell a Scheduled or Active Auction, hold the Current Bid on an Active Auction, or are a party to a Pending Sale. Clears the refresh cookie.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteAccountRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Account deleted and signed out everywhere"
+          },
+          "400": {
+            "description": "CURRENT_PASSWORD_INCORRECT or VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ACCOUNT_HAS_OPEN_COMMITMENTS: settle the listed Auctions and Sales first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "example": "Route not found"
+                    },
+                    "code": {
+                      "type": "string",
+                      "description": "Stable, machine-readable error code",
+                      "example": "NOT_FOUND"
+                    },
+                    "details": {
+                      "type": "object",
+                      "properties": {
+                        "blockers": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/AccountDeletionBlocker"
+                          }
+                        }
+                      },
+                      "required": [
+                        "blockers"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message",
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/auth/forgot-password": {
@@ -5828,6 +5961,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "PARTICIPANT_DELETED: the Seller deleted their account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -6135,6 +6278,16 @@
           },
           "404": {
             "description": "CONVERSATION_NOT_FOUND: no such Conversation, or the caller is not in it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PARTICIPANT_DELETED: the other participant deleted their account",
             "content": {
               "application/json": {
                 "schema": {

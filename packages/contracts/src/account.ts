@@ -1,6 +1,6 @@
 import type { OpenAPIRegistry } from "@asteasolutions/zod-to-openapi";
 import { z } from "zod";
-import { PersonNameSchema } from "./auth.ts";
+import { PASSWORD_MAX_LENGTH, PersonNameSchema } from "./auth.ts";
 import { ErrorResponseSchema } from "./errors.ts";
 import { jsonContent } from "./http.ts";
 import { bearerSecurity, protectedResponses, RoleSchema } from "./sessions.ts";
@@ -69,6 +69,49 @@ export const UpdateProfileRequestSchema = z
   .meta({ id: "UpdateProfileRequest" });
 export type UpdateProfileRequest = z.input<typeof UpdateProfileRequestSchema>;
 
+/**
+ * Deleting your own account. Accounts with a password must confirm it; Google-only accounts have none
+ * to give (the web app asks them to type a confirmation instead).
+ */
+export const DeleteAccountRequestSchema = z
+  .strictObject({
+    currentPassword: z
+      .string()
+      .min(1, "Enter your password")
+      .max(PASSWORD_MAX_LENGTH, "Your password is incorrect")
+      .optional()
+      .meta({ description: "Required when the account has a password" }),
+  })
+  .meta({ id: "DeleteAccountRequest" });
+export type DeleteAccountRequest = z.input<typeof DeleteAccountRequestSchema>;
+
+/** The name everyone sees in place of a deleted account's. */
+export const DELETED_USER_NAME = "Deleted user";
+
+/** Something that must be settled before the account can be deleted. */
+export const AccountDeletionBlockerSchema = z
+  .object({
+    kind: z.enum(["SELLING", "LEADING_BID", "PENDING_SALE"]).meta({
+      description:
+        "SELLING: you are the Seller of a Scheduled or Active Auction (close it before the first Bid, or wait for it to end). " +
+        "LEADING_BID: you hold the Current Bid on an Active Auction (Bids are binding). " +
+        "PENDING_SALE: you are a party to a Pending Sale (confirm it or mark it Fell Through).",
+    }),
+    auctionId: z.uuid(),
+    title: z.string(),
+    saleId: z.uuid().nullable().meta({ description: "Set for PENDING_SALE" }),
+  })
+  .meta({ id: "AccountDeletionBlocker" });
+export type AccountDeletionBlocker = z.infer<typeof AccountDeletionBlockerSchema>;
+
+export const AccountErrorCode = {
+  /** 409: open Auctions, leading Bids or Pending Sales must be settled first; `details.blockers` lists them. */
+  AccountHasOpenCommitments: "ACCOUNT_HAS_OPEN_COMMITMENTS",
+  /** 400: the password confirming the deletion is missing or wrong. */
+  PasswordIncorrect: "CURRENT_PASSWORD_INCORRECT",
+} as const;
+export type AccountErrorCode = (typeof AccountErrorCode)[keyof typeof AccountErrorCode];
+
 export function registerAccountPaths(registry: OpenAPIRegistry) {
   registry.registerPath({
     method: "get",
@@ -96,6 +139,30 @@ export function registerAccountPaths(registry: OpenAPIRegistry) {
     responses: {
       200: jsonContent(ProfileSchema, "Your updated profile"),
       400: jsonContent(ErrorResponseSchema, "VALIDATION_FAILED, including for fields that can't be changed"),
+      ...protectedResponses,
+    },
+  });
+
+  registry.registerPath({
+    method: "delete",
+    path: "/api/v1/me",
+    operationId: "deleteAccount",
+    tags: ["Account"],
+    summary: "Delete your account",
+    description:
+      "Anonymises the account to \"Deleted user\" (placeholder email; password, phone and Google sign-in removed) and " +
+      "ends every session. Bids, Sales, Ratings and Messages stay, shown as \"Deleted user\". Refused with 409 while you " +
+      "sell a Scheduled or Active Auction, hold the Current Bid on an Active Auction, or are a party to a Pending Sale. " +
+      "Clears the refresh cookie.",
+    security: bearerSecurity,
+    request: { body: { content: { "application/json": { schema: DeleteAccountRequestSchema } } } },
+    responses: {
+      204: { description: "Account deleted and signed out everywhere" },
+      400: jsonContent(ErrorResponseSchema, `${AccountErrorCode.PasswordIncorrect} or VALIDATION_FAILED`),
+      409: jsonContent(
+        ErrorResponseSchema.extend({ details: z.object({ blockers: z.array(AccountDeletionBlockerSchema) }).optional() }),
+        `${AccountErrorCode.AccountHasOpenCommitments}: settle the listed Auctions and Sales first`,
+      ),
       ...protectedResponses,
     },
   });
