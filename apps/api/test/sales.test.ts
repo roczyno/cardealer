@@ -333,3 +333,127 @@ describe("phone numbers", () => {
     expect(view.winner.phone).toBeNull();
   });
 });
+
+describe("reminders", () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const remindersTo = (app: TestApp, party: Party) =>
+    app.outbox.sent.filter((email) => email.to === party.user.email && /still open/.test(email.subject));
+  const at = (sale: { createdAt: string }, days: number) => new Date(new Date(sale.createdAt).getTime() + days * DAY);
+
+  async function givenOpenSale(app: TestApp) {
+    const given = await givenSale(app);
+    const [sale] = await mySales(app, given.winner);
+    return { ...given, sale: sale as { id: string; createdAt: string } };
+  }
+
+  it("go to both parties when the Sale is still unresolved after 7 and after 14 days", async () => {
+    const app = createTestApp();
+    const { sale, seller, winner } = await givenOpenSale(app);
+
+    app.clock.set(new Date(at(sale, 7).getTime() - 1));
+    await app.jobs.runDue();
+    expect(remindersTo(app, seller)).toEqual([]);
+
+    app.clock.set(at(sale, 7));
+    await app.jobs.runDue();
+    expect(remindersTo(app, seller)).toHaveLength(1);
+    expect(remindersTo(app, winner)).toHaveLength(1);
+    expect(remindersTo(app, winner)[0]?.text).toContain(`/sales/${sale.id}`);
+    expect(app.saleEvents.at(-1)).toMatchObject({ type: "SALE_REMINDER", daysUnresolved: 7, sale: { id: sale.id } });
+
+    app.clock.set(at(sale, 14));
+    await app.jobs.runDue();
+    expect(remindersTo(app, seller)).toHaveLength(2);
+    expect(remindersTo(app, winner)).toHaveLength(2);
+    expect(app.saleEvents.at(-1)).toMatchObject({ type: "SALE_REMINDER", daysUnresolved: 14 });
+
+    app.clock.set(at(sale, 30));
+    await app.jobs.runDue();
+    await app.jobs.runScheduled();
+    expect(remindersTo(app, seller)).toHaveLength(2);
+  });
+
+  it("stop once the Sale is resolved", async () => {
+    const app = createTestApp();
+    const { sale, seller, winner } = await givenOpenSale(app);
+    await confirm(app, sale, seller).expect(200);
+    await confirm(app, sale, winner).expect(200);
+    const { sale: failed, seller: other } = await givenOpenSale(app);
+    await fellThrough(app, failed, other, "Sold elsewhere.").expect(200);
+
+    app.clock.set(at(failed, 15));
+    await app.jobs.runDue();
+    await app.jobs.runScheduled();
+
+    expect(app.outbox.sent.filter((email) => /still open/.test(email.subject))).toEqual([]);
+    expect(app.saleEvents.filter((event) => event.type === "SALE_REMINDER")).toEqual([]);
+  });
+
+  it("are sent once even when a reminder job runs twice", async () => {
+    const app = createTestApp();
+    const { sale, seller } = await givenOpenSale(app);
+    const reminder = app.jobs.pending.find((job) => job.name === "sale-reminder");
+    expect(reminder).toBeDefined();
+
+    app.clock.set(at(sale, 7));
+    await Promise.all([app.jobs.run("sale-reminder", reminder?.data), app.jobs.run("sale-reminder", reminder?.data)]);
+    await app.jobs.runDue();
+
+    expect(remindersTo(app, seller)).toHaveLength(1);
+  });
+
+  it("are sent by the Sales sweep when their jobs were lost", async () => {
+    const app = createTestApp();
+    const first = await givenOpenSale(app);
+    const second = await givenOpenSale(app);
+    app.jobs.discard(() => true);
+
+    app.clock.set(at(second.sale, 7));
+    await app.jobs.runScheduled();
+    expect(remindersTo(app, first.seller)).toHaveLength(1);
+    expect(remindersTo(app, second.winner)).toHaveLength(1);
+
+    app.clock.set(at(first.sale, 20));
+    await app.jobs.runScheduled();
+    await app.jobs.runScheduled();
+    expect(remindersTo(app, first.seller)).toHaveLength(2);
+    expect(remindersTo(app, second.winner)).toHaveLength(2);
+  });
+
+  it("skip the 7-day reminder when 14 days have already passed", async () => {
+    const app = createTestApp();
+    const { sale, seller, winner } = await givenOpenSale(app);
+    app.jobs.discard(() => true);
+
+    app.clock.set(at(sale, 15));
+    await app.jobs.runScheduled();
+
+    expect(remindersTo(app, seller)).toHaveLength(1);
+    expect(remindersTo(app, winner)).toHaveLength(1);
+    expect(app.saleEvents.filter((event) => event.type === "SALE_REMINDER")).toEqual([
+      expect.objectContaining({ daysUnresolved: 14 }),
+    ]);
+  });
+});
+
+describe("the Sale hook", () => {
+  it("logs a failing subscriber without undoing the change or stopping the others", async () => {
+    const app = createTestApp();
+    app.deps.saleEvents.subscribe(() => {
+      throw new Error("Conversations are down");
+    });
+    const later: string[] = [];
+    app.deps.saleEvents.subscribe((event) => {
+      later.push(event.type);
+    });
+    const { sale, winner } = await givenSale(app);
+
+    await confirm(app, sale, winner).expect(200);
+
+    expect(later).toEqual(["SALE_CREATED", "SALE_CONFIRMED"]);
+    expect(app.logs.lines.filter((line) => line.msg === "A Sale event subscriber failed")).toEqual([
+      expect.objectContaining({ event: "SALE_CREATED", saleId: sale.id }),
+      expect.objectContaining({ event: "SALE_CONFIRMED", saleId: sale.id }),
+    ]);
+  });
+});

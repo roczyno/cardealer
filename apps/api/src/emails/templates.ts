@@ -138,3 +138,41 @@ export function aiBudgetAlarmTemplate({
     ],
   });
 }
+
+const ghs = new Intl.NumberFormat("en-GH", { style: "currency", currency: "GHS" });
+
+/** To both parties of a Sale still unresolved after 7 and after 14 days. */
+export function saleReminderTemplate({
+  firstName,
+  role,
+  auctionTitle,
+  amount,
+  daysUnresolved,
+  saleUrl,
+}: {
+  firstName: string;
+  role: "SELLER" | "WINNER";
+  auctionTitle: string;
+  /** In pesewas. */
+  amount: number;
+  daysUnresolved: number;
+  saleUrl: string;
+}): RenderedEmail {
+  const deal =
+    role === "SELLER"
+      ? `the sale of your ${auctionTitle} for ${ghs.format(amount / 100)}`
+      : `your purchase of the ${auctionTitle} for ${ghs.format(amount / 100)}`;
+  return renderEmail({
+    subject: `Your Sale of ${auctionTitle} is still open`,
+    greeting: `Hi ${firstName},`,
+    blocks: [
+      {
+        paragraph:
+          `It's been ${daysUnresolved} days since the Auction closed, and ${deal} hasn't been settled on CarDealer yet. ` +
+          "Once the car and the money have changed hands, confirm it. If it didn't go ahead, mark it Fell Through and say why.",
+      },
+      { action: "Open the Sale", url: saleUrl },
+      { paragraph: "Your Sale page also shows the other party's phone number, so you can reach them directly." },
+    ],
+  });
+}
