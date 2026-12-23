@@ -31,8 +31,8 @@ export const authRateLimits = {
   loginPerIp: { name: "login:ip", limit: 100, windowMs: HOUR },
   /** Slows password guessing against one account. */
   loginPerEmail: { name: "login:email", limit: 10, windowMs: 15 * MINUTE },
-  /** A tab refreshes about every 15 minutes; this only stops floods. */
-  refreshPerIp: { name: "refresh:ip", limit: 300, windowMs: HOUR },
+  /** Every page load and every 15 minutes of use refreshes once; this only stops floods. */
+  refreshPerIp: { name: "refresh:ip", limit: 600, windowMs: HOUR },
 } satisfies Record<string, RateLimitRule>;
 
 // Identical for every outcome, so the response never reveals whether an email is registered.

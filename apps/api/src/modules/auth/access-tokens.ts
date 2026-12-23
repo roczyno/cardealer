@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { jwtVerify, SignJWT } from "jose";
 import { z } from "zod";
 import type { Config } from "../../config.ts";
@@ -34,6 +35,8 @@ export function accessTokens({ config, clock }: { config: Config; clock: Clock }
       const token = await new SignJWT({ role: claims.role, verified: claims.verified, sid: claims.sessionId })
         .setProtectedHeader({ alg: "HS256", typ: "JWT" })
         .setSubject(claims.userId)
+        // Unique per token, so two tokens issued in the same second still differ.
+        .setJti(randomUUID())
         .setIssuer(ISSUER)
         .setAudience(AUDIENCE)
         .setIssuedAt(issuedAt)
