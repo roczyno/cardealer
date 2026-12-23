@@ -1873,6 +1873,11 @@
           },
           "closeReason": {
             "$ref": "#/components/schemas/AuctionCloseReason"
+          },
+          "watcherCount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How many users have this Auction on their Watchlist"
           }
         },
         "required": [
@@ -1892,7 +1897,8 @@
           "vehicle",
           "coverPhoto",
           "outcome",
-          "closeReason"
+          "closeReason",
+          "watcherCount"
         ]
       },
       "MyBidsPage": {
@@ -3604,6 +3610,85 @@
         },
         "required": [
           "question"
+        ]
+      },
+      "WatchStatus": {
+        "type": "object",
+        "properties": {
+          "watching": {
+            "type": "boolean",
+            "description": "Whether the Auction is on the caller's Watchlist"
+          },
+          "watcherCount": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "How many users watch the Auction: only for its Seller, null for everyone else"
+          }
+        },
+        "required": [
+          "watching",
+          "watcherCount"
+        ]
+      },
+      "WatchlistPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WatchlistItem"
+            },
+            "description": "Open Auctions first, ending soonest first; then Closed ones (or past their end time), latest first"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "totalPages": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "serverTime": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The server's clock when this was read, to correct countdowns"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total",
+          "totalPages",
+          "serverTime"
+        ]
+      },
+      "WatchlistItem": {
+        "type": "object",
+        "properties": {
+          "auction": {
+            "$ref": "#/components/schemas/AuctionSummary"
+          },
+          "watchedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the user started watching (or first bid on) the Auction"
+          }
+        },
+        "required": [
+          "auction",
+          "watchedAt"
         ]
       },
       "PriceGuidance": {
@@ -7675,6 +7760,273 @@
           },
           "503": {
             "description": "AI_FEATURE_DISABLED or AI_UNAVAILABLE: hide the feature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auctions/{id}/watch": {
+      "get": {
+        "operationId": "watchStatus",
+        "tags": [
+          "Watchlist"
+        ],
+        "summary": "Whether I watch this Auction (and, for its Seller, how many users do)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Auction id"
+            },
+            "required": true,
+            "description": "Auction id",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The caller's watch status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AUCTION_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "watchAuction",
+        "tags": [
+          "Watchlist"
+        ],
+        "summary": "Add the Auction to my Watchlist",
+        "description": "Idempotent. Watchers are notified when the Auction ends in 1 hour and when it closes. Bidding adds the Auction to the Bidder's Watchlist automatically. Not for the Seller, nor once the Auction is Closed.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Auction id"
+            },
+            "required": true,
+            "description": "Auction id",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Watching",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SELLER_CANNOT_WATCH",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AUCTION_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "AUCTION_CLOSED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "unwatchAuction",
+        "tags": [
+          "Watchlist"
+        ],
+        "summary": "Remove the Auction from my Watchlist",
+        "description": "Idempotent; also for Closed Auctions.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Auction id"
+            },
+            "required": true,
+            "description": "Auction id",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Not watching",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AUCTION_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/watchlist": {
+      "get": {
+        "operationId": "myWatchlist",
+        "tags": [
+          "Watchlist"
+        ],
+        "summary": "My Watchlist",
+        "description": "Open Auctions first, ending soonest first; then Closed ones, latest first.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "description": "1-based page number"
+            },
+            "required": false,
+            "description": "1-based page number",
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 48,
+              "default": 20
+            },
+            "required": false,
+            "name": "pageSize",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of the caller's Watchlist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchlistPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
             "content": {
               "application/json": {
                 "schema": {
