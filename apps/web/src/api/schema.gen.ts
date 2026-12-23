@@ -611,6 +611,124 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auctions/{id}/conversation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask the Seller
+         * @description Opens the caller's Conversation with the Auction's Seller, or returns it if it already exists (one per Auction per user). The Seller can't start one about their own Auction.
+         */
+        post: operations["startConversation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Inbox
+         * @description The caller's Conversations that have messages, grouped by Auction, with unread counts.
+         */
+        get: operations["getInbox"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/conversations/unread-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Unread messages in total */
+        get: operations["getUnreadMessageCount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/conversations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A Conversation */
+        get: operations["getConversation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/conversations/{id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Messages
+         * @description The latest messages (oldest first), or the page before `before`. Reading does not mark them read.
+         */
+        get: operations["listMessages"];
+        put?: never;
+        /**
+         * Send a message
+         * @description Sent as the caller, and pushed live (MESSAGE_SENT) to the Conversation's room.
+         */
+        post: operations["sendMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/conversations/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark the Conversation read
+         * @description Marks every message so far read by the caller, and tells the room (CONVERSATION_READ).
+         */
+        post: operations["markConversationRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ai/features": {
         parameters: {
             query?: never;
@@ -1373,6 +1491,124 @@ export interface components {
         MarkFellThroughRequest: {
             /** @example The buyer did not come to collect the car. */
             reason: string;
+        };
+        Conversation: {
+            /** Format: uuid */
+            id: string;
+            auction: components["schemas"]["ConversationAuction"];
+            /**
+             * @description The caller's side
+             * @enum {string}
+             */
+            role: "SELLER" | "BUYER";
+            seller: components["schemas"]["ConversationParticipant"];
+            buyer: components["schemas"]["ConversationParticipant"];
+            /** @description The participant who is not the caller */
+            otherParty: {
+                /** Format: uuid */
+                id: string;
+                /**
+                 * @description First name and last initial
+                 * @example Ama M.
+                 */
+                displayName: string;
+            };
+            /** @description Messages the caller has not read (never their own) */
+            unreadCount: number;
+            lastMessage: components["schemas"]["Message"];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ConversationAuction: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            vehicle: {
+                make: string;
+                model: string;
+                year: number;
+                mileageKm: number;
+                transmission: components["schemas"]["Transmission"];
+                fuelType: components["schemas"]["FuelType"];
+                bodyType: components["schemas"]["BodyType"];
+            };
+            /** @description The Auction's first photo, its Cover Photo */
+            coverPhoto: {
+                /** Format: uuid */
+                id: string;
+                /** @description Public URL of the image */
+                url: string;
+            } | null;
+        };
+        ConversationParticipant: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description First name and last initial
+             * @example Ama M.
+             */
+            displayName: string;
+            role: components["schemas"]["ConversationRole"];
+            /**
+             * Format: date-time
+             * @description When they last read the Conversation; null if never
+             */
+            lastReadAt: string | null;
+        };
+        /** @enum {string} */
+        ConversationRole: "SELLER" | "BUYER";
+        Message: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            conversationId: string;
+            kind: components["schemas"]["MessageKind"];
+            /** @description Who wrote it; null for SYSTEM messages */
+            sender: {
+                /** Format: uuid */
+                id: string;
+                /**
+                 * @description First name and last initial
+                 * @example Ama M.
+                 */
+                displayName: string;
+            } | null;
+            body: string;
+            /**
+             * Format: uuid
+             * @description The Sale a SYSTEM message is about, if any
+             */
+            saleId: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        } | null;
+        /** @enum {string} */
+        MessageKind: "USER" | "SYSTEM";
+        Inbox: {
+            /** @description Grouped by Auction, the group with the latest message first */
+            groups: components["schemas"]["InboxGroup"][];
+            unreadTotal: number;
+        };
+        InboxGroup: {
+            auction: components["schemas"]["ConversationAuction"];
+            unreadCount: number;
+            /** @description Latest message first */
+            conversations: components["schemas"]["Conversation"][];
+        };
+        UnreadCount: {
+            /** @description Unread messages across every Conversation */
+            unreadTotal: number;
+        };
+        MessageList: {
+            /** @description Oldest first */
+            items: components["schemas"]["Message"][];
+            /** @description Whether older messages exist (pass the first item's id as `before`) */
+            hasMore: boolean;
+        };
+        /** @description The sender is always the signed-in user; it cannot be set. */
+        SendMessageRequest: {
+            /** @example Is the price negotiable? */
+            body: string;
         };
         AiFeatures: {
             features: {
@@ -2993,6 +3229,316 @@ export interface operations {
             };
             /** @description SALE_RESOLVED: already Completed or Fell Through */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    startConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Auction id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's existing Conversation about this Auction */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Conversation"];
+                };
+            };
+            /** @description A new Conversation */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Conversation"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description EMAIL_NOT_VERIFIED, or OWN_AUCTION: the caller is the Seller */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description AUCTION_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getInbox: {
+        parameters: {
+            query?: {
+                /** @description Only this Auction's Conversations */
+                auctionId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The inbox */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Inbox"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getUnreadMessageCount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unread messages across every Conversation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnreadCount"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Conversation id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Conversation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Conversation"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description CONVERSATION_NOT_FOUND: no such Conversation, or the caller is not in it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listMessages: {
+        parameters: {
+            query?: {
+                /** @description A message id: return the messages sent before it (older page) */
+                before?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Conversation id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of messages */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageList"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description CONVERSATION_NOT_FOUND: no such Conversation, or the caller is not in it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    sendMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Conversation id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SendMessageRequest"];
+            };
+        };
+        responses: {
+            /** @description The message */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Message"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description CONVERSATION_NOT_FOUND: no such Conversation, or the caller is not in it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    markConversationRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Conversation id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Conversation, now read */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Conversation"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description CONVERSATION_NOT_FOUND: no such Conversation, or the caller is not in it */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
