@@ -13,12 +13,11 @@ import type { Dependencies } from "../../container.ts";
 import { AppError } from "../../http/errors.ts";
 import { queryInput } from "../../http/query.ts";
 import { authGuards, currentUser } from "../auth/authenticate.ts";
-import { auctionViews } from "../dashboards/auction-views.ts";
 import { auctionService } from "./auctions.ts";
 import { browseService } from "./browse.ts";
 
 /** The Auction id from the path; anything that is not a UUID names no Auction. */
-function auctionId(req: Request): string {
+export function auctionId(req: Request): string {
   const params = AuctionIdParamsSchema.safeParse(req.params);
   if (!params.success) throw new AppError(404, AuctionErrorCode.NotFound, "There is no such Auction.");
   return params.data.id;
@@ -29,7 +28,6 @@ export function auctionRoutes(deps: Dependencies): Router {
   const auth = authGuards(deps);
   const auctions = auctionService(deps);
   const browse = browseService(deps);
-  const views = auctionViews(deps);
 
   router.get("/auctions", async (req, res) => {
     res.json((await browse.browse(queryInput(req.query, BrowseAuctionsQuerySchema))) satisfies AuctionPage);
@@ -47,15 +45,7 @@ export function auctionRoutes(deps: Dependencies): Router {
   });
 
   router.get("/auctions/:id", async (req, res) => {
-    const auction = await auctions.get(auctionId(req));
-    // A view for the Seller dashboard (once per viewer per day). Never fails the page.
-    try {
-      const user = await auth.identify(req);
-      await views.record(auction.id, user ? { userId: user.id } : { ip: req.ip ?? "", userAgent: req.get("user-agent") ?? "" });
-    } catch (error) {
-      deps.logger.warn({ err: error, auctionId: auction.id }, "Recording an Auction view failed");
-    }
-    res.json(auction satisfies Auction);
+    res.json((await auctions.get(auctionId(req))) satisfies Auction);
   });
 
   router.get("/auctions/:id/similar", async (req, res) => {

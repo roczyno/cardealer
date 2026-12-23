@@ -1,7 +1,8 @@
 import type { OpenAPIRegistry } from "@asteasolutions/zod-to-openapi";
 import { z } from "zod";
-import { PesewasSchema } from "./auctions.ts";
+import { AuctionErrorCode, AuctionIdParamsSchema, PesewasSchema } from "./auctions.ts";
 import { AuctionSummarySchema } from "./browse.ts";
+import { ErrorResponseSchema } from "./errors.ts";
 import { jsonContent } from "./http.ts";
 import { SaleAuctionSchema, SaleRoleSchema, SaleStatusSchema } from "./sales.ts";
 import { bearerSecurity, protectedResponses } from "./sessions.ts";
@@ -122,14 +123,32 @@ export type BidderDashboard = z.infer<typeof BidderDashboardSchema>;
 
 export function registerDashboardPaths(registry: OpenAPIRegistry) {
   registry.registerPath({
+    method: "post",
+    path: "/api/v1/auctions/{id}/views",
+    operationId: "recordAuctionView",
+    tags: ["Dashboards"],
+    summary: "Count a view of the Auction page",
+    description:
+      "The web app calls this once when the Auction page opens (after the session is known). Public; send the " +
+      "access token when signed in. Each viewer counts once per UTC day: a signed-in user by account, a visitor " +
+      "by IP address and browser. Only a daily-salted hash of that is kept, and each day's salt is deleted once " +
+      "the day is over. The Seller's own views, repeats and views of Removed Auctions are not counted (still 204).",
+    request: { params: AuctionIdParamsSchema },
+    responses: {
+      204: { description: "Counted (or not counted, see above)" },
+      404: jsonContent(ErrorResponseSchema, AuctionErrorCode.NotFound),
+    },
+  });
+
+  registry.registerPath({
     method: "get",
     path: "/api/v1/me/dashboard/seller",
     operationId: "sellerDashboard",
     tags: ["Dashboards"],
     summary: "Seller dashboard: views, Bids and watchers per Auction, sell-through rate and revenue",
     description:
-      "Views are counted once per viewer per UTC day (GET /auctions/:id records them; the Seller's own views " +
-      "are not counted). Revenue is the sum of Completed Sales. Removed Auctions are left out entirely.",
+      "Views are counted once per viewer per UTC day (POST /auctions/:id/views records them; the Seller's own " +
+      "views are not counted). Revenue is the sum of Completed Sales. Removed Auctions are left out entirely.",
     security: bearerSecurity,
     responses: { 200: jsonContent(SellerDashboardSchema, "The caller's Seller dashboard"), ...protectedResponses },
   });

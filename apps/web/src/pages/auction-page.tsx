@@ -3,6 +3,7 @@ import { LoaderCircle, MapPin, Radio } from "lucide-react";
 import { useLocation, useParams } from "react-router";
 import { useAuction, useBidHistory, useSimilarAuctions } from "@/api/auctions";
 import { ApiError } from "@/api/client";
+import { useRecordAuctionView } from "@/api/dashboards";
 import { BidHistory, Condition, Description, SellerCard, Specifications } from "@/components/auctions/auction-details";
 import { FeaturedBadge, AuctionCard } from "@/components/auctions/auction-card";
 import { AskAboutThisCar } from "@/components/auctions/ask-about-this-car";
@@ -53,6 +54,7 @@ export function AuctionPage() {
   const auction = useAuction(id);
   const bids = useBidHistory(id);
   const live = useAuctionLive(id);
+  useRecordAuctionView(id);
   const justPublished = (location.state as { published?: boolean } | null)?.published === true;
 
   if (auction.error instanceof ApiError && auction.error.status === 404) return <NotFoundPage />;

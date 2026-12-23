@@ -1166,6 +1166,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auctions/{id}/views": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Count a view of the Auction page
+         * @description The web app calls this once when the Auction page opens (after the session is known). Public; send the access token when signed in. Each viewer counts once per UTC day: a signed-in user by account, a visitor by IP address and browser. Only a daily-salted hash of that is kept, and each day's salt is deleted once the day is over. The Seller's own views, repeats and views of Removed Auctions are not counted (still 204).
+         */
+        post: operations["recordAuctionView"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/dashboard/seller": {
         parameters: {
             query?: never;
@@ -1175,7 +1195,7 @@ export interface paths {
         };
         /**
          * Seller dashboard: views, Bids and watchers per Auction, sell-through rate and revenue
-         * @description Views are counted once per viewer per UTC day (GET /auctions/:id records them; the Seller's own views are not counted). Revenue is the sum of Completed Sales. Removed Auctions are left out entirely.
+         * @description Views are counted once per viewer per UTC day (POST /auctions/:id/views records them; the Seller's own views are not counted). Revenue is the sum of Completed Sales. Removed Auctions are left out entirely.
          */
         get: operations["sellerDashboard"];
         put?: never;
@@ -5988,6 +6008,36 @@ export interface operations {
             };
             /** @description AI_FEATURE_DISABLED or AI_UNAVAILABLE: hide the feature */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    recordAuctionView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Auction id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Counted (or not counted, see above) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description AUCTION_NOT_FOUND */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

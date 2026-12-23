@@ -11,12 +11,12 @@ type Party = Awaited<ReturnType<typeof signIn>>;
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 
-/** Opens the Auction page as a visitor (identified by browser) or as a signed-in user. */
+/** The Auction page opening, as a visitor (identified by browser) or as a signed-in user. */
 function view(app: TestApp, auction: { id: string }, viewer: { userAgent: string } | Party) {
-  const request = app.http.get(`/api/v1/auctions/${auction.id}`);
+  const request = app.http.post(`/api/v1/auctions/${auction.id}/views`);
   if ("auth" in viewer) request.set(viewer.auth);
   else request.set("User-Agent", viewer.userAgent);
-  return request.expect(200);
+  return request.expect(204);
 }
 
 const bidderDashboard = async (app: TestApp, bidder: Party) =>
@@ -68,6 +68,31 @@ describe("Auction views", () => {
     expect(stored).not.toContain("127.0.0.1");
     expect(stored).not.toContain("Firefox");
     expect(stored).not.toContain(kofi.user.id);
+  });
+
+  it("does not count reading the Auction through the API, only the page view", async () => {
+    const app = createTestApp();
+    const { auction, seller } = await createAuction(app);
+    await app.http.get(`/api/v1/auctions/${auction.id}`).expect(200);
+
+    const [item] = (await sellerDashboard(app, seller)).auctions;
+    expect(item.views).toBe(0);
+  });
+
+  it("counts a view with an invalid access token as a visitor's instead of refusing it", async () => {
+    const app = createTestApp();
+    const { auction, seller } = await createAuction(app);
+    await view(app, auction, await signIn(app));
+    await app.http.post(`/api/v1/auctions/${auction.id}/views`).set("Authorization", "Bearer not-a-token").expect(204);
+
+    const [item] = (await sellerDashboard(app, seller)).auctions;
+    expect(item.views).toBe(2);
+  });
+
+  it("is 404 for an unknown Auction", async () => {
+    const app = createTestApp();
+    await app.http.post("/api/v1/auctions/0190f0a0-0000-7000-8000-000000000000/views").expect(404);
+    await app.http.post("/api/v1/auctions/not-an-id/views").expect(404);
   });
 });
 

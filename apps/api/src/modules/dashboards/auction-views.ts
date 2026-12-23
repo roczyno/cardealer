@@ -35,18 +35,20 @@ export function auctionViews(deps: Pick<Dependencies, "db" | "clock">) {
   }
 
   return {
-    async record(auctionId: string, viewer: Viewer): Promise<void> {
+    /** Counts the view if it is the viewer's first today; false when not counted (or no such Auction). */
+    async record(auctionId: string, viewer: Viewer): Promise<boolean> {
       const day = utcDay(clock.now());
       const identity = "userId" in viewer ? `user:${viewer.userId}` : `visitor:${viewer.ip}\n${viewer.userAgent}`;
       const viewerKey = createHmac("sha256", await saltOf(day)).update(identity).digest("hex");
       const userId = "userId" in viewer ? viewer.userId : null;
       // status::text so the guard holds before and after REMOVED joins the enum (#40).
-      await db.$executeRaw`
+      const inserted = await db.$executeRaw`
         INSERT INTO "auction_views" ("auction_id", "day", "viewer_key")
         SELECT "id", ${day}::date, ${viewerKey} FROM "auctions"
         WHERE "id" = ${auctionId}::uuid AND "seller_id" IS DISTINCT FROM ${userId}::uuid
           AND "status"::text <> 'REMOVED'
         ON CONFLICT DO NOTHING`;
+      return inserted > 0;
     },
   };
 }
