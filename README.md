@@ -96,7 +96,11 @@ All settings come from the environment, loaded from the untracked repo-root `.en
 | `MINIMUM_INCREMENT_PESEWAS` | How much every Bid after the first must exceed the Current Bid (default 10000 = GHS 100). |
 | `AUCTION_EXTENSION_WINDOW_MINUTES`, `AUCTION_EXTENSION_MINUTES` | A Bid this close to the end time pushes it back by this much (default 2 and 2). |
 | `PLAN_STANDARD_PRICE_PESEWAS`, `PLAN_PREMIUM_PRICE_PESEWAS`, `PLAN_DURATION_DAYS` | Price of one Standard / Premium purchase in pesewas and the days it lasts (default 15000, 40000, 30). |
-| `LOG_LEVEL`, `NODE_ENV` | Logging; `NODE_ENV=test` also enables test-only routes and the recording email outbox. |
+| `ANTHROPIC_API_KEY` | Claude for the AI features. Without it AI is unavailable and the web app hides every AI feature; tests and `NODE_ENV=test` servers use a scriptable fake instead. |
+| `AI_FEATURE_LISTING_ASSISTANT`, `AI_FEATURE_NATURAL_LANGUAGE_SEARCH`, `AI_FEATURE_PRICE_GUIDANCE`, `AI_FEATURE_ASK_ABOUT_CAR` | Feature flags, `on` (default) or `off`. An off feature is hidden and its routes answer 503. |
+| `AI_MONTHLY_BUDGET_USD` | Monthly AI spend that raises the budget alarm: an error log and an email to every Admin, once a month (default 50). |
+| `AI_TIMEOUT_SECONDS` | Per-attempt timeout of an AI request; the SDK retries twice (default 120). |
+| `LOG_LEVEL`, `NODE_ENV` | Logging; `NODE_ENV=test` also enables test-only routes, the recording email outbox and the fake AI client. |
 | `E2E_API_PORT`, `E2E_WEB_PORT`, `E2E_DATABASE_URL` | Optional overrides for Playwright's servers. |
 | `VITE_API_URL` | Web build only: absolute API origin when the web app is not served behind the `/api` proxy. |
 

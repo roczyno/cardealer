@@ -43,6 +43,7 @@ model User {
   subscription       Subscription?
   externalIdentities ExternalIdentity[]
   photoUploads       Photo[]
+  aiCalls            AiCall[]
 
   @@map("users")
 }
@@ -380,4 +381,63 @@ model Subscription {
 
   @@index([plan, endsAt])
   @@map("subscriptions")
+}
+
+// ---------------------------------------------------------------------------
+// AI platform (#34): one row per AI call. The usage log, the daily quota and the monthly budget all read it.
+// ---------------------------------------------------------------------------
+
+enum AiFeature {
+  LISTING_ASSISTANT
+  NATURAL_LANGUAGE_SEARCH
+  PRICE_GUIDANCE
+  ASK_ABOUT_CAR
+}
+
+/// PENDING while the model is working. FAILED (AI unreachable) is the only outcome that does not use quota.
+enum AiCallOutcome {
+  PENDING
+  SUCCEEDED
+  REFUSED
+  INVALID_OUTPUT
+  FAILED
+}
+
+model AiCall {
+  id                       String        @id @default(uuid(7)) @db.Uuid
+  /// Null once the user's account is gone; the spend stays counted.
+  userId                   String?       @map("user_id") @db.Uuid
+  feature                  AiFeature
+  outcome                  AiCallOutcome @default(PENDING)
+  effort                   String
+  /// The model that answered (a fallback model after a refusal); null until it answers.
+  model                    String?
+  inputTokens              Int           @default(0) @map("input_tokens")
+  outputTokens             Int           @default(0) @map("output_tokens")
+  cacheReadInputTokens     Int           @default(0) @map("cache_read_input_tokens")
+  cacheCreationInputTokens Int           @default(0) @map("cache_creation_input_tokens")
+  /// Cost in millionths of a US dollar, rounded up.
+  costMicroUsd             Int           @default(0) @map("cost_micro_usd")
+  latencyMs                Int?          @map("latency_ms")
+  refusalCategory          String?       @map("refusal_category")
+  /// Set from the app clock (not the database) so quotas follow the injected clock.
+  startedAt                DateTime      @map("started_at") @db.Timestamptz(3)
+  finishedAt               DateTime?     @map("finished_at") @db.Timestamptz(3)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, startedAt])
+  @@index([startedAt])
+  @@map("ai_calls")
+}
+
+/// The monthly AI budget alarm, raised at most once per calendar month (UTC).
+model AiBudgetAlarm {
+  /// "YYYY-MM"
+  month          String   @id
+  spentMicroUsd  Int      @map("spent_micro_usd")
+  budgetMicroUsd Int      @map("budget_micro_usd")
+  raisedAt       DateTime @map("raised_at") @db.Timestamptz(3)
+
+  @@map("ai_budget_alarms")
 }

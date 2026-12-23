@@ -107,7 +107,7 @@ The share of a user's Sales that reached Completed rather than Fell Through.
 ## Selling Plans
 
 **Plan**:
-The tier a Seller is on, setting how many of their Auctions may be Scheduled or Active at once: Free (1), Standard (5) or Premium (unlimited). A Seller without a running Subscription is on Free.
+The tier a Seller is on, setting how many of their Auctions may be Scheduled or Active at once: Free (1), Standard (5) or Premium (unlimited), and their daily AI Quota. A Seller without a running Subscription is on Free.
 _Avoid_: Subscription tier, package
 
 **Subscription**:
@@ -145,6 +145,10 @@ _Avoid_: Moderator, staff
 **Suggestion**:
 AI-generated content (Vehicle details, description, prices, search filters) shown to a user, which takes effect only once that user accepts it.
 _Avoid_: Auto-fill, prediction
+
+**AI Quota**:
+How many AI requests (all AI features together) a user may make per day, set by their Plan: Free 10, Standard 50, Premium 200. It resets at midnight Ghana time (UTC); requests that fail because AI is unavailable don't count.
+_Avoid_: Credits, tokens
 
 ## Money
 

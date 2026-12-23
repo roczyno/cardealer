@@ -1,3 +1,5 @@
+import { AnthropicAiClient } from "./adapters/ai/anthropic-ai-client.ts";
+import { FakeAiClient } from "./adapters/ai/fake-ai-client.ts";
 import { NoOpAuctionEvents } from "./adapters/auction-events/no-op-auction-events.ts";
 import { SystemClock } from "./adapters/clock/system-clock.ts";
 import { ConsoleEmailSender } from "./adapters/email/console-email-sender.ts";
@@ -13,6 +15,7 @@ import { createDatabaseClient, type Database } from "./db/client.ts";
 import { jobDefinitions } from "./jobs.ts";
 import { createLogger, type Logger } from "./logger.ts";
 import { auctionJobScheduler } from "./modules/auctions/auction-jobs.ts";
+import type { AiClient } from "./ports/ai-client.ts";
 import type { AuctionEvents } from "./ports/auction-events.ts";
 import type { AuctionScheduler } from "./ports/auction-scheduler.ts";
 import type { Clock } from "./ports/clock.ts";
@@ -41,6 +44,8 @@ export interface Dependencies {
   jobs: JobQueue;
   /** Schedules the Auction lifecycle jobs (on `jobs`) when Auctions are created, extended or closed. */
   auctionScheduler: AuctionScheduler;
+  /** Null when AI is not configured: every AI feature is then unavailable (and hidden). */
+  ai: AiClient | null;
 }
 
 /**
@@ -62,6 +67,7 @@ export function buildContainer(config: Config, overrides: Partial<Omit<Dependenc
     auctionEvents: overrides.auctionEvents ?? new NoOpAuctionEvents(),
     jobs,
     auctionScheduler: overrides.auctionScheduler ?? auctionJobScheduler(jobs),
+    ai: overrides.ai !== undefined ? overrides.ai : aiClient(config),
   };
   for (const definition of jobDefinitions(deps)) jobs.define(definition);
   return deps;
@@ -74,6 +80,15 @@ export function buildContainer(config: Config, overrides: Partial<Omit<Dependenc
 function googleVerifier(config: Config, clock: Clock): GoogleIdTokenVerifier | null {
   if (config.NODE_ENV === "test") return new FakeGoogleIdTokenVerifier();
   if (config.GOOGLE_CLIENT_ID) return new GoogleJwtVerifier({ clientId: config.GOOGLE_CLIENT_ID, clock });
+  return null;
+}
+
+/** Test-mode servers (e.g. for Playwright) get the scriptable fake; otherwise Claude when a key is set. */
+function aiClient(config: Config): AiClient | null {
+  if (config.NODE_ENV === "test") return new FakeAiClient();
+  if (config.ANTHROPIC_API_KEY) {
+    return new AnthropicAiClient({ apiKey: config.ANTHROPIC_API_KEY, timeoutMs: config.AI_TIMEOUT_SECONDS * 1000 });
+  }
   return null;
 }
 

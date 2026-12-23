@@ -1,6 +1,7 @@
 import { Writable } from "node:stream";
 import request from "supertest";
 import { createApp } from "../../src/app.ts";
+import { FakeAiClient } from "../../src/adapters/ai/fake-ai-client.ts";
 import { RecordingAuctionEvents } from "../../src/adapters/auction-events/recording-auction-events.ts";
 import { ControllableClock } from "../../src/adapters/clock/controllable-clock.ts";
 import { RecordingEmailOutbox } from "../../src/adapters/email/recording-email-outbox.ts";
@@ -62,7 +63,7 @@ export interface TestAppOptions {
 /**
  * Builds the real app through the composition root, with the outside world replaced by
  * test adapters: a recording email outbox, a controllable clock, in-memory photo storage (served by the
- * app, so tests PUT to presigned URLs like the browser), captured logs, recorded Auction events (what
+ * app, so tests PUT to presigned URLs like the browser), a scriptable AI client, captured logs, recorded Auction events (what
  * was announced after commit) and an in-memory job queue that runs jobs only when the test says so,
  * against the clock (`app.jobs.runDue()`, `runScheduled()`, `run(name, data)`).
  */
@@ -80,6 +81,7 @@ export function createTestApp(options: TestAppOptions = {}) {
   const logs = new LogCapture();
   const outbox = new RecordingEmailOutbox();
   const clock = new ControllableClock(new Date("2026-01-01T09:00:00.000Z"));
+  const ai = new FakeAiClient();
   const storage = new InMemoryStorage({ clock, basePath: IN_MEMORY_STORAGE_PATH });
   const auctionEvents = new RecordingAuctionEvents();
   const jobs = new InMemoryJobQueue(clock);
@@ -87,6 +89,7 @@ export function createTestApp(options: TestAppOptions = {}) {
     db: testDatabase(),
     email: outbox,
     clock,
+    ai,
     storage,
     auctionEvents,
     jobs,
@@ -94,5 +97,5 @@ export function createTestApp(options: TestAppOptions = {}) {
     ...options.deps,
   });
   const app = createApp(deps);
-  return { app, http: request(app), deps, outbox, clock, storage, logs, auctionEvents, jobs };
+  return { app, http: request(app), deps, outbox, clock, storage, ai, logs, auctionEvents, jobs };
 }
