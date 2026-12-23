@@ -39,6 +39,7 @@ model User {
   auctionsSelling Auction[]       @relation("AuctionSeller")
   auctionsLeading Auction[]       @relation("AuctionHighBidder")
   auctionsWon     Auction[]       @relation("AuctionWinner")
+  bids            Bid[]
   subscription    Subscription?
 
   @@map("users")
@@ -258,11 +259,34 @@ model Auction {
   seller     User  @relation("AuctionSeller", fields: [sellerId], references: [id])
   highBidder User? @relation("AuctionHighBidder", fields: [highBidderId], references: [id])
   winner     User? @relation("AuctionWinner", fields: [winnerId], references: [id])
+  bids       Bid[]
 
   @@index([sellerId])
   @@index([status, endsAt])
   @@index([status, startsAt])
   @@map("auctions")
+}
+
+/// A binding offer on an Auction. Inserted only when the Auction's conditional update matched exactly
+/// one row (ADR-0004), so each accepted Bid is above the previous one. Buy Now is recorded as a Bid too.
+model Bid {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  auctionId String   @map("auction_id") @db.Uuid
+  bidderId  String   @map("bidder_id") @db.Uuid
+  /// In pesewas.
+  amount    Int
+  /// True for the Bid recorded when the Bidder used Buy Now (at exactly the Buy Now Price).
+  buyNow    Boolean  @default(false) @map("buy_now")
+  placedAt  DateTime @map("placed_at") @db.Timestamptz(3)
+
+  auction Auction @relation(fields: [auctionId], references: [id], onDelete: Restrict)
+  bidder  User    @relation(fields: [bidderId], references: [id], onDelete: Restrict)
+
+  /// Accepted Bids strictly increase, so no two share an amount: a backstop for the conditional update.
+  @@unique([auctionId, amount])
+  @@index([auctionId, placedAt(sort: Desc)])
+  @@index([bidderId])
+  @@map("bids")
 }
 
 /// The tier a Seller is on. FREE is the default and has no Subscription row.

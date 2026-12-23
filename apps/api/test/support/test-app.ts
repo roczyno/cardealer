@@ -1,6 +1,8 @@
 import { Writable } from "node:stream";
 import request from "supertest";
 import { createApp } from "../../src/app.ts";
+import { RecordingAuctionEvents } from "../../src/adapters/auction-events/recording-auction-events.ts";
+import { RecordingAuctionScheduler } from "../../src/adapters/auction-scheduler/recording-auction-scheduler.ts";
 import { ControllableClock } from "../../src/adapters/clock/controllable-clock.ts";
 import { RecordingEmailOutbox } from "../../src/adapters/email/recording-email-outbox.ts";
 import { loadConfig } from "../../src/config.ts";
@@ -58,7 +60,8 @@ export interface TestAppOptions {
 
 /**
  * Builds the real app through the composition root, with the outside world replaced by
- * test adapters: a recording email outbox, a controllable clock and captured logs.
+ * test adapters: a recording email outbox, a controllable clock, captured logs, and recording
+ * Auction events and scheduler (what was announced after commit, which close jobs were rescheduled).
  */
 export function createTestApp(options: TestAppOptions = {}) {
   const config = loadConfig({
@@ -74,13 +77,17 @@ export function createTestApp(options: TestAppOptions = {}) {
   const logs = new LogCapture();
   const outbox = new RecordingEmailOutbox();
   const clock = new ControllableClock(new Date("2026-01-01T09:00:00.000Z"));
+  const auctionEvents = new RecordingAuctionEvents();
+  const auctionScheduler = new RecordingAuctionScheduler();
   const deps = buildContainer(config, {
     db: testDatabase(),
     email: outbox,
     clock,
+    auctionEvents,
+    auctionScheduler,
     logger: createLogger(config, logs.stream),
     ...options.deps,
   });
   const app = createApp(deps);
-  return { app, http: request(app), deps, outbox, clock, logs };
+  return { app, http: request(app), deps, outbox, clock, logs, auctionEvents, auctionScheduler };
 }
