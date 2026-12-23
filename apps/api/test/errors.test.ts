@@ -33,6 +33,15 @@ describe("error shape", () => {
     expect(response.body).toEqual({ message: "The request body is not valid JSON", code: "MALFORMED_JSON" });
   });
 
+  it("rejects an oversized body with 413", async () => {
+    const { http } = createTestApp();
+
+    const response = await http.post("/api/v1/__test__/validate").send({ name: "x".repeat(200_000) });
+
+    expect(response.status).toBe(413);
+    expect(response.body).toEqual({ message: "The request body is too large", code: "PAYLOAD_TOO_LARGE" });
+  });
+
   it("rejects an invalid body with 400 and lists the problems", async () => {
     const { http } = createTestApp();
 

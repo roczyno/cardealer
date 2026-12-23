@@ -15,10 +15,14 @@
         "dist/**"
       ]
     },
-    "lint": {},
+    "lint": {
+      "dependsOn": [
+        "transit"
+      ]
+    },
     "typecheck": {
       "dependsOn": [
-        "^typecheck"
+        "transit"
       ]
     },
     "test": {
@@ -29,6 +33,11 @@
         "^generate"
       ],
       "cache": false
+    },
+    "transit": {
+      "dependsOn": [
+        "^transit"
+      ]
     }
   }
 }

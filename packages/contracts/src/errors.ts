@@ -16,6 +16,8 @@ export const CommonErrorCode = {
   NotFound: "NOT_FOUND",
   ValidationFailed: "VALIDATION_FAILED",
   MalformedJson: "MALFORMED_JSON",
+  PayloadTooLarge: "PAYLOAD_TOO_LARGE",
+  BadRequest: "BAD_REQUEST",
   NotReady: "NOT_READY",
   Internal: "INTERNAL_ERROR",
 } as const;
