@@ -279,3 +279,245 @@ describe("bidding", () => {
     expect((await watchlistOf(app, kofi)).items).toEqual([]);
   });
 });
+
+const MINUTE = 60 * 1000;
+const HOUR = 60 * MINUTE;
+
+const notificationsOf = async (app: TestApp, user: Party) =>
+  (await app.http.get("/api/v1/notifications").set((await logInAs(app, user.user)).auth).expect(200)).body.items as Array<{
+    type: string;
+    title: string;
+    body: string;
+    link: string;
+  }>;
+const ofType = async (app: TestApp, user: Party, type: string) =>
+  (await notificationsOf(app, user)).filter((notification) => notification.type === type);
+const emailsTo = (app: TestApp, user: Party) => app.outbox.sent.filter((email) => email.to === user.user.email);
+/** Moves the clock to `ms` before the Auction's end time. */
+const beforeEnd = (app: TestApp, auction: { endsAt: string }, ms: number) =>
+  app.clock.set(new Date(new Date(auction.endsAt).getTime() - ms));
+
+describe("ends in 1 hour", () => {
+  it("tells every watcher once the Auction is 1 hour from its end", async () => {
+    const app = createTestApp();
+    const { auction } = await createAuction(app);
+    const ama = await signIn(app);
+    const kofi = await signIn(app);
+    await watch(app, auction, ama).expect(200);
+    await placeBid(app, auction, kofi, 5_000_000).expect(201);
+
+    beforeEnd(app, auction, HOUR + MINUTE);
+    await app.jobs.runScheduled();
+    expect(await ofType(app, ama, "WATCHED_AUCTION_ENDING")).toEqual([]);
+
+    beforeEnd(app, auction, HOUR);
+    await app.jobs.runScheduled();
+    await app.jobs.runDue();
+
+    for (const watcher of [ama, kofi]) {
+      expect(await ofType(app, watcher, "WATCHED_AUCTION_ENDING")).toEqual([
+        {
+          type: "WATCHED_AUCTION_ENDING",
+          title: "2018 Toyota Corolla LE, one owner ends in 1 hour",
+          body: "An Auction on your Watchlist is about to close. Place your Bid before it ends.",
+          link: `/auctions/${auction.id}`,
+          count: 1,
+          id: expect.any(String),
+          readAt: null,
+          createdAt: app.clock.now().toISOString(),
+          updatedAt: app.clock.now().toISOString(),
+        },
+      ]);
+      expect(emailsTo(app, watcher).map((email) => email.subject)).toContain(
+        "2018 Toyota Corolla LE, one owner ends in 1 hour",
+      );
+    }
+  });
+
+  it("is sent once, however often the job runs", async () => {
+    const app = createTestApp();
+    const { auction } = await createAuction(app);
+    const ama = await signIn(app);
+    await watch(app, auction, ama).expect(200);
+
+    beforeEnd(app, auction, HOUR);
+    await app.jobs.runScheduled();
+    app.clock.advanceBy(MINUTE);
+    await app.jobs.runScheduled();
+    await app.jobs.runScheduled();
+    await app.jobs.runDue();
+
+    expect(await ofType(app, ama, "WATCHED_AUCTION_ENDING")).toHaveLength(1);
+    expect(emailsTo(app, ama)).toHaveLength(1);
+  });
+
+  it("is still sent when the job runs late, while the Auction is open", async () => {
+    const app = createTestApp();
+    const { auction } = await createAuction(app);
+    const ama = await signIn(app);
+    await watch(app, auction, ama).expect(200);
+
+    beforeEnd(app, auction, 20 * MINUTE);
+    await app.jobs.runScheduled();
+
+    expect(await ofType(app, ama, "WATCHED_AUCTION_ENDING")).toHaveLength(1);
+  });
+
+  it("goes only to users watching at the 1-hour mark", async () => {
+    const app = createTestApp();
+    const { auction } = await createAuction(app);
+    const ama = await signIn(app);
+    const kofi = await signIn(app);
+    await watch(app, auction, ama).expect(200);
+    await unwatch(app, auction, ama).expect(200);
+
+    beforeEnd(app, auction, 30 * MINUTE);
+    const lateKofi = await logInAs(app, kofi.user);
+    await placeBid(app, auction, lateKofi, 5_000_000).expect(201);
+    await app.jobs.runScheduled();
+
+    expect(await ofType(app, ama, "WATCHED_AUCTION_ENDING")).toEqual([]);
+    expect(await ofType(app, kofi, "WATCHED_AUCTION_ENDING")).toEqual([]);
+  });
+
+  it("is not sent once the Auction has closed", async () => {
+    const app = createTestApp();
+    const { auction } = await createAuction(app);
+    const ama = await signIn(app);
+    await watch(app, auction, ama).expect(200);
+    await buyNow(app, auction, await signIn(app)).expect(200);
+
+    beforeEnd(app, auction, HOUR);
+    await app.jobs.runScheduled();
+
+    expect(await ofType(app, ama, "WATCHED_AUCTION_ENDING")).toEqual([]);
+  });
+
+  it("follows Extensions: a Bid in the final minutes does not repeat it", async () => {
+    const app = createTestApp();
+    const { auction } = await createAuction(app);
+    const ama = await signIn(app);
+    const kofi = await signIn(app);
+    await watch(app, auction, ama).expect(200);
+    beforeEnd(app, auction, HOUR);
+    await app.jobs.runScheduled();
+
+    beforeEnd(app, auction, MINUTE);
+    const extended = await placeBid(app, auction, await logInAs(app, kofi.user), 5_000_000).expect(201);
+    expect(extended.body.extended).toBe(true);
+    await app.jobs.runScheduled();
+
+    expect(await ofType(app, ama, "WATCHED_AUCTION_ENDING")).toHaveLength(1);
+  });
+
+  it("respects the email preference", async () => {
+    const app = createTestApp();
+    const { auction } = await createAuction(app);
+    const ama = await signIn(app);
+    await app.http
+      .patch("/api/v1/notifications/preferences")
+      .set(ama.auth)
+      .send({ preferences: [{ type: "WATCHED_AUCTION_ENDING", email: false }] })
+      .expect(200);
+    await watch(app, auction, ama).expect(200);
+
+    beforeEnd(app, auction, HOUR);
+    await app.jobs.runScheduled();
+    await app.jobs.runDue();
+
+    expect(await ofType(app, ama, "WATCHED_AUCTION_ENDING")).toHaveLength(1);
+    expect(emailsTo(app, ama)).toEqual([]);
+  });
+});
+
+describe("watched Auction closed", () => {
+  it("tells watchers the price it sold for, but not the Winner (who is told they won)", async () => {
+    const app = createTestApp();
+    const { auction, seller } = await createAuction(app);
+    const ama = await signIn(app);
+    const kofi = await signIn(app);
+    const esi = await signIn(app);
+    await watch(app, auction, ama).expect(200);
+    await placeBid(app, auction, kofi, 5_000_000).expect(201);
+    await placeBid(app, auction, esi, 5_100_000).expect(201);
+
+    reachEndTime(app, auction);
+    await app.jobs.runDue();
+
+    for (const watcher of [ama, kofi]) {
+      expect(await ofType(app, watcher, "WATCHED_AUCTION_CLOSED")).toEqual([
+        expect.objectContaining({
+          title: "2018 Toyota Corolla LE, one owner has closed",
+          body: "An Auction on your Watchlist sold for GH₵51,000.00.",
+          link: `/auctions/${auction.id}`,
+        }),
+      ]);
+      expect(emailsTo(app, watcher).map((email) => email.subject)).toContain(
+        "2018 Toyota Corolla LE, one owner has closed",
+      );
+    }
+    expect(await ofType(app, esi, "WATCHED_AUCTION_CLOSED")).toEqual([]);
+    expect((await ofType(app, esi, "AUCTION_WON")).length).toBe(1);
+    expect(await ofType(app, seller, "WATCHED_AUCTION_CLOSED")).toEqual([]);
+  });
+
+  it("tells watchers when it closed Unsold", async () => {
+    const app = createTestApp();
+    const { auction } = await createAuction(app);
+    const ama = await signIn(app);
+    await watch(app, auction, ama).expect(200);
+
+    reachEndTime(app, auction);
+    await app.jobs.runDue();
+
+    expect(await ofType(app, ama, "WATCHED_AUCTION_CLOSED")).toEqual([
+      expect.objectContaining({ body: "An Auction on your Watchlist closed Unsold." }),
+    ]);
+  });
+
+  it("tells watchers when it was bought with Buy Now or closed by the Seller", async () => {
+    const app = createTestApp();
+    const { auction: bought } = await createAuction(app);
+    const { auction: withdrawn, seller } = await createAuction(app);
+    const ama = await signIn(app);
+    await watch(app, bought, ama).expect(200);
+    await watch(app, withdrawn, ama).expect(200);
+
+    await buyNow(app, bought, await signIn(app)).expect(200);
+    await app.http.post(`/api/v1/auctions/${withdrawn.id}/close`).set(seller.auth).expect(200);
+    await app.jobs.runDue();
+
+    expect((await ofType(app, ama, "WATCHED_AUCTION_CLOSED")).map((notification) => notification.body).sort()).toEqual([
+      "An Auction on your Watchlist closed Unsold.",
+      "An Auction on your Watchlist sold for GH₵90,000.00.",
+    ]);
+  });
+
+  it("is sent once even if its job runs again", async () => {
+    const app = createTestApp();
+    const { auction } = await createAuction(app);
+    const ama = await signIn(app);
+    await watch(app, auction, ama).expect(200);
+    reachEndTime(app, auction);
+    await app.jobs.runDue();
+
+    await app.jobs.run("watchlist-auction-closed", { auctionId: auction.id });
+    await app.jobs.runDue();
+
+    expect(await ofType(app, ama, "WATCHED_AUCTION_CLOSED")).toHaveLength(1);
+    expect(emailsTo(app, ama)).toHaveLength(1);
+  });
+
+  it("is not sent to users who stopped watching", async () => {
+    const app = createTestApp();
+    const { auction } = await createAuction(app);
+    const ama = await signIn(app);
+    await watch(app, auction, ama).expect(200);
+    await unwatch(app, auction, ama).expect(200);
+
+    reachEndTime(app, auction);
+    await app.jobs.runDue();
+
+    expect(await ofType(app, ama, "WATCHED_AUCTION_CLOSED")).toEqual([]);
+  });
+});
