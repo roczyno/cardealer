@@ -40,6 +40,7 @@ model User {
   auctionsLeading Auction[]       @relation("AuctionHighBidder")
   auctionsWon     Auction[]       @relation("AuctionWinner")
   photoUploads    Photo[]
+  subscription    Subscription?
 
   @@map("users")
 }
@@ -283,4 +284,31 @@ model Photo {
   @@index([auctionId, createdAt])
   @@index([uploaderId])
   @@map("photos")
+}
+
+/// The tier a Seller is on. FREE is the default and has no Subscription row.
+enum Plan {
+  FREE
+  STANDARD
+  PREMIUM
+}
+
+/// A Seller's paid period on STANDARD or PREMIUM (never FREE: check constraint). One row per user,
+/// extended or replaced by each purchase (#32). The Plan applies while starts_at <= now < ends_at;
+/// once ends_at passes the Subscription has lapsed and the Seller is on FREE (read with the clock,
+/// no job needed). Read it through `currentPlan` / `onPlanAt` in src/modules/plans/plans.ts.
+model Subscription {
+  id       String   @id @default(uuid(7)) @db.Uuid
+  userId   String   @unique @map("user_id") @db.Uuid
+  plan     Plan
+  startsAt DateTime @map("starts_at") @db.Timestamptz(3)
+  endsAt   DateTime @map("ends_at") @db.Timestamptz(3)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([plan, endsAt])
+  @@map("subscriptions")
 }

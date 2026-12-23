@@ -51,6 +51,12 @@ const SettingsSchema = z.object({
   AUCTION_MIN_DURATION_MINUTES: z.coerce.number().int().min(1).default(60),
   /** Longest Auction allowed, from its start to its end. */
   AUCTION_MAX_DURATION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+  /** Price of one Standard Plan purchase, in pesewas (default GHS 150). */
+  PLAN_STANDARD_PRICE_PESEWAS: z.coerce.number().int().positive().default(15_000),
+  /** Price of one Premium Plan purchase, in pesewas (default GHS 400). */
+  PLAN_PREMIUM_PRICE_PESEWAS: z.coerce.number().int().positive().default(40_000),
+  /** Days of Subscription one Standard or Premium purchase gives. */
+  PLAN_DURATION_DAYS: z.coerce.number().int().min(1).max(366).default(30),
 });
 
 const ConfigSchema = SettingsSchema

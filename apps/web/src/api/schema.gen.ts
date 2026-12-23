@@ -199,6 +199,26 @@ export interface paths {
         patch: operations["updateProfile"];
         trace?: never;
     };
+    "/api/v1/photo-uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a presigned URL to upload one photo
+         * @description The browser resizes the photo, asks for an upload with its type and exact size, then PUTs the bytes straight to storage at `uploadUrl` (the API never handles them). Pass the returned `id` in `photoIds` when creating the Auction, within 24 hours; uploads never used are removed.
+         */
+        post: operations["createPhotoUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auctions": {
         parameters: {
             query?: never;
@@ -210,7 +230,7 @@ export interface paths {
         put?: never;
         /**
          * Create an Auction for one Vehicle
-         * @description Only Verified Users can sell. With no `startsAt` the Auction is Active at once; a future `startsAt` makes it Scheduled. Timing problems (start in the past, end not after start, duration outside the limits, year in the future) are VALIDATION_FAILED with details naming the field.
+         * @description Only Verified Users can sell. With no `startsAt` the Auction is Active at once; a future `startsAt` makes it Scheduled. Timing problems (start in the past, end not after start, duration outside the limits, year in the future) are VALIDATION_FAILED with details naming the field. The Seller's Plan limits how many of their Auctions can be Scheduled or Active at once (Free 1, Standard 5, Premium unlimited): PLAN_LIMIT_REACHED.
          */
         post: operations["createAuction"];
         delete?: never;
@@ -257,6 +277,46 @@ export interface paths {
          * @description Only the Seller, and only before the first Bid. Works on Scheduled and Active Auctions.
          */
         post: operations["closeAuction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the Plans
+         * @description Public. Each Plan's Auction limit, and the paid Plans' prices and durations, all set on the server. Bidding is free on every Plan.
+         */
+        get: operations["listPlans"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get your current Plan
+         * @description Your Plan at the server's current time (a Subscription lapses at its end time, back to Free) and how many of your Auctions are Scheduled or Active against its limit. After a lapse you can be over the limit: existing Auctions run to their end, and new ones are refused until you are under it.
+         */
+        get: operations["getMyPlan"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -386,6 +446,38 @@ export interface components {
              */
             phone?: string | null;
         };
+        PhotoUpload: {
+            /**
+             * Format: uuid
+             * @description Pass this in `photoIds` when creating the Auction
+             */
+            id: string;
+            /** @description Presigned URL: PUT the file's bytes here, before `expiresAt` */
+            uploadUrl: string;
+            /** @enum {string} */
+            method: "PUT";
+            /** @description Headers to send with the PUT (Content-Type). The body must be exactly `size` bytes. */
+            headers: {
+                [key: string]: string;
+            };
+            /**
+             * Format: date-time
+             * @description When `uploadUrl` stops working
+             */
+            expiresAt: string;
+            /** @description Where the photo can be viewed once uploaded */
+            url: string;
+        };
+        CreatePhotoUploadRequest: {
+            contentType: components["schemas"]["PhotoContentType"];
+            /**
+             * @description Exact size in bytes of the file that will be uploaded
+             * @example 412000
+             */
+            size: number;
+        };
+        /** @enum {string} */
+        PhotoContentType: "image/jpeg" | "image/png" | "image/webp";
         Auction: {
             /** Format: uuid */
             id: string;
@@ -489,6 +581,28 @@ export interface components {
         };
         /** @enum {string|null} */
         AuctionCloseReason: "ENDED" | "BUY_NOW" | "SELLER_CLOSED" | null;
+        PlanLimitReachedError: {
+            /** @example Route not found */
+            message: string;
+            /** @enum {string} */
+            code: "PLAN_LIMIT_REACHED";
+            details: components["schemas"]["PlanLimitReachedDetails"];
+        };
+        PlanLimitReachedDetails: {
+            plan: components["schemas"]["Plan"];
+            limit: number;
+            /** @description The Seller's Scheduled and Active Auctions */
+            inUse: number;
+            /** @description Plans with a higher limit, cheapest first */
+            upgradeTo: components["schemas"]["Plan"][];
+            /**
+             * @description Web app path where the Seller can upgrade
+             * @example /billing
+             */
+            upgradePath: string;
+        };
+        /** @enum {string} */
+        Plan: "FREE" | "STANDARD" | "PREMIUM";
         CreateAuctionRequest: {
             /** @example 2018 Toyota Corolla LE, one owner */
             title: string;
@@ -545,6 +659,41 @@ export interface components {
             conditionNotes?: string | null;
             description: string;
             vin?: string | "" | null;
+        };
+        PlanCatalogue: {
+            /** @description Free, Standard, Premium, in that order */
+            plans: components["schemas"]["PlanOffer"][];
+        };
+        PlanOffer: {
+            plan: components["schemas"]["Plan"];
+            /** @description How many of the Seller's Auctions can be Scheduled or Active at once; null = unlimited */
+            auctionLimit: number | null;
+            /**
+             * @description Price of one purchase in pesewas, set on the server; null for Free
+             * @example 15000
+             */
+            price: number | null;
+            /**
+             * @description Days of Subscription one purchase gives; null for Free
+             * @example 30
+             */
+            durationDays: number | null;
+        };
+        MyPlan: {
+            /**
+             * @description FREE unless a Subscription's paid period is running now
+             * @enum {string}
+             */
+            plan: "FREE" | "STANDARD" | "PREMIUM";
+            /**
+             * Format: date-time
+             * @description When the paid period ends (the Plan lapses); null on Free
+             */
+            endsAt: string | null;
+            /** @description How many of the Seller's Auctions can be Scheduled or Active at once; null = unlimited */
+            auctionLimit: number | null;
+            /** @description The user's Scheduled and Active Auctions */
+            auctionsInUse: number;
         };
     };
     responses: never;
@@ -949,6 +1098,66 @@ export interface operations {
             };
         };
     };
+    createPhotoUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CreatePhotoUploadRequest"];
+            };
+        };
+        responses: {
+            /** @description Upload URL issued */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhotoUpload"];
+                };
+            };
+            /** @description VALIDATION_FAILED: unsupported type or too large */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description EMAIL_NOT_VERIFIED: only Verified Users can do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     createAuction: {
         parameters: {
             query?: never;
@@ -991,13 +1200,13 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description EMAIL_NOT_VERIFIED: only Verified Users can do this */
+            /** @description EMAIL_NOT_VERIFIED: only Verified Users can sell; or PLAN_LIMIT_REACHED: the Seller already has as many Scheduled or Active Auctions as their Plan allows (details say the limit and which Plans allow more) */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ErrorResponse"] | components["schemas"]["PlanLimitReachedError"];
                 };
             };
         };
@@ -1141,6 +1350,55 @@ export interface operations {
             };
             /** @description AUCTION_HAS_BIDS or AUCTION_CLOSED */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listPlans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Plans */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanCatalogue"];
+                };
+            };
+        };
+    };
+    getMyPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Your Plan */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyPlan"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
