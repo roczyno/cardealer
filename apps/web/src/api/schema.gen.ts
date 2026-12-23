@@ -1859,7 +1859,7 @@ export interface components {
             resolvedSales: number;
         };
         /** @enum {string|null} */
-        AuctionCloseReason: "ENDED" | "BUY_NOW" | "SELLER_CLOSED" | null;
+        AuctionCloseReason: "END_TIME_PASSED" | "BUY_NOW" | "SELLER_CLOSED" | null;
         PlanLimitReachedError: {
             /** @example Route not found */
             message: string;
@@ -2439,9 +2439,9 @@ export interface components {
              * @description The caller's side
              * @enum {string}
              */
-            role: "SELLER" | "BUYER";
+            role: "SELLER" | "ENQUIRER";
             seller: components["schemas"]["ConversationParticipant"];
-            buyer: components["schemas"]["ConversationParticipant"];
+            enquirer: components["schemas"]["ConversationParticipant"];
             /** @description The participant who is not the caller */
             otherParty: {
                 /** Format: uuid */
@@ -2520,7 +2520,7 @@ export interface components {
             lastReadAt: string | null;
         };
         /** @enum {string} */
-        ConversationRole: "SELLER" | "BUYER";
+        ConversationRole: "SELLER" | "ENQUIRER";
         /** @enum {string} */
         MessageKind: "USER" | "SYSTEM";
         Inbox: {
@@ -2610,10 +2610,10 @@ export interface components {
             updatedAt: string;
         };
         /**
-         * @description OUTBID: you were outbid. WATCHED_AUCTION_ENDING / WATCHED_AUCTION_CLOSED: an Auction on your Watchlist ends in 1 hour / closed. AUCTION_WON: you won. AUCTION_ENDED: your Auction sold, or went Unsold. NEW_MESSAGE: a new message. SALE_UPDATE: a Sale changed state or needs your action. RATING_RECEIVED: someone rated you. AUCTION_REMOVED: CarDealer removed an Auction you sell or bid on. BIDS_VOIDED: a suspended Bidder's Bids on an Auction you sell or bid on were voided and the Current Bid changed. PLAN_EXPIRING: your paid Plan ends in 3 days. PLAN_LAPSED: your paid Plan ended (you are back on Free).
+         * @description OUTBID: you were outbid. WATCHED_AUCTION_ENDING / WATCHED_AUCTION_CLOSED: an Auction on your Watchlist ends in 1 hour / closed. AUCTION_WON: you won. AUCTION_CLOSED: your Auction sold, or went Unsold. NEW_MESSAGE: a new message. SALE_UPDATE: a Sale changed state or needs your action. RATING_RECEIVED: someone rated you. AUCTION_REMOVED: CarDealer removed an Auction you sell or bid on. BIDS_VOIDED: a suspended Bidder's Bids on an Auction you sell or bid on were voided and the Current Bid changed. PLAN_EXPIRING: your paid Plan ends in 3 days. PLAN_LAPSED: your paid Plan ended (you are back on Free).
          * @enum {string}
          */
-        NotificationType: "OUTBID" | "WATCHED_AUCTION_ENDING" | "WATCHED_AUCTION_CLOSED" | "AUCTION_WON" | "AUCTION_ENDED" | "NEW_MESSAGE" | "SALE_UPDATE" | "RATING_RECEIVED" | "AUCTION_REMOVED" | "BIDS_VOIDED" | "PLAN_EXPIRING" | "PLAN_LAPSED";
+        NotificationType: "OUTBID" | "WATCHED_AUCTION_ENDING" | "WATCHED_AUCTION_CLOSED" | "AUCTION_WON" | "AUCTION_CLOSED" | "NEW_MESSAGE" | "SALE_UPDATE" | "RATING_RECEIVED" | "AUCTION_REMOVED" | "BIDS_VOIDED" | "PLAN_EXPIRING" | "PLAN_LAPSED";
         NotificationUnreadCount: {
             unreadCount: number;
         };

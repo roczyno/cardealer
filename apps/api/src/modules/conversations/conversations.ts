@@ -44,7 +44,7 @@ interface LockedConversation {
   id: string;
   auctionId: string;
   sellerId: string;
-  buyerId: string;
+  enquirerId: string;
 }
 
 /** Conversations (spec 3.2): private messages about one Auction between its Seller and one other user. */
@@ -57,7 +57,7 @@ export function conversationService(deps: Dependencies) {
       SELECT m.conversation_id AS "conversationId", count(*)::int AS unread
       FROM messages m JOIN conversations c ON c.id = m.conversation_id
       WHERE ((c.seller_id = ${userId}::uuid AND m.seq > c.seller_last_read_seq)
-          OR (c.buyer_id = ${userId}::uuid AND m.seq > c.buyer_last_read_seq))
+          OR (c.enquirer_id = ${userId}::uuid AND m.seq > c.enquirer_last_read_seq))
         AND (m.sender_id IS NULL OR m.sender_id <> ${userId}::uuid)
         ${conversationId ? Prisma.sql`AND c.id = ${conversationId}::uuid` : Prisma.empty}
       GROUP BY m.conversation_id`;
@@ -101,15 +101,15 @@ export function conversationService(deps: Dependencies) {
     return { conversation: await viewFor(row, userId), created };
   }
 
-  /** Creates the Conversation of `buyerId` about the Auction unless it exists (safe to race), and loads it. */
-  async function openBetween(auctionId: string, sellerId: string, buyerId: string) {
+  /** Creates the Conversation of `enquirerId` about the Auction unless it exists (safe to race), and loads it. */
+  async function openBetween(auctionId: string, sellerId: string, enquirerId: string) {
     const now = clock.now();
     const inserted = await db.conversation.createMany({
-      data: [{ auctionId, sellerId, buyerId, createdAt: now, updatedAt: now }],
+      data: [{ auctionId, sellerId, enquirerId, createdAt: now, updatedAt: now }],
       skipDuplicates: true,
     });
     const row = await db.conversation.findUniqueOrThrow({
-      where: { auctionId_buyerId: { auctionId, buyerId } },
+      where: { auctionId_enquirerId: { auctionId, enquirerId } },
       include: conversationViewInclude,
     });
     return { row, created: inserted.count > 0 };
@@ -121,13 +121,13 @@ export function conversationService(deps: Dependencies) {
    */
   async function lock(tx: Prisma.TransactionClient, conversationId: string): Promise<LockedConversation | null> {
     const [row] = await tx.$queryRaw<LockedConversation[]>`
-      SELECT id, auction_id AS "auctionId", seller_id AS "sellerId", buyer_id AS "buyerId"
+      SELECT id, auction_id AS "auctionId", seller_id AS "sellerId", enquirer_id AS "enquirerId"
       FROM conversations WHERE id = ${conversationId}::uuid FOR UPDATE`;
     return row ?? null;
   }
 
   const readStateFor = (role: ConversationRole, seq: number, at: Date) =>
-    role === "SELLER" ? { sellerLastReadSeq: seq, sellerLastReadAt: at } : { buyerLastReadSeq: seq, buyerLastReadAt: at };
+    role === "SELLER" ? { sellerLastReadSeq: seq, sellerLastReadAt: at } : { enquirerLastReadSeq: seq, enquirerLastReadAt: at };
 
   /**
    * Sends `body` as `userId` (never anyone else) and pushes it to the Conversation's room after commit.
@@ -140,7 +140,7 @@ export function conversationService(deps: Dependencies) {
       const role = conversation && roleIn(conversation, userId);
       if (!conversation || !role) throw conversationNotFound();
       const recipient = await tx.user.findUniqueOrThrow({
-        where: { id: role === "SELLER" ? conversation.buyerId : conversation.sellerId },
+        where: { id: role === "SELLER" ? conversation.enquirerId : conversation.sellerId },
         select: { deletedAt: true },
       });
       if (recipient.deletedAt) throw participantDeleted();
@@ -160,7 +160,7 @@ export function conversationService(deps: Dependencies) {
       type: "MESSAGE_SENT",
       conversation,
       message,
-      recipientIds: [role === "SELLER" ? conversation.buyerId : conversation.sellerId],
+      recipientIds: [role === "SELLER" ? conversation.enquirerId : conversation.sellerId],
     });
     return message;
   }
@@ -192,7 +192,7 @@ export function conversationService(deps: Dependencies) {
   async function messages(conversationId: string, userId: string, page: { before?: string; limit: number }): Promise<MessageList> {
     const conversation = await db.conversation.findUnique({
       where: { id: conversationId },
-      select: { sellerId: true, buyerId: true },
+      select: { sellerId: true, enquirerId: true },
     });
     if (!conversation || !roleIn(conversation, userId)) throw conversationNotFound();
     let beforeSeq: number | undefined;
@@ -216,7 +216,7 @@ export function conversationService(deps: Dependencies) {
     const [rows, unread] = await Promise.all([
       db.conversation.findMany({
         where: {
-          OR: [{ sellerId: userId }, { buyerId: userId }],
+          OR: [{ sellerId: userId }, { enquirerId: userId }],
           lastMessageAt: { not: null },
           ...(filter.auctionId ? { auctionId: filter.auctionId } : {}),
         },
@@ -293,7 +293,7 @@ export function conversationService(deps: Dependencies) {
       type: "MESSAGE_SENT",
       conversation: posted.conversation,
       message: posted.message,
-      recipientIds: [posted.conversation.sellerId, posted.conversation.buyerId],
+      recipientIds: [posted.conversation.sellerId, posted.conversation.enquirerId],
     });
     return true;
   }

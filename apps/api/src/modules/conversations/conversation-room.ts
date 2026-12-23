@@ -16,7 +16,7 @@ export function conversationRoom({ db }: Pick<Dependencies, "db">): RoomDefiniti
     async authorize(user, id) {
       if (!user) return RealtimeErrorCode.Forbidden;
       if (!ConversationId.safeParse(id).success) return RealtimeErrorCode.RoomNotFound;
-      const conversation = await db.conversation.findUnique({ where: { id }, select: { sellerId: true, buyerId: true } });
+      const conversation = await db.conversation.findUnique({ where: { id }, select: { sellerId: true, enquirerId: true } });
       return conversation && roleIn(conversation, user.id) ? null : RealtimeErrorCode.RoomNotFound;
     },
   };

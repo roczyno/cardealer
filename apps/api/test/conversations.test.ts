@@ -25,9 +25,9 @@ describe("Ask the Seller", () => {
     expect(response.body).toMatchObject({
       id: expect.any(String),
       auction: { id: auction.id, title: "2018 Toyota Corolla LE, one owner", vehicle: { make: "Toyota" } },
-      role: "BUYER",
+      role: "ENQUIRER",
       seller: { id: seller.user.id, displayName: "Ama M.", role: "SELLER", lastReadAt: null },
-      buyer: { id: kofi.user.id, displayName: "Kofi B.", role: "BUYER", lastReadAt: null },
+      enquirer: { id: kofi.user.id, displayName: "Kofi B.", role: "ENQUIRER", lastReadAt: null },
       otherParty: { id: seller.user.id, displayName: "Ama M." },
       unreadCount: 0,
       lastMessage: null,
@@ -227,7 +227,7 @@ describe("Unread counts and read state", () => {
     expect(await unreadTotal(app, kofi)).toBe(1);
     expect(await conversationAs(app, conversation, kofi)).toMatchObject({
       seller: { lastReadAt: "2026-01-01T09:01:00.000Z" },
-      buyer: { lastReadAt: "2026-01-01T09:00:00.000Z" },
+      enquirer: { lastReadAt: "2026-01-01T09:00:00.000Z" },
       unreadCount: 1,
     });
   });
@@ -320,7 +320,7 @@ describe("The Winner's Conversation", () => {
     const ama = await logInAs(app, seller.user);
     const [sale] = (await app.http.get("/api/v1/sales").set(esi.auth).expect(200)).body.items;
     const inbox = (await app.http.get("/api/v1/conversations").set(esi.auth).expect(200)).body;
-    expect(inbox.groups).toMatchObject([{ auction: { id: auction.id }, conversations: [{ role: "BUYER", otherParty: { id: seller.user.id } }] }]);
+    expect(inbox.groups).toMatchObject([{ auction: { id: auction.id }, conversations: [{ role: "ENQUIRER", otherParty: { id: seller.user.id } }] }]);
     const conversation = inbox.groups[0].conversations[0];
     const { items } = await messagesOf(app, conversation, ama);
     expect(items).toEqual([
@@ -401,7 +401,7 @@ describe("The Winner's Conversation", () => {
     expect(events).toEqual([
       {
         type: "MESSAGE_SENT",
-        conversation: { id: expect.any(String), auctionId: auction.id, sellerId: seller.user.id, buyerId: winner.user.id },
+        conversation: { id: expect.any(String), auctionId: auction.id, sellerId: seller.user.id, enquirerId: winner.user.id },
         message: expect.objectContaining({ kind: "SYSTEM" }),
         recipientIds: [seller.user.id, winner.user.id],
       },

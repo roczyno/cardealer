@@ -48,7 +48,7 @@ export function notificationAuctionSubscriber(deps: Dependencies) {
         where: { id: event.auctionId },
         select: { id: true, title: true, sellerId: true },
       });
-      await notifications.notify({ type: "AUCTION_ENDED", userId: auction.sellerId, auction, outcome: "UNSOLD" });
+      await notifications.notify({ type: "AUCTION_CLOSED", userId: auction.sellerId, auction, outcome: "UNSOLD" });
       return;
     }
     if (event.type === "AUCTION_REMOVED") {
@@ -130,7 +130,7 @@ export function notificationSaleSubscriber(deps: Dependencies) {
           amount: sale.amount,
         });
         await notifications.notify({
-          type: "AUCTION_ENDED",
+          type: "AUCTION_CLOSED",
           userId: sale.seller.id,
           auction: sale.auction,
           outcome: "SOLD",

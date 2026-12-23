@@ -148,6 +148,10 @@ _Avoid_: Removed user, former user, anonymous
 A private message thread about one Auction between its Seller and one other user.
 _Avoid_: Chat, thread, DM
 
+**Enquirer**:
+The user other than the Seller in a Conversation: whoever asked the Seller about the Auction, or its Winner once a Sale opens the Conversation.
+_Avoid_: Buyer, customer
+
 **Watchlist**:
 The set of Auctions a user has chosen to follow, so they are notified as each one nears its end and closes.
 _Avoid_: Favourites, saved

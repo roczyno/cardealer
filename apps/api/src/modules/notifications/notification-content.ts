@@ -55,8 +55,8 @@ export type NotificationEvent =
       currentBid: number | null;
     }
   | { type: "AUCTION_WON"; userId: string; auction: NotifiedAuction; saleId: string; amount: number }
-  | { type: "AUCTION_ENDED"; userId: string; auction: NotifiedAuction; outcome: "SOLD"; saleId: string; amount: number }
-  | { type: "AUCTION_ENDED"; userId: string; auction: NotifiedAuction; outcome: "UNSOLD" }
+  | { type: "AUCTION_CLOSED"; userId: string; auction: NotifiedAuction; outcome: "SOLD"; saleId: string; amount: number }
+  | { type: "AUCTION_CLOSED"; userId: string; auction: NotifiedAuction; outcome: "UNSOLD" }
   | {
       type: "NEW_MESSAGE";
       userId: string;
@@ -163,7 +163,7 @@ export function renderNotification(event: NotificationEvent, count = 1): Rendere
         link: `/sales/${event.saleId}`,
         dedupeKey: `won:${event.auction.id}`,
       };
-    case "AUCTION_ENDED":
+    case "AUCTION_CLOSED":
       return event.outcome === "SOLD"
         ? {
             title: `Your ${event.auction.title} sold`,
@@ -292,7 +292,7 @@ export const emailActionLabel: Record<NotificationType, string> = {
   WATCHED_AUCTION_ENDING: "View the Auction",
   WATCHED_AUCTION_CLOSED: "View the Auction",
   AUCTION_WON: "Open the Sale",
-  AUCTION_ENDED: "Open in CarDealer",
+  AUCTION_CLOSED: "Open in CarDealer",
   NEW_MESSAGE: "Read and reply",
   SALE_UPDATE: "Open the Sale",
   RATING_RECEIVED: "Open in CarDealer",

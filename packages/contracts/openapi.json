@@ -1262,7 +1262,7 @@
           "null"
         ],
         "enum": [
-          "ENDED",
+          "END_TIME_PASSED",
           "BUY_NOW",
           "SELLER_CLOSED",
           null
@@ -2747,14 +2747,14 @@
             "type": "string",
             "enum": [
               "SELLER",
-              "BUYER"
+              "ENQUIRER"
             ],
             "description": "The caller's side"
           },
           "seller": {
             "$ref": "#/components/schemas/ConversationParticipant"
           },
-          "buyer": {
+          "enquirer": {
             "$ref": "#/components/schemas/ConversationParticipant"
           },
           "otherParty": {
@@ -2857,7 +2857,7 @@
           "auction",
           "role",
           "seller",
-          "buyer",
+          "enquirer",
           "otherParty",
           "unreadCount",
           "lastMessage",
@@ -2973,7 +2973,7 @@
         "type": "string",
         "enum": [
           "SELLER",
-          "BUYER"
+          "ENQUIRER"
         ]
       },
       "MessageKind": {
@@ -3228,7 +3228,7 @@
           "WATCHED_AUCTION_ENDING",
           "WATCHED_AUCTION_CLOSED",
           "AUCTION_WON",
-          "AUCTION_ENDED",
+          "AUCTION_CLOSED",
           "NEW_MESSAGE",
           "SALE_UPDATE",
           "RATING_RECEIVED",
@@ -3237,7 +3237,7 @@
           "PLAN_EXPIRING",
           "PLAN_LAPSED"
         ],
-        "description": "OUTBID: you were outbid. WATCHED_AUCTION_ENDING / WATCHED_AUCTION_CLOSED: an Auction on your Watchlist ends in 1 hour / closed. AUCTION_WON: you won. AUCTION_ENDED: your Auction sold, or went Unsold. NEW_MESSAGE: a new message. SALE_UPDATE: a Sale changed state or needs your action. RATING_RECEIVED: someone rated you. AUCTION_REMOVED: CarDealer removed an Auction you sell or bid on. BIDS_VOIDED: a suspended Bidder's Bids on an Auction you sell or bid on were voided and the Current Bid changed. PLAN_EXPIRING: your paid Plan ends in 3 days. PLAN_LAPSED: your paid Plan ended (you are back on Free)."
+        "description": "OUTBID: you were outbid. WATCHED_AUCTION_ENDING / WATCHED_AUCTION_CLOSED: an Auction on your Watchlist ends in 1 hour / closed. AUCTION_WON: you won. AUCTION_CLOSED: your Auction sold, or went Unsold. NEW_MESSAGE: a new message. SALE_UPDATE: a Sale changed state or needs your action. RATING_RECEIVED: someone rated you. AUCTION_REMOVED: CarDealer removed an Auction you sell or bid on. BIDS_VOIDED: a suspended Bidder's Bids on an Auction you sell or bid on were voided and the Current Bid changed. PLAN_EXPIRING: your paid Plan ends in 3 days. PLAN_LAPSED: your paid Plan ended (you are back on Free)."
       },
       "NotificationUnreadCount": {
         "type": "object",

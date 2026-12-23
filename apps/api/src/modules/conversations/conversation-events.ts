@@ -10,7 +10,7 @@ import { notificationConversationSubscriber } from "../notifications/notificatio
  */
 export interface MessageSentEvent {
   type: "MESSAGE_SENT";
-  conversation: { id: string; auctionId: string; sellerId: string; buyerId: string };
+  conversation: { id: string; auctionId: string; sellerId: string; enquirerId: string };
   message: Message;
   recipientIds: string[];
 }
@@ -18,7 +18,7 @@ export interface MessageSentEvent {
 /** A participant marked the Conversation read (committed; already pushed to its room). */
 export interface ConversationReadEvent {
   type: "CONVERSATION_READ";
-  conversation: { id: string; auctionId: string; sellerId: string; buyerId: string };
+  conversation: { id: string; auctionId: string; sellerId: string; enquirerId: string };
   userId: string;
 }
 

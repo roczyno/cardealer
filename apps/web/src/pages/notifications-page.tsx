@@ -26,7 +26,7 @@ const icons: Record<NotificationType, LucideIcon> = {
   WATCHED_AUCTION_ENDING: Bell,
   WATCHED_AUCTION_CLOSED: Bell,
   AUCTION_WON: Trophy,
-  AUCTION_ENDED: Gavel,
+  AUCTION_CLOSED: Gavel,
   NEW_MESSAGE: MessageCircle,
   SALE_UPDATE: Handshake,
   RATING_RECEIVED: Star,

@@ -14,7 +14,7 @@ export const NotificationTypeSchema = z
     "WATCHED_AUCTION_ENDING",
     "WATCHED_AUCTION_CLOSED",
     "AUCTION_WON",
-    "AUCTION_ENDED",
+    "AUCTION_CLOSED",
     "NEW_MESSAGE",
     "SALE_UPDATE",
     "RATING_RECEIVED",
@@ -27,7 +27,7 @@ export const NotificationTypeSchema = z
     id: "NotificationType",
     description:
       "OUTBID: you were outbid. WATCHED_AUCTION_ENDING / WATCHED_AUCTION_CLOSED: an Auction on your Watchlist ends in " +
-      "1 hour / closed. AUCTION_WON: you won. AUCTION_ENDED: your Auction sold, or went Unsold. NEW_MESSAGE: a new " +
+      "1 hour / closed. AUCTION_WON: you won. AUCTION_CLOSED: your Auction sold, or went Unsold. NEW_MESSAGE: a new " +
       "message. SALE_UPDATE: a Sale changed state or needs your action. RATING_RECEIVED: someone rated you. " +
       "AUCTION_REMOVED: CarDealer removed an Auction you sell or bid on. BIDS_VOIDED: a suspended Bidder's Bids on an " +
       "Auction you sell or bid on were voided and the Current Bid changed. " +

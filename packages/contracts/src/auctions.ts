@@ -52,7 +52,7 @@ export type ListedAuctionStatus = z.infer<typeof ListedAuctionStatusSchema>;
 
 /** Why a Closed Auction closed: its end time passed, someone used Buy Now, or the Seller closed it before any Bid. */
 export const AuctionCloseReasonSchema = z
-  .enum(["ENDED", "BUY_NOW", "SELLER_CLOSED"])
+  .enum(["END_TIME_PASSED", "BUY_NOW", "SELLER_CLOSED"])
   .meta({ id: "AuctionCloseReason" });
 export type AuctionCloseReason = z.infer<typeof AuctionCloseReasonSchema>;
 

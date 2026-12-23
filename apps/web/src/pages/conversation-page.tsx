@@ -37,7 +37,7 @@ function Header({ conversation, status }: { conversation: Conversation; status: 
       <div className="grid min-w-0 flex-1">
         <h1 className="truncate font-semibold">
           {otherParty.displayName}
-          {conversation.role === "BUYER" && <span className="font-normal text-muted-foreground"> · Seller</span>}
+          {conversation.role === "ENQUIRER" && <span className="font-normal text-muted-foreground"> · Seller</span>}
         </h1>
         <Link to={`/auctions/${auction.id}`} className="truncate text-sm text-muted-foreground underline-offset-4 hover:underline">
           {auction.title}
@@ -89,8 +89,8 @@ function MessageList({ conversation }: { conversation: Conversation }) {
   const scroller = useRef<HTMLDivElement>(null);
   const items = (messages.data?.pages ?? []).toReversed().flatMap((page) => page.items);
   const lastId = items.at(-1)?.id;
-  const me = conversation.role === "SELLER" ? conversation.seller : conversation.buyer;
-  const them = conversation.role === "SELLER" ? conversation.buyer : conversation.seller;
+  const me = conversation.role === "SELLER" ? conversation.seller : conversation.enquirer;
+  const them = conversation.role === "SELLER" ? conversation.enquirer : conversation.seller;
   const lastMine = items.findLast((message) => message.sender?.id === me.id);
   const theyReadAt = them.lastReadAt ? Date.parse(them.lastReadAt) : null;
 
@@ -125,7 +125,7 @@ function MessageList({ conversation }: { conversation: Conversation }) {
       )}
       {items.length === 0 ? (
         <p className="py-12 text-center text-sm text-muted-foreground">
-          {conversation.role === "BUYER"
+          {conversation.role === "ENQUIRER"
             ? `Ask ${conversation.otherParty.displayName} anything about this car.`
             : "No messages yet."}
         </p>

@@ -46,7 +46,7 @@ export function useConversationLive(conversationId: string): ConversationLiveSta
       if (message.conversationId !== conversationId) return;
       queryClient.setQueryData<Conversation>(conversationKeys.detail(conversationId), (conversation) => {
         if (!conversation) return conversation;
-        const side = conversation.seller.id === message.userId ? "seller" : "buyer";
+        const side = conversation.seller.id === message.userId ? "seller" : "enquirer";
         return { ...conversation, [side]: { ...conversation[side], lastReadAt: message.lastReadAt } };
       });
       // A refetch already in flight (sending a message starts one) may have been answered before the

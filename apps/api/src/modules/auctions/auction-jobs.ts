@@ -65,7 +65,7 @@ export function auctionLifecycle(deps: Dependencies) {
   }
 
   /**
-   * Finalises an Auction whose end time has passed: Closed (reason ENDED) at its end time, with the
+   * Finalises an Auction whose end time has passed: Closed (reason END_TIME_PASSED) at its end time, with the
    * holder of the Current Bid as Winner, or Unsold when there were no Bids. Waits for Bids in flight:
    * the update takes the row lock a Bid holds, and an Extension committed meanwhile makes it match nothing.
    */
@@ -73,11 +73,11 @@ export function auctionLifecycle(deps: Dependencies) {
     const now = clock.now();
     const [closed] = await db.$queryRaw<Array<{ winnerId: string | null; currentBid: number | null; closedAt: Date }>>`
       UPDATE auctions
-      SET status = 'CLOSED', closed_at = ends_at, close_reason = 'ENDED', winner_id = high_bidder_id, updated_at = ${now}
+      SET status = 'CLOSED', closed_at = ends_at, close_reason = 'END_TIME_PASSED', winner_id = high_bidder_id, updated_at = ${now}
       WHERE id = ${auctionId}::uuid AND status IN ('SCHEDULED', 'ACTIVE') AND ends_at <= ${now}
       RETURNING winner_id AS "winnerId", current_bid AS "currentBid", closed_at AS "closedAt"`;
     if (!closed) return;
-    await afterCommit(deps, { events: [{ type: "AUCTION_CLOSED", auctionId, closeReason: "ENDED", ...closed }] });
+    await afterCommit(deps, { events: [{ type: "AUCTION_CLOSED", auctionId, closeReason: "END_TIME_PASSED", ...closed }] });
   }
 
   /** The safety net for lost, failed or skipped jobs: starts and closes everything overdue. */
