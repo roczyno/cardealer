@@ -70,7 +70,7 @@ In a deployed environment without pnpm, run `node src/cli/create-admin.ts ...` f
 | --- | --- |
 | `verified@example.com` | Verified User |
 | `unverified@example.com` | Has not verified their email |
-| `google-only@example.com` | Verified, no password (signs in with Google only) |
+| `google-only@example.com` | Verified, no password, linked to Google account `sample-google-only` (sign in with a fake Google token in tests and Playwright) |
 | `admin@example.com` | Admin |
 
 ### Environment

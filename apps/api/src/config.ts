@@ -47,6 +47,15 @@ const SettingsSchema = z.object({
    * (e.g. the web host proxying /api); "none" allows a cross-site API but relies on third-party cookies.
    */
   REFRESH_COOKIE_SAME_SITE: z.enum(["strict", "lax", "none"]).default("strict"),
+  /**
+   * OAuth client id of the Google Cloud web client. Turns Google sign-in on: the API accepts ID tokens
+   * issued to it and tells the web app to show the button. Unset (or empty) turns Google sign-in off.
+   */
+  GOOGLE_CLIENT_ID: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => value || undefined),
   /** Shortest Auction allowed, from its start to its end. */
   AUCTION_MIN_DURATION_MINUTES: z.coerce.number().int().min(1).default(60),
   /** Longest Auction allowed, from its start to its end. */
