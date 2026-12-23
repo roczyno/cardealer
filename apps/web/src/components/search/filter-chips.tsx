@@ -1,5 +1,5 @@
 import type { AuctionFilters } from "@cardealer/contracts";
-import { CircleHelp, X } from "lucide-react";
+import { CircleHelp, Plus, X } from "lucide-react";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -117,6 +117,74 @@ interface EditorProps<Id extends FilterChipId> {
   filters: AuctionFilters;
   onApply: (filters: AuctionFilters) => void;
   onCancel: () => void;
+}
+
+/** The filters "Add filter" offers, in menu order (words to search for have their own box). */
+const ADDABLE: Array<{ id: Exclude<FilterChipId, "q">; name: string }> = [
+  { id: "make", name: TEXT_FILTERS.make },
+  { id: "model", name: TEXT_FILTERS.model },
+  { id: "price", name: RANGE_FILTERS.price.name },
+  { id: "year", name: RANGE_FILTERS.year.name },
+  { id: "mileage", name: RANGE_FILTERS.mileage.name },
+  { id: "bodyType", name: OPTION_FILTERS.bodyType.name },
+  { id: "transmission", name: OPTION_FILTERS.transmission.name },
+  { id: "fuelType", name: OPTION_FILTERS.fuelType.name },
+  { id: "region", name: OPTION_FILTERS.region.name },
+  { id: "status", name: OPTION_FILTERS.status.name },
+  { id: "ending", name: "Ending" },
+];
+
+/**
+ * "Add filter": pick a filter the object doesn't set yet, then edit it as its chip would. Controlled,
+ * like `FilterChips`: `onChange` receives the new filters.
+ */
+export function AddFilter({ filters, onChange }: { filters: AuctionFilters; onChange: (filters: AuctionFilters) => void }) {
+  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<FilterChipId | null>(null);
+  const set = new Set(filterChips(filters).map((chip) => chip.id));
+  const choices = ADDABLE.filter((choice) => !set.has(choice.id));
+  if (choices.length === 0) return null;
+
+  const close = () => {
+    setOpen(false);
+    setEditing(null);
+  };
+  return (
+    <Popover open={open} onOpenChange={(next) => (next ? setOpen(true) : close())}>
+      <PopoverTrigger asChild>
+        <Button type="button" variant="outline" size="sm" className="rounded-full">
+          <Plus aria-hidden />
+          Add filter
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent>
+        {editing ? (
+          <ChipEditor
+            id={editing}
+            filters={filters}
+            onApply={(next) => {
+              onChange(next);
+              close();
+            }}
+            onCancel={() => setEditing(null)}
+          />
+        ) : (
+          <div className="flex flex-col gap-2">
+            <p className="font-medium">Filter by</p>
+            <ul className="grid grid-cols-2 gap-1" aria-label="Filters you can add">
+              {choices.map((choice) => (
+                <li key={choice.id}>
+                  <Button type="button" variant="ghost" size="sm" className="w-full justify-start" onClick={() => setEditing(choice.id)}>
+                    {choice.name}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </PopoverContent>
+    </Popover>
+  );
 }
 
 function ChipEditor(props: EditorProps<FilterChipId>) {

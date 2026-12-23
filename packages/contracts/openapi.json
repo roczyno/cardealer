@@ -1686,6 +1686,299 @@
           "items"
         ]
       },
+      "MyAuctionsPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MyAuction"
+            },
+            "description": "Newest first"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "totalPages": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "serverTime": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The server's clock when this was read, to correct countdowns"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total",
+          "totalPages",
+          "serverTime"
+        ]
+      },
+      "MyAuction": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SCHEDULED",
+              "ACTIVE",
+              "CLOSED"
+            ],
+            "description": "Computed at read time from the clock: Active from `startsAt`, Closed from `endsAt` or once closed early"
+          },
+          "location": {
+            "$ref": "#/components/schemas/Location"
+          },
+          "startingBid": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 1000000000,
+            "description": "Amount in pesewas (GHS 1 = 100 pesewas)",
+            "example": 5000000
+          },
+          "buyNowPrice": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "maximum": 1000000000,
+            "description": "Amount in pesewas (GHS 1 = 100 pesewas)",
+            "example": 5000000
+          },
+          "currentBid": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "maximum": 1000000000,
+            "description": "The highest Bid so far; null before the first Bid",
+            "example": 5000000
+          },
+          "bidCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "featured": {
+            "type": "boolean",
+            "description": "Whether the Auction is Featured now: Active while its Seller is on Premium. Ends when the Auction closes or the Seller's Premium lapses."
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Can move later through Extensions"
+          },
+          "timeLeft": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Milliseconds until `endsAt` at `serverTime`; 0 once Closed",
+            "example": 86400000
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "vehicle": {
+            "type": "object",
+            "properties": {
+              "make": {
+                "type": "string"
+              },
+              "model": {
+                "type": "string"
+              },
+              "year": {
+                "type": "integer"
+              },
+              "mileageKm": {
+                "type": "integer"
+              },
+              "transmission": {
+                "$ref": "#/components/schemas/Transmission"
+              },
+              "fuelType": {
+                "$ref": "#/components/schemas/FuelType"
+              },
+              "bodyType": {
+                "$ref": "#/components/schemas/BodyType"
+              }
+            },
+            "required": [
+              "make",
+              "model",
+              "year",
+              "mileageKm",
+              "transmission",
+              "fuelType",
+              "bodyType"
+            ]
+          },
+          "coverPhoto": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "url": {
+                "type": "string",
+                "description": "Public URL of the image"
+              }
+            },
+            "required": [
+              "id",
+              "url"
+            ],
+            "description": "The Auction's first photo, its Cover Photo"
+          },
+          "outcome": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "WINNER",
+              "UNSOLD",
+              null
+            ],
+            "description": "Set once the Auction is finalised as Closed"
+          },
+          "closeReason": {
+            "$ref": "#/components/schemas/AuctionCloseReason"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "status",
+          "location",
+          "startingBid",
+          "buyNowPrice",
+          "currentBid",
+          "bidCount",
+          "featured",
+          "startsAt",
+          "endsAt",
+          "timeLeft",
+          "createdAt",
+          "vehicle",
+          "coverPhoto",
+          "outcome",
+          "closeReason"
+        ]
+      },
+      "MyBidsPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MyBid"
+            },
+            "description": "Most recently bid on first"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "totalPages": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "serverTime": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The server's clock when this was read, to correct countdowns"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total",
+          "totalPages",
+          "serverTime"
+        ]
+      },
+      "MyBid": {
+        "type": "object",
+        "properties": {
+          "auction": {
+            "$ref": "#/components/schemas/AuctionSummary"
+          },
+          "myHighestBid": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 1000000000,
+            "description": "The user's highest Bid on this Auction",
+            "example": 5000000
+          },
+          "myBidCount": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "lastBidAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the user last bid on this Auction"
+          },
+          "standing": {
+            "$ref": "#/components/schemas/BidStanding"
+          }
+        },
+        "required": [
+          "auction",
+          "myHighestBid",
+          "myBidCount",
+          "lastBidAt",
+          "standing"
+        ]
+      },
+      "BidStanding": {
+        "type": "string",
+        "enum": [
+          "WINNING",
+          "OUTBID",
+          "WON",
+          "LOST"
+        ]
+      },
       "PlanCatalogue": {
         "type": "object",
         "properties": {
@@ -3029,6 +3322,132 @@
           "raterRole",
           "createdAt",
           "auction"
+        ]
+      },
+      "AuctionAnswer": {
+        "type": "object",
+        "properties": {
+          "auctionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "question": {
+            "type": "string",
+            "description": "The question as it was answered (trimmed)"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/AuctionAnswerOutcome"
+          },
+          "answer": {
+            "type": "string",
+            "description": "The answer, or what the Auction doesn't say. A Suggestion: only the Seller can confirm it.",
+            "example": "The description says it has a full service history, but not whether the timing belt was replaced."
+          },
+          "sources": {
+            "type": "object",
+            "properties": {
+              "fields": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AuctionField"
+                },
+                "description": "The Auction's fields the answer used"
+              },
+              "photos": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "url": {
+                      "type": "string"
+                    },
+                    "number": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "description": "Its position in the Auction's photos, from 1"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "url",
+                    "number"
+                  ]
+                },
+                "description": "The photos the answer used"
+              }
+            },
+            "required": [
+              "fields",
+              "photos"
+            ],
+            "description": "Where the answer comes from. Empty unless it answered (at least partly)."
+          },
+          "askSeller": {
+            "type": "boolean",
+            "description": "Offer \"Ask the Seller\" with the question pre-filled: the Auction doesn't (fully) answer it. Open the Conversation with `POST /auctions/{id}/conversation`."
+          }
+        },
+        "required": [
+          "auctionId",
+          "question",
+          "outcome",
+          "answer",
+          "sources",
+          "askSeller"
+        ]
+      },
+      "AuctionAnswerOutcome": {
+        "type": "string",
+        "enum": [
+          "ANSWERED",
+          "PARTLY_ANSWERED",
+          "NOT_IN_AUCTION",
+          "OFF_TOPIC"
+        ]
+      },
+      "AuctionField": {
+        "type": "string",
+        "enum": [
+          "TITLE",
+          "MAKE",
+          "MODEL",
+          "YEAR",
+          "MILEAGE",
+          "ENGINE_SIZE",
+          "COLOUR",
+          "TRANSMISSION",
+          "FUEL_TYPE",
+          "BODY_TYPE",
+          "CONDITION_ISSUES",
+          "CONDITION_NOTES",
+          "DESCRIPTION",
+          "VIN",
+          "LOCATION",
+          "STATUS",
+          "STARTING_BID",
+          "BUY_NOW_PRICE",
+          "CURRENT_BID",
+          "BID_COUNT",
+          "STARTS_AT",
+          "ENDS_AT"
+        ]
+      },
+      "AskAboutAuctionRequest": {
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "example": "Has the timing belt been replaced?"
+          }
+        },
+        "required": [
+          "question"
         ]
       }
     },
@@ -4874,6 +5293,150 @@
         }
       }
     },
+    "/api/v1/me/auctions": {
+      "get": {
+        "operationId": "myAuctions",
+        "tags": [
+          "Auctions"
+        ],
+        "summary": "My Auctions: the Auctions I am selling or sold",
+        "description": "Every status, newest first. Closed ones say how they ended (`outcome`, `closeReason`).",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "description": "1-based page number"
+            },
+            "required": false,
+            "description": "1-based page number",
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 48,
+              "default": 20
+            },
+            "required": false,
+            "name": "pageSize",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of the caller's Auctions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyAuctionsPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/bids": {
+      "get": {
+        "operationId": "myBids",
+        "tags": [
+          "Bids"
+        ],
+        "summary": "My Bids: the Auctions I bid on, and whether I am winning",
+        "description": "One item per Auction the caller bid on, most recently bid on first, with their highest Bid and their standing: WINNING or OUTBID while it is open, WON or LOST once it has closed.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "description": "1-based page number"
+            },
+            "required": false,
+            "description": "1-based page number",
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 48,
+              "default": 20
+            },
+            "required": false,
+            "name": "pageSize",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of the Auctions the caller bid on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyBidsPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/plans": {
       "get": {
         "operationId": "listPlans",
@@ -5942,6 +6505,136 @@
           },
           "404": {
             "description": "USER_NOT_FOUND: no such user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auctions/{id}/questions": {
+      "post": {
+        "operationId": "askAboutAuction",
+        "tags": [
+          "Auctions",
+          "AI"
+        ],
+        "summary": "Ask about this car",
+        "description": "AI feature ASK_ABOUT_CAR (counts against the daily AI quota). Answers a question using only this Auction's data and photos, and names the fields and photos it used. When they don't answer it, `askSeller` is true: offer \"Ask the Seller\" with the question pre-filled. Nothing is stored.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Auction id"
+            },
+            "required": true,
+            "description": "Auction id",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskAboutAuctionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuctionAnswer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "EMAIL_NOT_VERIFIED, or OWN_AUCTION: the caller is the Seller",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AUCTION_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AI_DECLINED: the model declined the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "AI_QUOTA_EXCEEDED: daily AI quota used; see Retry-After",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiQuotaExceededError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "AI_INVALID_OUTPUT: the model's reply was unusable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AI_FEATURE_DISABLED or AI_UNAVAILABLE: hide the feature",
             "content": {
               "application/json": {
                 "schema": {

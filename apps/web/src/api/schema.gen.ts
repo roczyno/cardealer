@@ -491,6 +491,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/auctions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Auctions: the Auctions I am selling or sold
+         * @description Every status, newest first. Closed ones say how they ended (`outcome`, `closeReason`).
+         */
+        get: operations["myAuctions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/bids": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Bids: the Auctions I bid on, and whether I am winning
+         * @description One item per Auction the caller bid on, most recently bid on first, with their highest Bid and their standing: WINNING or OUTBID while it is open, WON or LOST once it has closed.
+         */
+        get: operations["myBids"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/plans": {
         parameters: {
             query?: never;
@@ -823,6 +863,26 @@ export interface paths {
         get: operations["getPublicProfile"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auctions/{id}/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask about this car
+         * @description AI feature ASK_ABOUT_CAR (counts against the daily AI quota). Answers a question using only this Auction's data and photos, and names the fields and photos it used. When they don't answer it, `askSeller` is true: offer "Ask the Seller" with the question pre-filled. Nothing is stored.
+         */
+        post: operations["askAboutAuction"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1442,6 +1502,114 @@ export interface components {
             /** @description Newest first */
             items: components["schemas"]["Bid"][];
         };
+        MyAuctionsPage: {
+            /** @description Newest first */
+            items: components["schemas"]["MyAuction"][];
+            page: number;
+            pageSize: number;
+            total: number;
+            totalPages: number;
+            /**
+             * Format: date-time
+             * @description The server's clock when this was read, to correct countdowns
+             */
+            serverTime: string;
+        };
+        MyAuction: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /**
+             * @description Computed at read time from the clock: Active from `startsAt`, Closed from `endsAt` or once closed early
+             * @enum {string}
+             */
+            status: "SCHEDULED" | "ACTIVE" | "CLOSED";
+            location: components["schemas"]["Location"];
+            /**
+             * @description Amount in pesewas (GHS 1 = 100 pesewas)
+             * @example 5000000
+             */
+            startingBid: number;
+            /**
+             * @description Amount in pesewas (GHS 1 = 100 pesewas)
+             * @example 5000000
+             */
+            buyNowPrice: number | null;
+            /**
+             * @description The highest Bid so far; null before the first Bid
+             * @example 5000000
+             */
+            currentBid: number | null;
+            bidCount: number;
+            /** @description Whether the Auction is Featured now: Active while its Seller is on Premium. Ends when the Auction closes or the Seller's Premium lapses. */
+            featured: boolean;
+            /** Format: date-time */
+            startsAt: string;
+            /**
+             * Format: date-time
+             * @description Can move later through Extensions
+             */
+            endsAt: string;
+            /**
+             * @description Milliseconds until `endsAt` at `serverTime`; 0 once Closed
+             * @example 86400000
+             */
+            timeLeft: number;
+            /** Format: date-time */
+            createdAt: string;
+            vehicle: {
+                make: string;
+                model: string;
+                year: number;
+                mileageKm: number;
+                transmission: components["schemas"]["Transmission"];
+                fuelType: components["schemas"]["FuelType"];
+                bodyType: components["schemas"]["BodyType"];
+            };
+            /** @description The Auction's first photo, its Cover Photo */
+            coverPhoto: {
+                /** Format: uuid */
+                id: string;
+                /** @description Public URL of the image */
+                url: string;
+            } | null;
+            /**
+             * @description Set once the Auction is finalised as Closed
+             * @enum {string|null}
+             */
+            outcome: "WINNER" | "UNSOLD" | null;
+            closeReason: components["schemas"]["AuctionCloseReason"];
+        };
+        MyBidsPage: {
+            /** @description Most recently bid on first */
+            items: components["schemas"]["MyBid"][];
+            page: number;
+            pageSize: number;
+            total: number;
+            totalPages: number;
+            /**
+             * Format: date-time
+             * @description The server's clock when this was read, to correct countdowns
+             */
+            serverTime: string;
+        };
+        MyBid: {
+            auction: components["schemas"]["AuctionSummary"];
+            /**
+             * @description The user's highest Bid on this Auction
+             * @example 5000000
+             */
+            myHighestBid: number;
+            myBidCount: number;
+            /**
+             * Format: date-time
+             * @description When the user last bid on this Auction
+             */
+            lastBidAt: string;
+            standing: components["schemas"]["BidStanding"];
+        };
+        /** @enum {string} */
+        BidStanding: "WINNING" | "OUTBID" | "WON" | "LOST";
         PlanCatalogue: {
             /** @description Free, Standard, Premium, in that order */
             plans: components["schemas"]["PlanOffer"][];
@@ -1974,6 +2142,41 @@ export interface components {
                 id: string;
                 title: string;
             };
+        };
+        AuctionAnswer: {
+            /** Format: uuid */
+            auctionId: string;
+            /** @description The question as it was answered (trimmed) */
+            question: string;
+            outcome: components["schemas"]["AuctionAnswerOutcome"];
+            /**
+             * @description The answer, or what the Auction doesn't say. A Suggestion: only the Seller can confirm it.
+             * @example The description says it has a full service history, but not whether the timing belt was replaced.
+             */
+            answer: string;
+            /** @description Where the answer comes from. Empty unless it answered (at least partly). */
+            sources: {
+                /** @description The Auction's fields the answer used */
+                fields: components["schemas"]["AuctionField"][];
+                /** @description The photos the answer used */
+                photos: {
+                    /** Format: uuid */
+                    id: string;
+                    url: string;
+                    /** @description Its position in the Auction's photos, from 1 */
+                    number: number;
+                }[];
+            };
+            /** @description Offer "Ask the Seller" with the question pre-filled: the Auction doesn't (fully) answer it. Open the Conversation with `POST /auctions/{id}/conversation`. */
+            askSeller: boolean;
+        };
+        /** @enum {string} */
+        AuctionAnswerOutcome: "ANSWERED" | "PARTLY_ANSWERED" | "NOT_IN_AUCTION" | "OFF_TOPIC";
+        /** @enum {string} */
+        AuctionField: "TITLE" | "MAKE" | "MODEL" | "YEAR" | "MILEAGE" | "ENGINE_SIZE" | "COLOUR" | "TRANSMISSION" | "FUEL_TYPE" | "BODY_TYPE" | "CONDITION_ISSUES" | "CONDITION_NOTES" | "DESCRIPTION" | "VIN" | "LOCATION" | "STATUS" | "STARTING_BID" | "BUY_NOW_PRICE" | "CURRENT_BID" | "BID_COUNT" | "STARTS_AT" | "ENDS_AT";
+        AskAboutAuctionRequest: {
+            /** @example Has the timing belt been replaced? */
+            question: string;
         };
     };
     responses: never;
@@ -3241,6 +3444,90 @@ export interface operations {
             };
         };
     };
+    myAuctions: {
+        parameters: {
+            query?: {
+                /** @description 1-based page number */
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of the caller's Auctions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyAuctionsPage"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    myBids: {
+        parameters: {
+            query?: {
+                /** @description 1-based page number */
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of the Auctions the caller bid on */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyBidsPage"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     listPlans: {
         parameters: {
             query?: never;
@@ -4014,6 +4301,105 @@ export interface operations {
             };
             /** @description USER_NOT_FOUND: no such user */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    askAboutAuction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Auction id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AskAboutAuctionRequest"];
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuctionAnswer"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description EMAIL_NOT_VERIFIED, or OWN_AUCTION: the caller is the Seller */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description AUCTION_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description AI_DECLINED: the model declined the request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description AI_QUOTA_EXCEEDED: daily AI quota used; see Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiQuotaExceededError"];
+                };
+            };
+            /** @description AI_INVALID_OUTPUT: the model's reply was unusable */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description AI_FEATURE_DISABLED or AI_UNAVAILABLE: hide the feature */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

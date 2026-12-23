@@ -36,12 +36,16 @@ test("after Buy Now, the Winner and Seller see their Sale and each other's phone
   await setPhone(request, winnerToken, "020 765 4321");
   const bought = await request.post(`/api/v1/auctions/${auction.id}/buy-now`, { headers: { Authorization: `Bearer ${winnerToken}` } });
   expect(bought.ok(), await bought.text()).toBe(true);
-  // The Sale is opened by a background job just after the close.
+  // The Sale is opened by a background job just after the close (pg-boss polls, slower while the
+  // other journeys keep the API busy).
   await expect
-    .poll(async () => {
-      const sales = await request.get("/api/v1/sales", { headers: { Authorization: `Bearer ${winnerToken}` } });
-      return ((await sales.json()) as { items: unknown[] }).items.length;
-    })
+    .poll(
+      async () => {
+        const sales = await request.get("/api/v1/sales", { headers: { Authorization: `Bearer ${winnerToken}` } });
+        return ((await sales.json()) as { items: unknown[] }).items.length;
+      },
+      { timeout: 20_000 },
+    )
     .toBe(1);
 
   const winnerPage = await salesPageAs(browser, winner);
@@ -72,7 +76,7 @@ test("either party can mark a Sale Fell Through with a reason, which the other s
     .poll(async () => {
       const sales = await request.get("/api/v1/sales", { headers: { Authorization: `Bearer ${winnerToken}` } });
       return ((await sales.json()) as { items: unknown[] }).items.length;
-    })
+    }, { timeout: 20_000 })
     .toBe(1);
 
   const sellerPage = await salesPageAs(browser, auction.seller);

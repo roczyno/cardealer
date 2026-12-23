@@ -13,6 +13,8 @@ async function logInAs(browser: Browser, user: { email: string; password: string
 }
 
 test("the Winner and Seller confirm their Sale, rate each other, and the Seller's Reputation updates", async ({ browser, request }) => {
+  // A long journey through two browsers and the background jobs.
+  test.slow();
   const title = `Rated Corolla ${Date.now()}`;
   const auction = await listAuction(request, title, undefined, { buyNowPrice: 9_000_000 });
   const winner = await createVerifiedUser(request, "esi");
@@ -22,18 +24,22 @@ test("the Winner and Seller confirm their Sale, rate each other, and the Seller'
   // Before any Sale, the Seller has no Ratings.
   const winnerPage = await logInAs(browser, winner);
   await winnerPage.goto(`/auctions/${auction.id}`);
-  await expect(winnerPage.getByRole("group", { name: "Seller" }).getByRole("group", { name: "Reputation" })).toHaveText(
+  await expect(winnerPage.getByRole("region", { name: "Seller" }).getByRole("group", { name: "Reputation" })).toHaveText(
     "No Ratings yet",
   );
 
-  // Win it with Buy Now. The Sale and its Conversation summary come from background jobs just after.
+  // Win it with Buy Now. The Sale and its Conversation summary come from background jobs just after
+  // (pg-boss polls, slower while the whole suite runs).
   const bought = await request.post(`/api/v1/auctions/${auction.id}/buy-now`, { headers: { Authorization: `Bearer ${accessToken}` } });
   expect(bought.ok(), await bought.text()).toBe(true);
   await expect
-    .poll(async () => {
-      const unread = await request.get("/api/v1/conversations/unread-count", { headers: { Authorization: `Bearer ${accessToken}` } });
-      return ((await unread.json()) as { unreadTotal: number }).unreadTotal;
-    })
+    .poll(
+      async () => {
+        const unread = await request.get("/api/v1/conversations/unread-count", { headers: { Authorization: `Bearer ${accessToken}` } });
+        return ((await unread.json()) as { unreadTotal: number }).unreadTotal;
+      },
+      { timeout: 20_000 },
+    )
     .toBe(1);
 
   // The Winner sees the Sale and the Conversation, then confirms.
@@ -83,5 +89,5 @@ test("the Winner and Seller confirm their Sale, rate each other, and the Seller'
     "Honest Seller, the car was exactly as described.",
   );
   await winnerPage.goto(`/auctions/${auction.id}`);
-  await expect(winnerPage.getByRole("group", { name: "Seller" }).getByRole("img", { name: "5.0 out of 5 stars" })).toBeVisible();
+  await expect(winnerPage.getByRole("region", { name: "Seller" }).getByRole("img", { name: "5.0 out of 5 stars" })).toBeVisible();
 });

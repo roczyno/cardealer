@@ -1,9 +1,17 @@
-import { Outlet } from "react-router";
+import { useEffect } from "react";
+import { Outlet, useLocation } from "react-router";
 import { SiteFooter } from "./site-footer";
 import { SiteHeader } from "./site-header";
 import { UnverifiedBanner } from "./unverified-banner";
 
 export function RootLayout() {
+  const { pathname } = useLocation();
+  // A new page starts at the top. Query-only changes (browse filters, paging) leave the scroll alone.
+  // (Not ScrollRestoration: it writes to sessionStorage on every page, which the session journey forbids.)
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+
   return (
     <div className="flex min-h-dvh flex-col">
       <a
