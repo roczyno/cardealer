@@ -90,7 +90,7 @@ export function passwordService(deps: Dependencies) {
             const failure = resetFailures[result.reason];
             throw new AppError(400, failure.code, failure.message);
           }
-          // The link reached the inbox, which is all verification proves.
+          // The link reached the inbox, which is all verification proves (ADR-0009).
           await tx.user.updateMany({ where: { id: result.userId, emailVerifiedAt: null }, data: { emailVerifiedAt: now } });
           return result.userId;
         },

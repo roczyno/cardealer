@@ -71,7 +71,7 @@ export function googleSignInService(deps: Dependencies) {
    * Links the account with the identity's email, if there is one. Only when Google vouches for the email:
    * otherwise anyone could add an unverified address to a Google account and take over the account.
    * If the account was never verified, whoever created it never proved they own the email, so its
-   * password and sessions are cancelled and the Google user, who has proved it, takes it over.
+   * password and sessions are cancelled and the Google user, who has proved it, takes it over (ADR-0009).
    */
   async function linkAccountWithSameEmail(identity: GoogleIdentity): Promise<User | undefined> {
     const existing = await db.user.findUnique({
