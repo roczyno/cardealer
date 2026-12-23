@@ -25,6 +25,7 @@ const pageFields = {
 export const MyAuctionSchema = AuctionSummarySchema.extend({
   outcome: AuctionOutcomeSchema.nullable().meta({ description: "Set once the Auction is finalised as Closed" }),
   closeReason: AuctionCloseReasonSchema.nullable(),
+  watcherCount: z.number().int().min(0).meta({ description: "How many users have this Auction on their Watchlist" }),
 }).meta({ id: "MyAuction" });
 export type MyAuction = z.infer<typeof MyAuctionSchema>;
 

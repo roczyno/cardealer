@@ -24,6 +24,7 @@ function Figures({ auction }: { auction: MyAuction }) {
     <>
       <p className="text-xs text-muted-foreground">{auction.currentBid === null ? "Starting Bid" : `Current Bid · ${bids}`}</p>
       <p className="text-lg font-bold">{formatPesewas(auction.currentBid ?? auction.startingBid)}</p>
+      <p className="text-xs text-muted-foreground">{auction.watcherCount === 1 ? "1 watching" : `${auction.watcherCount} watching`}</p>
     </>
   );
 }

@@ -199,6 +199,24 @@ describe("reporting an Auction", () => {
     expect(again.body.code).toBe("AUCTION_REMOVED");
   });
 
+  it("a Removed Auction can't be watched, and its watchers get no Watchlist notifications", async () => {
+    const app = createTestApp();
+    const { auction, ama, admin } = await given(app);
+    await app.http.put(`/api/v1/auctions/${auction.id}/watch`).set(ama.auth).expect(200);
+    await app.http.post(`/api/v1/admin/auctions/${auction.id}/remove`).set(admin.auth).send({ reason: "Scam." }).expect(200);
+    expect((await app.http.put(`/api/v1/auctions/${auction.id}/watch`).set(ama.auth).expect(409)).body.code).toBe("AUCTION_REMOVED");
+
+    // Past the 1-hour mark and the end time: neither "ends in 1 hour" nor "closed".
+    app.clock.set(new Date(new Date(auction.endsAt).getTime() - 30 * 60 * 1000));
+    await app.jobs.runScheduled();
+    app.clock.set(new Date(auction.endsAt));
+    await app.jobs.runScheduled();
+    await app.jobs.runDue();
+    const types = (await notificationsOf(app, await logInAs(app, ama.user))).map((item) => item.type);
+    expect(types).not.toContain("WATCHED_AUCTION_ENDING");
+    expect(types).not.toContain("WATCHED_AUCTION_CLOSED");
+  });
+
   it("a Closed Auction can't be removed", async () => {
     const app = createTestApp();
     const { auction, seller, admin } = await given(app);

@@ -26,7 +26,7 @@ const uploadErrorMessage = (error: unknown) =>
   error instanceof PhotoUploadError || error instanceof ApiError ? error.message : "The photo could not be uploaded. Please try again.";
 
 /**
- * Step 2: photos. Each picked file is resized in the browser and uploaded straight to storage at once;
+ * Step 1: photos. Each picked file is resized in the browser and uploaded straight to storage at once;
  * finished ones join the form's `photos` in order (the first is the Cover Photo) and can be reordered.
  * Reports how many uploads are still running, so the wizard can wait for them.
  */

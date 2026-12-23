@@ -113,6 +113,13 @@ _Avoid_: Subscription tier, package
 **Subscription**:
 A Seller's paid period on a Plan other than Free, starting from a verified payment. It **lapses** when the period ends: the Seller is back on Free, their existing Auctions run to their end, and only new ones are held to the Free limit.
 
+**Payment**:
+One purchase of a paid Plan through Paystack, for the price set on the server. It is **Pending** until Paystack's signed webhook (or the server's own verify call) settles it as **Paid** or **Failed**; only a Paid one creates, renews or upgrades the Subscription, once. A Paid Payment is also its receipt.
+_Avoid_: Order, transaction (Paystack's word for its side of it)
+
+**Renewal**:
+Buying the Plan you are already on while it runs: the new days are added to the current end. Buying a higher Plan is an **upgrade**: a new period starts at once, with no proration.
+
 **Featured**:
 An Active Auction by a Premium Seller, eligible for prominent placement on the home page.
 _Avoid_: Promoted, sponsored

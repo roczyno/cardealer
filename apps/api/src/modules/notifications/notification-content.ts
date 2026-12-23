@@ -1,4 +1,5 @@
 import type { NotificationType } from "@cardealer/contracts";
+import { AUCTION_LIMITS, PLAN_NAMES, type PaidPlan } from "../plans/plans.ts";
 
 // What each notification says. Notifications are rendered once, when created (and again when a
 // repeat is merged into one), and stored: the notification centre and the email show the same text.
@@ -8,6 +9,10 @@ const MINUTE = 60 * 1000;
 const ghs = new Intl.NumberFormat("en-GH", { style: "currency", currency: "GHS" });
 /** Pesewas as "GH₵51,000.00". */
 const money = (pesewas: number) => ghs.format(pesewas / 100);
+
+/** A date as Ghana (UTC) reads it, e.g. "31 January 2026 at 09:00". */
+const dateTime = (date: Date) =>
+  new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeStyle: "short", timeZone: "Africa/Accra" }).format(date);
 
 /** An Auction as a notification names it. */
 export interface NotifiedAuction {
@@ -88,7 +93,11 @@ export type NotificationEvent =
       role: "SELLER" | "HIGH_BIDDER" | "BIDDER";
       /** The Current Bid after voiding, in pesewas; null when no valid Bid is left. */
       currentBid: number | null;
-    };
+    }
+  /** #32: the user's paid Plan ends within 3 days. At most once per paid period. */
+  | { type: "PLAN_EXPIRING"; userId: string; plan: PaidPlan; endsAt: Date }
+  /** #32: the user's paid Plan ended (back on Free). At most once per paid period. */
+  | { type: "PLAN_LAPSED"; userId: string; plan: PaidPlan; endedAt: Date };
 
 export interface RenderedNotification {
   title: string;
@@ -216,6 +225,27 @@ export function renderNotification(event: NotificationEvent, count = 1): Rendere
         dedupeKey: `voided:${event.auction.id}:${event.voidedBidderId}`,
       };
     }
+    case "PLAN_EXPIRING": {
+      const limit = AUCTION_LIMITS[event.plan];
+      const listing = limit === null ? "as many Auctions as you like" : `up to ${limit} Auctions at a time`;
+      return {
+        title: `Your ${PLAN_NAMES[event.plan]} Plan ends on ${dateTime(event.endsAt)}`,
+        body:
+          `Renew it to keep listing ${listing}. Renewing early adds the new days to the current end date, so you ` +
+          "lose nothing.",
+        link: "/billing",
+        dedupeKey: `plan-expiring:${event.endsAt.toISOString()}`,
+      };
+    }
+    case "PLAN_LAPSED":
+      return {
+        title: `Your ${PLAN_NAMES[event.plan]} Plan has ended`,
+        body:
+          `You're back on the Free Plan: ${AUCTION_LIMITS.FREE} Scheduled or Active Auction at a time. Auctions ` +
+          "already running continue to their end. Buy a Plan again to list more.",
+        link: "/billing",
+        dedupeKey: `plan-lapsed:${event.endedAt.toISOString()}`,
+      };
   }
 }
 
@@ -268,4 +298,6 @@ export const emailActionLabel: Record<NotificationType, string> = {
   RATING_RECEIVED: "Open in CarDealer",
   AUCTION_REMOVED: "View the Auction",
   BIDS_VOIDED: "View the Auction",
+  PLAN_EXPIRING: "Renew your Plan",
+  PLAN_LAPSED: "See Plans",
 };

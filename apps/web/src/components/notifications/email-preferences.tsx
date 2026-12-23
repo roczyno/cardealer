@@ -17,6 +17,8 @@ export const notificationTypeLabels: Record<NotificationType, string> = {
   RATING_RECEIVED: "Someone rated you",
   AUCTION_REMOVED: "CarDealer removed an Auction you sell or bid on",
   BIDS_VOIDED: "Bids on an Auction you sell or bid on were voided",
+  PLAN_EXPIRING: "Your paid Plan ends in 3 days",
+  PLAN_LAPSED: "Your paid Plan has ended",
 };
 
 /** One switch per notification type: whether it is also emailed. Saved as soon as it changes. */

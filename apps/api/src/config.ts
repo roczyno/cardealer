@@ -83,6 +83,14 @@ const SettingsSchema = z.object({
   PLAN_PREMIUM_PRICE_PESEWAS: z.coerce.number().int().positive().default(40_000),
   /** Days of Subscription one Standard or Premium purchase gives. */
   PLAN_DURATION_DAYS: z.coerce.number().int().min(1).max(366).default(30),
+  /**
+   * Paystack secret key (sk_live_... or sk_test_...): starts transactions, verifies them, and checks webhook
+   * signatures. Required in production. Without it (and always in tests) a fake Paystack with its own
+   * checkout page stands in, so billing can be tried locally.
+   */
+  PAYSTACK_SECRET_KEY: z.string().min(1).optional(),
+  /** Paystack's API origin (only changed to point at a stand-in). */
+  PAYSTACK_BASE_URL: z.url({ protocol: /^https?$/ }).default("https://api.paystack.co"),
   /** Anthropic API key. Without it (outside tests) AI is unavailable and the web app hides every AI feature. */
   ANTHROPIC_API_KEY: z.string().min(1).optional(),
   /** Per-attempt timeout of an AI request (the SDK retries twice). */
@@ -104,7 +112,14 @@ const ConfigSchema = SettingsSchema
       if (config.DISABLE_RATE_LIMITS) {
         ctx.addIssue({ code: "custom", path: ["DISABLE_RATE_LIMITS"], message: "cannot be used in production" });
       }
-      for (const variable of ["WEB_APP_URL", "RESEND_API_KEY", "EMAIL_FROM", "JWT_SECRET", ...R2_SETTINGS] as const) {
+      for (const variable of [
+        "WEB_APP_URL",
+        "RESEND_API_KEY",
+        "EMAIL_FROM",
+        "JWT_SECRET",
+        "PAYSTACK_SECRET_KEY",
+        ...R2_SETTINGS,
+      ] as const) {
         if (!config[variable]) ctx.addIssue({ code: "custom", path: [variable], message: "is required in production" });
       }
     } else if (R2_SETTINGS.some((variable) => config[variable])) {

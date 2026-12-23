@@ -38,8 +38,10 @@ export const auctionKeys = {
   browse: (query: BrowseAuctionsQuery) => ["auctions", "browse", query] as const,
   featured: ["auctions", "featured"] as const,
   similar: (id: string) => ["auctions", id, "similar"] as const,
-  /** The signed-in user's lists: "My Auctions" and "My Bids". */
+  /** The signed-in user's lists: "My Auctions", "My Bids" and the Watchlist. */
   mine: ["auctions", "mine"] as const,
+  /** Whether the signed-in user watches the Auction (and, for its Seller, its watcher count). */
+  watch: (id: string) => ["auctions", id, "watch"] as const,
   myAuctions: (query: MyListQuery) => ["auctions", "mine", "selling", query] as const,
   myBids: (query: MyListQuery) => ["auctions", "mine", "bids", query] as const,
 };
@@ -142,6 +144,8 @@ function storeBid(queryClient: QueryClient, { bid, auction }: PlaceBidResponse) 
     !history || history.items.some((item) => item.id === bid.id) ? history : { ...history, items: [bid, ...history.items] },
   );
   void queryClient.invalidateQueries({ queryKey: auctionKeys.mine });
+  // Bidding adds the Auction to the Bidder's Watchlist.
+  void queryClient.invalidateQueries({ queryKey: auctionKeys.watch(auction.id) });
 }
 
 /** Places a Bid (`POST /auctions/:id/bids`), amount in pesewas. */
