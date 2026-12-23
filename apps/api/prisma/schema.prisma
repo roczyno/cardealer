@@ -44,9 +44,11 @@ model User {
   @@map("users")
 }
 
-/// What a one-time token lets its holder do. Add a value per new kind of emailed link (e.g. PASSWORD_RESET).
+/// What a one-time token lets its holder do. Add a value per new kind of emailed link.
 enum TokenPurpose {
   EMAIL_VERIFICATION
+  /// Valid 30 minutes; using it sets a new password.
+  PASSWORD_RESET
 }
 
 /// A single-use token sent by email. Only its SHA-256 hash is stored.
@@ -76,12 +78,16 @@ model RateLimitBucket {
   @@map("rate_limit_buckets")
 }
 
-/// Why a session family was ended. Add a value per new way of ending sessions (e.g. password reset).
+/// Why a session family was ended. Add a value per new way of ending sessions.
 enum SessionRevocationReason {
   LOGOUT
   LOGOUT_EVERYWHERE
   /// A refresh token that had already been rotated was presented again: assume it was stolen.
   TOKEN_REUSE
+  /// The password was reset with an emailed link: every session ends.
+  PASSWORD_RESET
+  /// The signed-in user changed their password: every other session ends.
+  PASSWORD_CHANGED
 }
 
 /// One signed-in device: the chain of refresh tokens that started with one log in.
