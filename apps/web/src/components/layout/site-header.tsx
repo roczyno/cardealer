@@ -1,4 +1,4 @@
-import { Bell, Handshake, Menu, MessageCircle, UserRound, X } from "lucide-react";
+import { Bell, Handshake, Menu, MessageCircle, UserRound, X, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router";
 import { useLogout } from "@/api/auth";
@@ -35,9 +35,20 @@ function useNavItems() {
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   cn(
-    "rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground",
+    "whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground xl:px-2",
     isActive && "text-brand-ink",
   );
+
+/**
+ * Where the header switches from the menu button to the full bar. A signed-in user's bar (seven or
+ * eight links plus five actions) only fits from 1280px; a visitor's fits from 1024px.
+ */
+function useDesktopBreakpoint() {
+  const signedIn = useSession().status === "signed-in";
+  return signedIn
+    ? { show: "hidden xl:flex", hide: "xl:hidden" }
+    : { show: "hidden lg:flex", hide: "lg:hidden" };
+}
 
 /**
  * The unread count: drawn as a badge, spoken as "N unread". Links are named from their content
@@ -58,28 +69,16 @@ function UnreadBadge({ count }: { count: number }) {
   );
 }
 
-/** "Messages", with the number of unread messages (live through the user's room). */
-function MessagesLink({ mobile }: { mobile: boolean }) {
-  const unread = useUnreadMessageCount().data ?? 0;
-  return (
-    <Button variant={mobile ? "outline" : "ghost"} asChild>
-      <NavLink to="/conversations">
-        <MessageCircle aria-hidden />
-        Messages
-        <UnreadBadge count={unread} />
-      </NavLink>
-    </Button>
-  );
-}
-
-/** The notification centre, with the number of unread notifications (live through the user's room). */
-function NotificationsLink({ mobile }: { mobile: boolean }) {
-  const unread = useNotificationUnreadCount().data ?? 0;
+/**
+ * A header link that is a labelled button in the mobile menu and an icon (label for screen readers and
+ * as a tooltip) in the desktop bar, with an optional unread badge.
+ */
+function HeaderLink({ to, label, icon: Icon, unread = 0, mobile }: { to: string; label: string; icon: LucideIcon; unread?: number; mobile: boolean }) {
   return (
     <Button variant={mobile ? "outline" : "ghost"} size={mobile ? "default" : "icon"} className="relative" asChild>
-      <NavLink to="/notifications" title="Notifications">
-        <Bell aria-hidden />
-        {mobile ? "Notifications" : <span className="sr-only">Notifications</span>}
+      <NavLink to={to} title={mobile ? undefined : label}>
+        <Icon aria-hidden />
+        {mobile ? label : <span className="sr-only">{label}</span>}
         {mobile ? (
           <UnreadBadge count={unread} />
         ) : (
@@ -92,6 +91,18 @@ function NotificationsLink({ mobile }: { mobile: boolean }) {
       </NavLink>
     </Button>
   );
+}
+
+/** "Messages", with the number of unread messages (live through the user's room). */
+function MessagesLink({ mobile }: { mobile: boolean }) {
+  const unread = useUnreadMessageCount().data ?? 0;
+  return <HeaderLink to="/conversations" label="Messages" icon={MessageCircle} unread={unread} mobile={mobile} />;
+}
+
+/** The notification centre, with the number of unread notifications (live through the user's room). */
+function NotificationsLink({ mobile }: { mobile: boolean }) {
+  const unread = useNotificationUnreadCount().data ?? 0;
+  return <HeaderLink to="/notifications" label="Notifications" icon={Bell} unread={unread} mobile={mobile} />;
 }
 
 /** Keeps the signed-in user's badges and notifications live (follows `user:<id>`). Renders nothing. */
@@ -122,20 +133,16 @@ function SessionActions({ mobile = false }: { mobile?: boolean }) {
     <>
       <NotificationsLink mobile={mobile} />
       <MessagesLink mobile={mobile} />
-      <Button variant={mobile ? "outline" : "ghost"} asChild>
-        <NavLink to="/sales">
-          <Handshake aria-hidden />
-          Sales
-        </NavLink>
-      </Button>
-      <Button variant={mobile ? "outline" : "ghost"} asChild>
-        <NavLink to="/account">
+      <HeaderLink to="/sales" label="Sales" icon={Handshake} mobile={mobile} />
+      <Button variant={mobile ? "outline" : "ghost"} className={mobile ? undefined : "px-3"} asChild>
+        <NavLink to="/account" title={mobile ? undefined : "Your account"}>
           <UserRound aria-hidden />
-          {session.user.firstName}
+          <span className={mobile ? undefined : "max-w-28 truncate"}>{session.user.firstName}</span>
         </NavLink>
       </Button>
       <Button
         variant="outline"
+        className={mobile ? undefined : "px-3"}
         disabled={logout.isPending}
         onClick={() => logout.mutate({ everywhere: false }, { onSettled: () => void navigate("/") })}
       >
@@ -147,6 +154,7 @@ function SessionActions({ mobile = false }: { mobile?: boolean }) {
 
 export function SiteHeader() {
   const items = useNavItems();
+  const breakpoint = useDesktopBreakpoint();
   const [open, setOpen] = useState(false);
   const location = useLocation();
   // Close the mobile menu whenever the route changes.
@@ -162,7 +170,7 @@ export function SiteHeader() {
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4">
         <Logo />
 
-        <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
+        <nav aria-label="Main" className={cn("items-center gap-1 xl:gap-0.5", breakpoint.show)}>
           {items.map((item) => (
             <NavLink key={item.to} to={item.to} className={navLinkClass}>
               {item.label}
@@ -170,14 +178,14 @@ export function SiteHeader() {
           ))}
         </nav>
 
-        <div className="hidden items-center gap-2 lg:flex">
+        <div className={cn("items-center gap-2 xl:gap-1", breakpoint.show)}>
           <SessionActions />
         </div>
 
         <Button
           variant="ghost"
           size="icon"
-          className="lg:hidden"
+          className={breakpoint.hide}
           aria-label={open ? "Close menu" : "Open menu"}
           aria-expanded={open}
           aria-controls="mobile-nav"
@@ -188,7 +196,7 @@ export function SiteHeader() {
       </div>
 
       {open && (
-        <nav id="mobile-nav" aria-label="Mobile" className="border-t px-4 pb-4 lg:hidden">
+        <nav id="mobile-nav" aria-label="Mobile" className={cn("border-t px-4 pb-4", breakpoint.hide)}>
           <ul className="flex flex-col gap-1 pt-2">
             {items.map((item) => (
               <li key={item.to}>
