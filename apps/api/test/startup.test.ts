@@ -68,7 +68,7 @@ describe("startup", () => {
     expect(api.output()).toMatch(/DATABASE_URL.*is required/);
   });
 
-  it("refuses to start in production without email, web app, token-signing and photo storage settings", async () => {
+  it("refuses to start in production without email, web app, token-signing, payment and photo storage settings", async () => {
     const api = startApi({
       NODE_ENV: "production",
       API_PORT: "0",
@@ -85,6 +85,7 @@ describe("startup", () => {
       "RESEND_API_KEY",
       "EMAIL_FROM",
       "JWT_SECRET",
+      "PAYSTACK_SECRET_KEY",
       "R2_ACCOUNT_ID",
       "R2_ACCESS_KEY_ID",
       "R2_SECRET_ACCESS_KEY",
