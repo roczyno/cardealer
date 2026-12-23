@@ -52,8 +52,9 @@ const where = (conditions: Prisma.Sql[]) => (conditions.length ? sql`WHERE ${joi
 function orderBy(sort: AuctionSort, now: Date): Prisma.Sql {
   switch (sort) {
     case "ENDING_SOONEST":
-      // Still open first, soonest end first; then Closed, most recently ended first.
-      return sql`CASE WHEN ${closedAt(now)} THEN NULL ELSE "ends_at" END ASC NULLS LAST, "ends_at" DESC, "id"`;
+      // Still open first, soonest end first; then Closed, most recently closed first.
+      return sql`CASE WHEN ${closedAt(now)} THEN NULL ELSE "ends_at" END ASC NULLS LAST,
+        COALESCE("closed_at", "ends_at") DESC, "id"`;
     case "NEWEST":
       return sql`"created_at" DESC, "id" DESC`;
     case "PRICE_ASC":

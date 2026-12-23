@@ -356,6 +356,280 @@
         },
         "additionalProperties": false
       },
+      "AuctionPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuctionSummary"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Matching Auctions across every page"
+          },
+          "totalPages": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "serverTime": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The server's clock when this was read, to correct countdowns"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total",
+          "totalPages",
+          "serverTime"
+        ]
+      },
+      "AuctionSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SCHEDULED",
+              "ACTIVE",
+              "CLOSED"
+            ],
+            "description": "Computed at read time from the clock: Active from `startsAt`, Closed from `endsAt` or once closed early"
+          },
+          "location": {
+            "$ref": "#/components/schemas/Location"
+          },
+          "startingBid": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 1000000000,
+            "description": "Amount in pesewas (GHS 1 = 100 pesewas)",
+            "example": 5000000
+          },
+          "buyNowPrice": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "maximum": 1000000000,
+            "description": "Amount in pesewas (GHS 1 = 100 pesewas)",
+            "example": 5000000
+          },
+          "currentBid": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "maximum": 1000000000,
+            "description": "The highest Bid so far; null before the first Bid",
+            "example": 5000000
+          },
+          "bidCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Can move later through Extensions"
+          },
+          "timeLeft": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Milliseconds until `endsAt` at `serverTime`; 0 once Closed",
+            "example": 86400000
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "vehicle": {
+            "type": "object",
+            "properties": {
+              "make": {
+                "type": "string"
+              },
+              "model": {
+                "type": "string"
+              },
+              "year": {
+                "type": "integer"
+              },
+              "mileageKm": {
+                "type": "integer"
+              },
+              "transmission": {
+                "$ref": "#/components/schemas/Transmission"
+              },
+              "fuelType": {
+                "$ref": "#/components/schemas/FuelType"
+              },
+              "bodyType": {
+                "$ref": "#/components/schemas/BodyType"
+              }
+            },
+            "required": [
+              "make",
+              "model",
+              "year",
+              "mileageKm",
+              "transmission",
+              "fuelType",
+              "bodyType"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "status",
+          "location",
+          "startingBid",
+          "buyNowPrice",
+          "currentBid",
+          "bidCount",
+          "startsAt",
+          "endsAt",
+          "timeLeft",
+          "createdAt",
+          "vehicle"
+        ]
+      },
+      "Location": {
+        "type": "object",
+        "properties": {
+          "region": {
+            "$ref": "#/components/schemas/GhanaRegion"
+          },
+          "city": {
+            "type": "string",
+            "minLength": 1,
+            "example": "Accra"
+          }
+        },
+        "required": [
+          "region",
+          "city"
+        ]
+      },
+      "GhanaRegion": {
+        "type": "string",
+        "enum": [
+          "AHAFO",
+          "ASHANTI",
+          "BONO",
+          "BONO_EAST",
+          "CENTRAL",
+          "EASTERN",
+          "GREATER_ACCRA",
+          "NORTHERN",
+          "NORTH_EAST",
+          "OTI",
+          "SAVANNAH",
+          "UPPER_EAST",
+          "UPPER_WEST",
+          "VOLTA",
+          "WESTERN",
+          "WESTERN_NORTH"
+        ],
+        "description": "One of Ghana's 16 regions"
+      },
+      "Transmission": {
+        "type": "string",
+        "enum": [
+          "AUTOMATIC",
+          "MANUAL",
+          "CVT"
+        ]
+      },
+      "FuelType": {
+        "type": "string",
+        "enum": [
+          "PETROL",
+          "DIESEL",
+          "HYBRID",
+          "ELECTRIC",
+          "LPG"
+        ]
+      },
+      "BodyType": {
+        "type": "string",
+        "enum": [
+          "SEDAN",
+          "HATCHBACK",
+          "SUV",
+          "PICKUP",
+          "VAN",
+          "MINIBUS",
+          "COUPE",
+          "CONVERTIBLE",
+          "WAGON",
+          "TRUCK"
+        ]
+      },
+      "AuctionStatus": {
+        "type": "string",
+        "enum": [
+          "SCHEDULED",
+          "ACTIVE",
+          "CLOSED"
+        ]
+      },
+      "AuctionSort": {
+        "type": "string",
+        "enum": [
+          "ENDING_SOONEST",
+          "NEWEST",
+          "PRICE_ASC",
+          "PRICE_DESC"
+        ],
+        "default": "ENDING_SOONEST"
+      },
+      "SimilarAuctions": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuctionSummary"
+            }
+          },
+          "serverTime": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "items",
+          "serverTime"
+        ]
+      },
       "Auction": {
         "type": "object",
         "properties": {
@@ -555,39 +829,6 @@
           "vin"
         ]
       },
-      "Transmission": {
-        "type": "string",
-        "enum": [
-          "AUTOMATIC",
-          "MANUAL",
-          "CVT"
-        ]
-      },
-      "FuelType": {
-        "type": "string",
-        "enum": [
-          "PETROL",
-          "DIESEL",
-          "HYBRID",
-          "ELECTRIC",
-          "LPG"
-        ]
-      },
-      "BodyType": {
-        "type": "string",
-        "enum": [
-          "SEDAN",
-          "HATCHBACK",
-          "SUV",
-          "PICKUP",
-          "VAN",
-          "MINIBUS",
-          "COUPE",
-          "CONVERTIBLE",
-          "WAGON",
-          "TRUCK"
-        ]
-      },
       "ConditionIssue": {
         "type": "string",
         "enum": [
@@ -605,45 +846,6 @@
           "INTERIOR_DAMAGE",
           "TYRES_WORN"
         ]
-      },
-      "Location": {
-        "type": "object",
-        "properties": {
-          "region": {
-            "$ref": "#/components/schemas/GhanaRegion"
-          },
-          "city": {
-            "type": "string",
-            "minLength": 1,
-            "example": "Accra"
-          }
-        },
-        "required": [
-          "region",
-          "city"
-        ]
-      },
-      "GhanaRegion": {
-        "type": "string",
-        "enum": [
-          "AHAFO",
-          "ASHANTI",
-          "BONO",
-          "BONO_EAST",
-          "CENTRAL",
-          "EASTERN",
-          "GREATER_ACCRA",
-          "NORTHERN",
-          "NORTH_EAST",
-          "OTI",
-          "SAVANNAH",
-          "UPPER_EAST",
-          "UPPER_WEST",
-          "VOLTA",
-          "WESTERN",
-          "WESTERN_NORTH"
-        ],
-        "description": "One of Ghana's 16 regions"
       },
       "PublicUser": {
         "type": "object",
@@ -1525,6 +1727,239 @@
       }
     },
     "/api/v1/auctions": {
+      "get": {
+        "operationId": "browseAuctions",
+        "tags": [
+          "Auctions"
+        ],
+        "summary": "Browse and search Auctions",
+        "description": "Public. Filters (`AuctionFilters`), full-text search over make, model, title and description, sorting and pagination. List filters accept repeated parameters (`bodyType=SUV&bodyType=PICKUP`) or commas (`bodyType=SUV,PICKUP`); empty parameters are ignored.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "Words to search for in the make, model, title and description (Postgres full-text search)",
+              "example": "corolla one owner"
+            },
+            "required": false,
+            "description": "Words to search for in the make, model, title and description (Postgres full-text search)",
+            "name": "q",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60,
+              "description": "Exact make, ignoring case",
+              "example": "Toyota"
+            },
+            "required": false,
+            "description": "Exact make, ignoring case",
+            "name": "make",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60,
+              "description": "Exact model, ignoring case",
+              "example": "Corolla"
+            },
+            "required": false,
+            "description": "Exact model, ignoring case",
+            "name": "model",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "description": "Model year from (inclusive)",
+              "example": 2015
+            },
+            "required": false,
+            "description": "Model year from (inclusive)",
+            "name": "yearMin",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "description": "Model year up to (inclusive)",
+              "example": 2020
+            },
+            "required": false,
+            "description": "Model year up to (inclusive)",
+            "name": "yearMax",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Price from, in pesewas (inclusive)",
+              "example": 3000000
+            },
+            "required": false,
+            "description": "Price from, in pesewas (inclusive)",
+            "name": "priceMin",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Price up to, in pesewas (inclusive)",
+              "example": 8000000
+            },
+            "required": false,
+            "description": "Price up to, in pesewas (inclusive)",
+            "name": "priceMax",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Mileage from, in km (inclusive)"
+            },
+            "required": false,
+            "description": "Mileage from, in km (inclusive)",
+            "name": "mileageMin",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Mileage up to, in km (inclusive)",
+              "example": 100000
+            },
+            "required": false,
+            "description": "Mileage up to, in km (inclusive)",
+            "name": "mileageMax",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Transmission"
+              },
+              "minItems": 1
+            },
+            "required": false,
+            "name": "transmission",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/FuelType"
+              },
+              "minItems": 1
+            },
+            "required": false,
+            "name": "fuelType",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/BodyType"
+              },
+              "minItems": 1
+            },
+            "required": false,
+            "name": "bodyType",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/GhanaRegion"
+              },
+              "minItems": 1
+            },
+            "required": false,
+            "name": "region",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/AuctionStatus"
+              },
+              "minItems": 1,
+              "description": "Status at the time of the request. Omit for every status."
+            },
+            "required": false,
+            "description": "Status at the time of the request. Omit for every status.",
+            "name": "status",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/AuctionSort"
+            },
+            "required": false,
+            "name": "sort",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "description": "1-based page number"
+            },
+            "required": false,
+            "description": "1-based page number",
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 48,
+              "default": 20
+            },
+            "required": false,
+            "name": "pageSize",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of matching Auctions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuctionPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
       "post": {
         "operationId": "createAuction",
         "tags": [
@@ -1600,6 +2035,51 @@
                       "$ref": "#/components/schemas/PlanLimitReachedError"
                     }
                   ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auctions/{id}/similar": {
+      "get": {
+        "operationId": "similarAuctions",
+        "tags": [
+          "Auctions"
+        ],
+        "summary": "Similar Auctions",
+        "description": "Public. Up to 6 Scheduled or Active Auctions of the same make and model, year within 2, and price within 30% of this one's (Current Bid, or Starting Bid), closest price first.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Auction id"
+            },
+            "required": true,
+            "description": "Auction id",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Similar Auctions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimilarAuctions"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AUCTION_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
