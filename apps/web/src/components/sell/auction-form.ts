@@ -48,8 +48,12 @@ export interface AuctionFormValues {
   endsAt: string;
 }
 
-/** Every field path the wizard validates, by step. */
+/**
+ * Every field path the wizard validates, by step. Photos come first, so the listing assistant can
+ * suggest the Vehicle details from them before the Seller fills those in.
+ */
 export const STEPS = [
+  { id: "photos", title: "Photos", fields: ["photos"] },
   {
     id: "vehicle",
     title: "Vehicle details",
@@ -72,18 +76,20 @@ export const STEPS = [
       "location.city",
     ],
   },
-  { id: "photos", title: "Photos", fields: ["photos"] },
   { id: "pricing", title: "Pricing and timing", fields: ["startingBid", "buyNowPrice", "startsAt", "endsAt"] },
   { id: "review", title: "Review and publish", fields: [] },
 ] as const;
 export type StepId = (typeof STEPS)[number]["id"];
 export type FormField = (typeof STEPS)[number]["fields"][number];
 
+/** The position of a step in the wizard. */
+export const stepIndex = (id: StepId): number => STEPS.findIndex((step) => step.id === id);
+
 /** The step a field (or an API error path such as `vehicle.year` or `photoIds.2`) belongs to. */
 export function stepOfField(path: string): number {
   const field = formFieldOf(path);
   const index = STEPS.findIndex((step) => (step.fields as readonly string[]).includes(field));
-  return index === -1 ? 0 : index;
+  return index === -1 ? stepIndex("vehicle") : index;
 }
 
 /** The wizard field for a request path: `photoIds.<i>` is the photos field; the rest match. */

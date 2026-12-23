@@ -12,9 +12,18 @@ test("the wizard explains problems inline and keeps a local draft across a reloa
   await logIn(page, seller);
   await page.goto("/sell");
 
+  // Photos come first, and are required.
+  await expect(page.getByRole("heading", { name: "Step 1 of 4: Photos" })).toBeVisible();
+  await page.getByRole("button", { name: "Next: Vehicle details" }).click();
+  await expect(page.getByText("Add at least one photo")).toBeVisible();
+  await page.getByLabel("Add photos").setInputFiles({ name: "car.png", mimeType: "image/png", buffer: PHOTO });
+  await expect(page.getByRole("list", { name: "Photos" }).getByRole("img")).toHaveCount(1);
+  await page.getByRole("button", { name: "Next: Vehicle details" }).click();
+
   // Nothing filled in: the step says what's missing, field by field, and doesn't move on.
-  await page.getByRole("button", { name: "Next: Photos" }).click();
-  await expect(page.getByRole("heading", { name: "Step 1 of 4: Vehicle details" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Step 2 of 4: Vehicle details" })).toBeVisible();
+  await page.getByRole("button", { name: "Next: Pricing and timing" }).click();
+  await expect(page.getByRole("heading", { name: "Step 2 of 4: Vehicle details" })).toBeVisible();
   await expect(page.getByText("Use at least 5 characters for the title", { exact: true })).toBeVisible();
   await expect(page.getByText("Enter the make", { exact: true })).toBeVisible();
   await expect(page.getByText("Enter the year", { exact: true })).toBeVisible();
@@ -32,16 +41,24 @@ test("the wizard explains problems inline and keeps a local draft across a reloa
   await page.getByLabel("Region", { exact: true }).selectOption({ label: "Volta" });
   await page.getByLabel("City or town", { exact: true }).selectOption("Ho");
   await expect(page.getByText(/Draft saved on this device/)).toBeVisible();
+  // The draft is saved shortly after each change.
+  await expect
+    .poll(() => page.evaluate(() => Object.values(localStorage).some((draft) => draft.includes('"city":"Ho"'))))
+    .toBe(true);
 
   // The draft survives a reload.
   await page.reload();
   await expect(page.getByLabel("Make", { exact: true })).toHaveValue("Toyota");
   await expect(page.getByLabel("Year", { exact: true })).toHaveValue("2015");
   await expect(page.getByLabel("City or town", { exact: true })).toHaveValue("Ho");
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(page.getByRole("list", { name: "Photos" }).getByRole("img")).toHaveCount(1);
 
   // Discarding it starts over.
   await page.getByRole("button", { name: "Discard draft" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Discard draft" }).click();
+  await expect(page.getByRole("heading", { name: "Step 1 of 4: Photos" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Photos" }).getByRole("img")).toHaveCount(0);
   await expect(page.getByLabel("Make", { exact: true })).toHaveValue("");
   await page.reload();
   await expect(page.getByLabel("Make", { exact: true })).toHaveValue("");
@@ -53,6 +70,13 @@ test("a Free Seller at their Plan limit is told why publishing failed and where 
   await logIn(page, seller);
   await page.goto("/sell");
   await expect(page.getByRole("note")).toContainText("Your Free Plan allows 1 open Auction at a time");
+
+  // Photos are required.
+  await page.getByRole("button", { name: "Next: Vehicle details" }).click();
+  await expect(page.getByText("Add at least one photo")).toBeVisible();
+  await page.getByLabel("Add photos").setInputFiles({ name: "car.png", mimeType: "image/png", buffer: PHOTO });
+  await expect(page.getByRole("list", { name: "Photos" }).getByRole("img")).toHaveCount(1);
+  await page.getByRole("button", { name: "Next: Vehicle details" }).click();
 
   await page.getByLabel("Listing title", { exact: true }).fill("2014 Kia Picanto, low mileage");
   await page.getByLabel("Make", { exact: true }).fill("Kia");
@@ -67,13 +91,6 @@ test("a Free Seller at their Plan limit is told why publishing failed and where 
   await page.getByLabel("Description", { exact: true }).fill("Economical city car, one careful owner, no accidents.");
   await page.getByLabel("Region", { exact: true }).selectOption({ label: "Greater Accra" });
   await page.getByLabel("City or town", { exact: true }).selectOption("Tema");
-  await page.getByRole("button", { name: "Next: Photos" }).click();
-
-  // Photos are required.
-  await page.getByRole("button", { name: "Next: Pricing and timing" }).click();
-  await expect(page.getByText("Add at least one photo")).toBeVisible();
-  await page.getByLabel("Add photos").setInputFiles({ name: "car.png", mimeType: "image/png", buffer: PHOTO });
-  await expect(page.getByRole("list", { name: "Photos" }).getByRole("img")).toHaveCount(1);
   await page.getByRole("button", { name: "Next: Pricing and timing" }).click();
 
   await page.getByLabel("Starting Bid", { exact: true }).fill("20000");
