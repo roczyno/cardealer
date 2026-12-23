@@ -14,7 +14,8 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "e2e": "pnpm --filter @cardealer/web e2e",
-    "generate": "turbo run generate"
+    "generate": "turbo run generate",
+    "generate:check": "pnpm generate && git diff --exit-code -- packages/contracts/openapi.json apps/web/src/api/schema.gen.ts"
   },
   "devDependencies": {
     "turbo": "2.11.17"
