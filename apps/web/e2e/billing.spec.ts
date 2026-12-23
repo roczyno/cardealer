@@ -33,6 +33,9 @@ test("a Free Seller upgrades through checkout and immediately lists a second Auc
   await expect(page).toHaveURL("/sell");
   await expect(page.getByRole("note")).toHaveCount(0);
   const title = `Second listing ${Date.now()}`;
+  await page.getByLabel("Add photos").setInputFiles({ name: "car.png", mimeType: "image/png", buffer: PHOTO });
+  await expect(page.getByRole("list", { name: "Photos" }).getByRole("img")).toHaveCount(1);
+  await page.getByRole("button", { name: "Next: Vehicle details" }).click();
   await page.getByLabel("Listing title", { exact: true }).fill(title);
   await page.getByLabel("Make", { exact: true }).fill("Kia");
   await page.getByLabel("Model", { exact: true }).fill("Picanto");
@@ -46,9 +49,6 @@ test("a Free Seller upgrades through checkout and immediately lists a second Auc
   await page.getByLabel("Description", { exact: true }).fill("Economical city car, one careful owner, no accidents.");
   await page.getByLabel("Region", { exact: true }).selectOption({ label: "Greater Accra" });
   await page.getByLabel("City or town", { exact: true }).selectOption("Tema");
-  await page.getByRole("button", { name: "Next: Photos" }).click();
-  await page.getByLabel("Add photos").setInputFiles({ name: "car.png", mimeType: "image/png", buffer: PHOTO });
-  await expect(page.getByRole("list", { name: "Photos" }).getByRole("img")).toHaveCount(1);
   await page.getByRole("button", { name: "Next: Pricing and timing" }).click();
   await page.getByLabel("Starting Bid", { exact: true }).fill("20000");
   await page.getByRole("button", { name: "Next: Review and publish" }).click();
