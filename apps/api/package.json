@@ -14,8 +14,11 @@
     "admin:create": "node --env-file-if-exists=../../.env src/cli/create-admin.ts",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "test:watch": "vitest"
+    "test": "vitest run && pnpm run evals:test",
+    "test:watch": "vitest",
+    "evals": "node --env-file-if-exists=../../.env evals/cli.ts",
+    "evals:test": "vitest run --config evals/vitest.config.ts",
+    "evals:photos": "node evals/scripts/generate-synthetic-photos.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.25.0",
