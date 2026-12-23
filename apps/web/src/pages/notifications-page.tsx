@@ -1,5 +1,5 @@
 import type { Notification, NotificationType } from "@cardealer/contracts";
-import { Bell, CheckCheck, Gavel, Handshake, LoaderCircle, MessageCircle, Star, Trophy, type LucideIcon } from "lucide-react";
+import { Bell, CheckCheck, Gavel, Handshake, LoaderCircle, MessageCircle, ShieldAlert, Star, Trophy, type LucideIcon } from "lucide-react";
 import { Link, useNavigate } from "react-router";
 import { describeError } from "@/api/auth";
 import { useMarkAllNotificationsRead, useMarkNotificationRead, useNotifications } from "@/api/notifications";
@@ -17,6 +17,8 @@ const icons: Record<NotificationType, LucideIcon> = {
   NEW_MESSAGE: MessageCircle,
   SALE_UPDATE: Handshake,
   RATING_RECEIVED: Star,
+  AUCTION_REMOVED: ShieldAlert,
+  BIDS_VOIDED: ShieldAlert,
 };
 
 function NotificationRow({ notification }: { notification: Notification }) {

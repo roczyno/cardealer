@@ -11,6 +11,7 @@ const STANDING: Record<BidStanding, { label: string; className: string }> = {
   OUTBID: { label: "Outbid", className: "bg-amber-100 text-amber-900" },
   WON: { label: "Won", className: "bg-accent text-accent-foreground" },
   LOST: { label: "Not won", className: "bg-muted text-muted-foreground" },
+  REMOVED: { label: "Removed", className: "bg-destructive/10 text-destructive" },
 };
 
 function StandingBadge({ standing }: { standing: BidStanding }) {
@@ -37,7 +38,7 @@ export function MyBidsPage() {
             <dl className="grid grid-cols-[auto_auto] gap-x-3 sm:justify-end">
               <dt className="text-muted-foreground">Your highest Bid</dt>
               <dd className="font-semibold">{formatPesewas(item.myHighestBid)}</dd>
-              <dt className="text-muted-foreground">{item.standing === "WON" || item.standing === "LOST" ? "Final Bid" : "Current Bid"}</dt>
+              <dt className="text-muted-foreground">{item.standing === "WON" || item.standing === "LOST" || item.standing === "REMOVED" ? "Final Bid" : "Current Bid"}</dt>
               <dd className="font-semibold">{formatPesewas(item.auction.currentBid ?? item.myHighestBid)}</dd>
             </dl>
           }

@@ -109,6 +109,15 @@ export function testingRoutes(deps: Dependencies): Router {
   });
 
   /**
+   * Makes the signed-in user an Admin (Playwright's stand-in for `pnpm admin:create`, which is the only
+   * real way). Log in again afterwards: the session's role is read at log in.
+   */
+  router.post("/me/admin", auth.requireAuth, async (req, res) => {
+    await db.user.update({ where: { id: currentUser(req).id }, data: { role: "ADMIN" } });
+    res.status(204).end();
+  });
+
+  /**
    * Empties every application table (not migrations, not pg-boss's own schema): Playwright's global
    * setup calls it so each e2e run starts from a clean database. Queued jobs for vanished rows no-op.
    */

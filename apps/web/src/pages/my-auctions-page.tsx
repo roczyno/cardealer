@@ -8,6 +8,7 @@ import { formatPesewas } from "@/lib/format";
 
 function Figures({ auction }: { auction: MyAuction }) {
   const bids = auction.bidCount === 1 ? "1 Bid" : `${auction.bidCount} Bids`;
+  if (auction.status === "REMOVED") return <p className="font-medium text-destructive">Removed by CarDealer</p>;
   if (auction.status === "CLOSED") {
     if (auction.outcome === "UNSOLD" || (auction.outcome === null && auction.currentBid === null)) {
       return <p className="font-medium text-muted-foreground">{auction.closeReason === "SELLER_CLOSED" ? "Closed early, unsold" : "Unsold"}</p>;
