@@ -77,6 +77,23 @@ export type NotificationEvent =
       /** Where it leads; default the Sale page. */
       link?: string;
     }
+  /** CarDealer removed an Auction the user sells or bid on (6.1). At most once per Auction per user. */
+  | { type: "AUCTION_REMOVED"; userId: string; auction: NotifiedAuction; role: "SELLER" | "BIDDER"; reason: string }
+  /**
+   * A suspended Bidder's Bids on an Auction the user sells or bid on were voided (6.1). At most once per
+   * Auction per suspended Bidder per user.
+   */
+  | {
+      type: "BIDS_VOIDED";
+      userId: string;
+      auction: NotifiedAuction;
+      /** The suspended Bidder, for the dedupe key. */
+      voidedBidderId: string;
+      /** SELLER, HIGH_BIDDER (the user now holds the Current Bid) or BIDDER. */
+      role: "SELLER" | "HIGH_BIDDER" | "BIDDER";
+      /** The Current Bid after voiding, in pesewas; null when no valid Bid is left. */
+      currentBid: number | null;
+    }
   /** #32: the user's paid Plan ends within 3 days. At most once per paid period. */
   | { type: "PLAN_EXPIRING"; userId: string; plan: PaidPlan; endsAt: Date }
   /** #32: the user's paid Plan ended (back on Free). At most once per paid period. */
@@ -180,6 +197,34 @@ export function renderNotification(event: NotificationEvent, count = 1): Rendere
         link: event.link ?? `/sales/${event.rating.saleId}`,
         dedupeKey: `rating:${event.rating.id}`,
       };
+    case "AUCTION_REMOVED":
+      return {
+        title:
+          event.role === "SELLER"
+            ? `CarDealer removed your Auction ${event.auction.title}`
+            : `CarDealer removed ${event.auction.title}, an Auction you bid on`,
+        body:
+          `Reason: ${preview(event.reason)} ` +
+          (event.role === "SELLER"
+            ? "It no longer accepts Bids and won't have a Winner."
+            : "Your Bids no longer count and the Auction won't have a Winner."),
+        link: `/auctions/${event.auction.id}`,
+        dedupeKey: `removed:${event.auction.id}`,
+      };
+    case "BIDS_VOIDED": {
+      const current =
+        event.currentBid === null
+          ? "No valid Bid is left, so bidding starts again from the Starting Bid."
+          : event.role === "HIGH_BIDDER"
+            ? `You now hold the Current Bid of ${money(event.currentBid)}.`
+            : `The Current Bid is now ${money(event.currentBid)}.`;
+      return {
+        title: `Bids on ${event.auction.title} were voided`,
+        body: `A Bidder's account was suspended, so their Bids no longer count. ${current} The end time is unchanged.`,
+        link: `/auctions/${event.auction.id}`,
+        dedupeKey: `voided:${event.auction.id}:${event.voidedBidderId}`,
+      };
+    }
     case "PLAN_EXPIRING": {
       const limit = AUCTION_LIMITS[event.plan];
       const listing = limit === null ? "as many Auctions as you like" : `up to ${limit} Auctions at a time`;
@@ -251,6 +296,8 @@ export const emailActionLabel: Record<NotificationType, string> = {
   NEW_MESSAGE: "Read and reply",
   SALE_UPDATE: "Open the Sale",
   RATING_RECEIVED: "Open in CarDealer",
+  AUCTION_REMOVED: "View the Auction",
+  BIDS_VOIDED: "View the Auction",
   PLAN_EXPIRING: "Renew your Plan",
   PLAN_LAPSED: "See Plans",
 };

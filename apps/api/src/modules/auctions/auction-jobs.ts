@@ -3,6 +3,7 @@ import type { AuctionScheduler } from "../../ports/auction-scheduler.ts";
 import type { JobDefinition, JobQueue } from "../../ports/job-queue.ts";
 import { saleService } from "../sales/sales.ts";
 import { afterCommit } from "./after-commit.ts";
+import { OPEN_STATUSES } from "./auction-status.ts";
 
 /** Queue names of the Auction lifecycle jobs (ADR-0005). */
 export const AuctionJob = {
@@ -73,7 +74,7 @@ export function auctionLifecycle(deps: Dependencies) {
     const [closed] = await db.$queryRaw<Array<{ winnerId: string | null; currentBid: number | null; closedAt: Date }>>`
       UPDATE auctions
       SET status = 'CLOSED', closed_at = ends_at, close_reason = 'ENDED', winner_id = high_bidder_id, updated_at = ${now}
-      WHERE id = ${auctionId}::uuid AND status <> 'CLOSED' AND ends_at <= ${now}
+      WHERE id = ${auctionId}::uuid AND status IN ('SCHEDULED', 'ACTIVE') AND ends_at <= ${now}
       RETURNING winner_id AS "winnerId", current_bid AS "currentBid", closed_at AS "closedAt"`;
     if (!closed) return;
     await afterCommit(deps, { events: [{ type: "AUCTION_CLOSED", auctionId, closeReason: "ENDED", ...closed }] });
@@ -93,7 +94,7 @@ export function auctionLifecycle(deps: Dependencies) {
     for (;;) {
       // Each close removes its Auction from this query (and Bids can't move a past end time), so this ends.
       const overdue = await db.auction.findMany({
-        where: { status: { not: "CLOSED" }, endsAt: { lte: now } },
+        where: { status: { in: [...OPEN_STATUSES] }, endsAt: { lte: now } },
         select: { id: true },
         orderBy: { endsAt: "asc" },
         take: SWEEP_BATCH,

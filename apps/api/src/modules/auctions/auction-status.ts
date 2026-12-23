@@ -10,19 +10,25 @@ interface AuctionTiming {
 /**
  * The status an Auction has at `now`. The stored status lags behind the clock until the lifecycle
  * jobs run (and between a job's due time and its run), so every read derives it:
- * CLOSED once stored as CLOSED or once `endsAt` has passed; else ACTIVE from `startsAt`; else SCHEDULED.
+ * REMOVED once stored as REMOVED (final, whatever the clock says); CLOSED once stored as CLOSED or once
+ * `endsAt` has passed; else ACTIVE from `startsAt`; else SCHEDULED.
  */
 export function auctionStatusAt(auction: AuctionTiming, now: Date): AuctionStatus {
+  if (auction.status === "REMOVED") return "REMOVED";
   if (auction.status === "CLOSED" || now >= auction.endsAt) return "CLOSED";
   if (now >= auction.startsAt) return "ACTIVE";
   return "SCHEDULED";
 }
 
-/** Milliseconds until the end time at `now`; 0 once Closed. */
+/** Milliseconds until the end time at `now`; 0 once Closed or Removed. */
 export function timeLeftAt(auction: AuctionTiming, now: Date): number {
-  if (auctionStatusAt(auction, now) === "CLOSED") return 0;
+  const status = auctionStatusAt(auction, now);
+  if (status === "CLOSED" || status === "REMOVED") return 0;
   return auction.endsAt.getTime() - now.getTime();
 }
+
+/** Stored statuses of an Auction that is still open (Scheduled or Active, unless its times have passed). */
+export const OPEN_STATUSES = ["SCHEDULED", "ACTIVE"] as const;
 
 /**
  * A Prisma filter matching the Auctions whose `auctionStatusAt(now)` is `status`: the same rule as a
@@ -32,10 +38,12 @@ export function timeLeftAt(auction: AuctionTiming, now: Date): number {
 export function statusAt(status: AuctionStatus, now: Date): Prisma.AuctionWhereInput {
   switch (status) {
     case "SCHEDULED":
-      return { status: { not: "CLOSED" }, startsAt: { gt: now }, endsAt: { gt: now } };
+      return { status: { in: [...OPEN_STATUSES] }, startsAt: { gt: now }, endsAt: { gt: now } };
     case "ACTIVE":
-      return { status: { not: "CLOSED" }, startsAt: { lte: now }, endsAt: { gt: now } };
+      return { status: { in: [...OPEN_STATUSES] }, startsAt: { lte: now }, endsAt: { gt: now } };
     case "CLOSED":
-      return { OR: [{ status: "CLOSED" }, { endsAt: { lte: now } }] };
+      return { OR: [{ status: "CLOSED" }, { status: { in: [...OPEN_STATUSES] }, endsAt: { lte: now } }] };
+    case "REMOVED":
+      return { status: "REMOVED" };
   }
 }

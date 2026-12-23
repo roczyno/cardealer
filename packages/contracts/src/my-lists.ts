@@ -36,9 +36,10 @@ export type MyAuctionsPage = z.infer<typeof MyAuctionsPageSchema>;
 
 /**
  * Where the user stands on an Auction they bid on. While it is open: WINNING (they hold the Current Bid)
- * or OUTBID. Once Closed (or past its end time): WON (they are the Winner) or LOST.
+ * or OUTBID. Once Closed (or past its end time): WON (they are the Winner) or LOST. REMOVED: CarDealer
+ * removed the Auction (no Winner).
  */
-export const BidStandingSchema = z.enum(["WINNING", "OUTBID", "WON", "LOST"]).meta({ id: "BidStanding" });
+export const BidStandingSchema = z.enum(["WINNING", "OUTBID", "WON", "LOST", "REMOVED"]).meta({ id: "BidStanding" });
 export type BidStanding = z.infer<typeof BidStandingSchema>;
 
 /** An Auction the user bid on, once per Auction however many Bids they placed. */

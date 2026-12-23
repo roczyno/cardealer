@@ -39,9 +39,16 @@ export const ConditionIssueSchema = z
   .meta({ id: "ConditionIssue" });
 export type ConditionIssue = z.infer<typeof ConditionIssueSchema>;
 
-/** Scheduled until its start time, Active until its end time, then Closed. (Removed arrives in milestone 6.) */
-export const AuctionStatusSchema = z.enum(["SCHEDULED", "ACTIVE", "CLOSED"]).meta({ id: "AuctionStatus" });
+/**
+ * Scheduled until its start time, Active until its end time, then Closed. Removed: taken down by an
+ * Admin (or because its Seller was suspended), with no Winner and no Sale; hidden from every public list.
+ */
+export const AuctionStatusSchema = z.enum(["SCHEDULED", "ACTIVE", "CLOSED", "REMOVED"]).meta({ id: "AuctionStatus" });
 export type AuctionStatus = z.infer<typeof AuctionStatusSchema>;
+
+/** The statuses public lists show and filter on: Removed Auctions never appear in them. */
+export const ListedAuctionStatusSchema = z.enum(["SCHEDULED", "ACTIVE", "CLOSED"]).meta({ id: "ListedAuctionStatus" });
+export type ListedAuctionStatus = z.infer<typeof ListedAuctionStatusSchema>;
 
 /** Why a Closed Auction closed: its end time passed, someone used Buy Now, or the Seller closed it before any Bid. */
 export const AuctionCloseReasonSchema = z
@@ -215,6 +222,13 @@ export const AuctionSchema = z
     closedAt: z.iso.datetime().nullable().meta({ description: "When the Auction was finalised as Closed" }),
     closeReason: AuctionCloseReasonSchema.nullable(),
     outcome: AuctionOutcomeSchema.nullable().meta({ description: "Set once the Auction is finalised as Closed" }),
+    removal: z
+      .object({
+        removedAt: z.iso.datetime(),
+        reason: z.string().meta({ description: "Why CarDealer removed it, as its Seller and Bidders were told" }),
+      })
+      .nullable()
+      .meta({ description: "Set when the Auction is Removed" }),
     timeLeft: z.number().int().min(0).meta({
       description: "Milliseconds until `endsAt` at `serverTime`; 0 once Closed",
       example: 86_400_000,
@@ -234,6 +248,8 @@ export const AuctionErrorCode = {
   HasBids: "AUCTION_HAS_BIDS",
   /** It is already Closed (or past its end time). */
   Closed: "AUCTION_CLOSED",
+  /** CarDealer removed it: nothing more can be done with it. */
+  Removed: "AUCTION_REMOVED",
 } as const;
 export type AuctionErrorCode = (typeof AuctionErrorCode)[keyof typeof AuctionErrorCode];
 

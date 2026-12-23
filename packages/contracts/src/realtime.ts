@@ -58,6 +58,8 @@ export const AuctionRealtimeEvent = {
   BidPlaced: "BID_PLACED",
   AuctionStarted: "AUCTION_STARTED",
   AuctionClosed: "AUCTION_CLOSED",
+  AuctionRemoved: "AUCTION_REMOVED",
+  BidsVoided: "BIDS_VOIDED",
 } as const;
 
 /** A Bid was accepted (also the Bid recorded by Buy Now, followed by AUCTION_CLOSED). */
@@ -98,11 +100,38 @@ export const AuctionClosedMessageSchema = z.object({
 });
 export type AuctionClosedMessage = z.infer<typeof AuctionClosedMessageSchema>;
 
+/** CarDealer removed the Auction (6.1): final, no Winner. Refetch it to show why. */
+export const AuctionRemovedMessageSchema = z.object({
+  auctionId: z.uuid(),
+  status: z.literal("REMOVED"),
+  reason: z.string(),
+  removedAt: z.iso.datetime(),
+  serverTime: z.iso.datetime(),
+});
+export type AuctionRemovedMessage = z.infer<typeof AuctionRemovedMessageSchema>;
+
+/**
+ * A suspended Bidder's Bids were voided (6.1): the Current Bid fell back to the highest remaining valid
+ * Bid (null when none is left). The end time is unchanged. Refetch the Bid history.
+ */
+export const BidsVoidedMessageSchema = z.object({
+  auctionId: z.uuid(),
+  currentBid: PesewasSchema.nullable(),
+  bidCount: z.number().int().min(0),
+  minimumBid: PesewasSchema,
+  buyNowAvailable: z.boolean(),
+  endsAt: z.iso.datetime(),
+  serverTime: z.iso.datetime(),
+});
+export type BidsVoidedMessage = z.infer<typeof BidsVoidedMessageSchema>;
+
 /** Every event an Auction room receives, by name: type a Socket.IO client with it. */
 export interface AuctionRoomEvents {
   BID_PLACED: (message: BidPlacedMessage) => void;
   AUCTION_STARTED: (message: AuctionStartedMessage) => void;
   AUCTION_CLOSED: (message: AuctionClosedMessage) => void;
+  AUCTION_REMOVED: (message: AuctionRemovedMessage) => void;
+  BIDS_VOIDED: (message: BidsVoidedMessage) => void;
 }
 
 /** Event names sent to Conversation rooms. */
