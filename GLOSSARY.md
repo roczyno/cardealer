@@ -34,6 +34,10 @@ _Avoid_: Deleted, banned
 **Location**:
 Where a Vehicle can be inspected, given as one of Ghana's regions plus a city or town.
 
+**Cover Photo**:
+The first of an Auction's 1 to 20 photos, shown wherever the Auction appears in a list. The Seller chooses it by ordering the photos.
+_Avoid_: Thumbnail, main image
+
 **Unsold**:
 A Closed Auction that received no Bids and therefore has no Winner.
 
