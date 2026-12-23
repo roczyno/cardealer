@@ -1,5 +1,6 @@
 import type { Dependencies } from "../../container.ts";
 import type { Logger } from "../../logger.ts";
+import { notificationRatingSubscriber } from "../notifications/notification-subscribers.ts";
 
 /** What every Rating event carries: the Rating as it is after the change. */
 export interface RatingSnapshot {
@@ -69,6 +70,6 @@ export class RatingEventBus {
  *
  * - #28 Notifications: on RATING_GIVEN, "A Rating was received" for `rating.rateeId`.
  */
-export function ratingEventSubscribers(_deps: Dependencies): RatingEventSubscriber[] {
-  return [];
+export function ratingEventSubscribers(deps: Dependencies): RatingEventSubscriber[] {
+  return [notificationRatingSubscriber(deps)];
 }

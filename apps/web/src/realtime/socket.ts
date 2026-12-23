@@ -64,6 +64,11 @@ function ensureSocket(): Socket {
       if (socket === created) created.connect();
     });
   });
+  created.on("disconnect", (reason) => {
+    // The server ends a logged-out session's sockets and Socket.IO won't reconnect by itself: connect
+    // again (with a fresh token, or anonymously) so public rooms carry on.
+    if (reason === "io server disconnect" && socket === created && followers.size > 0) created.connect();
+  });
   socket = created;
   return created;
 }
