@@ -1,4 +1,5 @@
 import type { Dependencies } from "./container.ts";
+import { sessionJobs } from "./modules/auth/session-jobs.ts";
 import { auctionJobs } from "./modules/auctions/auction-jobs.ts";
 import { subscriptionJobs } from "./modules/billing/subscription-jobs.ts";
 import { auctionViewJobs } from "./modules/dashboards/auction-views.ts";
@@ -26,5 +27,6 @@ export function jobDefinitions(deps: Dependencies): JobDefinition[] {
     ...auctionViewJobs(deps),
     ...photoJobs(deps),
     ...rateLimitJobs(deps),
+    ...sessionJobs(deps),
   ];
 }
