@@ -6,3 +6,71 @@ Work in progress. Start with:
 
 - [GLOSSARY.md](GLOSSARY.md): the domain language
 - [docs/adr/](docs/adr/): architectural decisions
+
+## Stack
+
+pnpm + Turborepo monorepo:
+
+| Workspace | What |
+| --- | --- |
+| `apps/api` | Express 5, Prisma 7 (Postgres), pino, helmet. TypeScript run natively by Node 26. |
+| `apps/web` | React 19, Vite, TanStack Query, React Router, Tailwind 4 + shadcn/ui. |
+| `packages/contracts` | zod schemas for every request and response; they generate the OpenAPI 3.1 document. |
+| `packages/tsconfig`, `packages/eslint-config` | Shared strict TypeScript and lint presets. |
+
+The web app calls the API through a typed client (`openapi-fetch`) whose types are generated from the OpenAPI document. Interactive API docs are served at `/api/v1/docs/`, the document at `/api/v1/openapi.json`.
+
+## Development
+
+Requirements: Node 26, pnpm 10, Docker.
+
+```sh
+cp .env.example .env   # ports, database URLs, CORS origins
+pnpm install
+pnpm dev               # starts Postgres (Docker Compose), the API and the web app with hot reload
+```
+
+The web app runs on `WEB_PORT` and forwards `/api` to the API on `API_PORT`.
+
+### Postgres
+
+`docker-compose.yml` defines a single Postgres container (`cardealer-postgres`, host port **54329**) with a fixed project name, so every checkout and git worktree on a machine shares it. `pnpm db:up` starts it and is a no-op when it is already running. Each checkout uses its own databases inside it, named in its `.env`; databases are created on demand.
+
+### Commands
+
+| Command | What it does |
+| --- | --- |
+| `pnpm dev` | Postgres, then API + web with hot reload. The API applies pending migrations before starting. |
+| `pnpm db:up` | Start the shared Postgres (no-op if running). |
+| `pnpm lint` / `pnpm typecheck` | Lint and type-check every workspace. |
+| `pnpm test` | API tests: vitest + supertest against real Postgres. |
+| `pnpm e2e` | Playwright journeys. Starts its own API and web servers (`API_PORT+2`, `WEB_PORT+2`, database `<DATABASE_URL name>_e2e`). Run `pnpm --filter @cardealer/web exec playwright install chromium` once. |
+| `pnpm generate` | Regenerate `packages/contracts/openapi.json` and the web client types. |
+| `pnpm generate:check` | Fail if the generated files are out of date (CI runs this). |
+| `pnpm build` | Production build of the web app. |
+| `pnpm --filter @cardealer/api db:migrate --name <change>` | Create and apply a migration after editing `apps/api/prisma/schema.prisma`. |
+
+### Environment
+
+All settings come from the environment, loaded from the untracked repo-root `.env` (see `.env.example`). The API validates its environment with zod at startup and refuses to start, naming each bad variable, if anything is missing or invalid.
+
+| Variable | Used by |
+| --- | --- |
+| `API_PORT`, `WEB_PORT` | API listen port; Vite dev server port (and its `/api` proxy target). |
+| `DATABASE_URL` | API and Prisma CLI. |
+| `TEST_DATABASE_URL` | API tests. Migrated once per run as a template; each test worker gets its own copy (`<name>_w<n>`). |
+| `CORS_ORIGINS` | Comma-separated browser origins allowed to call the API. |
+| `LOG_LEVEL`, `NODE_ENV` | Logging; `NODE_ENV=test` also enables test-only routes and the recording email outbox. |
+| `E2E_API_PORT`, `E2E_WEB_PORT`, `E2E_DATABASE_URL` | Optional overrides for Playwright's servers. |
+| `VITE_API_URL` | Web build only: absolute API origin when the web app is not served behind the `/api` proxy. |
+
+### API conventions
+
+- Every route is under `/api/v1`. Every error is `{ message, code, details? }`: throw `AppError` for expected failures, parse input with the contract's zod schema (a `ZodError` becomes a 400 `VALIDATION_FAILED`). Unknown routes are 404 `NOT_FOUND`; anything unexpected is a logged, generic 500.
+- Every response has `X-Request-Id` (an incoming well-formed id is kept). Every log line written while handling a request carries `requestId`; credentials are redacted.
+- The app is assembled in `src/container.ts` (composition root) from ports in `src/ports/` and adapters in `src/adapters/`. Code never calls `new Date()` or sends email directly: it uses the `clock` and `email` dependencies.
+- Tests call the real app over HTTP (`createTestApp()`); only the outside world is replaced (recording email outbox, controllable clock). No unit tests of internal modules.
+
+## CI
+
+GitHub Actions on every push and pull request: lint, typecheck, generated-files freshness and web build; API tests against a Postgres service; Playwright.

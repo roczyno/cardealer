@@ -1,0 +1,13 @@
+// Change the schema only through migrations: edit this file, then run
+// `pnpm --filter @cardealer/api db:migrate --name <change>`.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "ts"
+}
+
+datasource db {
+  provider = "postgresql"
+}

@@ -1,0 +1,23 @@
+import { OpenAPIRegistry, OpenApiGeneratorV31 } from "@asteasolutions/zod-to-openapi";
+import { registerHealthPaths } from "./health.ts";
+
+/**
+ * One line per feature module. Each module registers its own paths next to its schemas.
+ * Schemas with `.meta({ id })` become reusable components automatically.
+ */
+const pathRegistrars: Array<(registry: OpenAPIRegistry) => void> = [registerHealthPaths];
+
+export function buildOpenApiDocument() {
+  const registry = new OpenAPIRegistry();
+  for (const register of pathRegistrars) register(registry);
+  return new OpenApiGeneratorV31(registry.definitions).generateDocument({
+    openapi: "3.1.0",
+    info: {
+      title: "CarDealer API",
+      version: "1.0.0",
+      description:
+        "Car auction marketplace API. Every error uses the ErrorResponse shape; every response carries X-Request-Id.",
+    },
+    servers: [{ url: "/" }],
+  });
+}
