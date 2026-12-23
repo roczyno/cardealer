@@ -1,15 +1,6 @@
 import { AwsClient, AwsV4Signer } from "aws4fetch";
+import type { R2Settings } from "../../config.ts";
 import type { ObjectStorage, PresignedUpload, StoredObject, StoredObjectContent } from "../../ports/object-storage.ts";
-
-export interface R2Options {
-  /** S3 API endpoint, `https://<account id>.r2.cloudflarestorage.com`. */
-  endpoint: string;
-  bucket: string;
-  accessKeyId: string;
-  secretAccessKey: string;
-  /** Public origin of the bucket (r2.dev subdomain or custom domain), where photos are viewed. */
-  publicUrl: string;
-}
 
 const TIMEOUT_MS = 10_000;
 
@@ -20,10 +11,10 @@ const TIMEOUT_MS = 10_000;
  * web app's origin.
  */
 export class R2Storage implements ObjectStorage {
-  private readonly options: R2Options;
+  private readonly options: R2Settings;
   private readonly client: AwsClient;
 
-  constructor(options: R2Options) {
+  constructor(options: R2Settings) {
     this.options = { ...options, endpoint: options.endpoint.replace(/\/+$/, ""), publicUrl: options.publicUrl.replace(/\/+$/, "") };
     this.client = new AwsClient({
       accessKeyId: options.accessKeyId,
