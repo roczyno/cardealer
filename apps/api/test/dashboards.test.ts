@@ -101,6 +101,21 @@ describe("Auction views", () => {
     expect(item.views).toBe(2);
   });
 
+  it("limits how fast one IP address can record views, well above normal browsing", async () => {
+    const app = createTestApp();
+    const { auction } = await createAuction(app);
+    const record = () => app.http.post(`/api/v1/auctions/${auction.id}/views`).set("User-Agent", "Firefox");
+
+    for (let i = 0; i < 120; i++) await record().expect(204);
+    const limited = await record();
+
+    expect(limited.status).toBe(429);
+    expect(limited.body.code).toBe("RATE_LIMITED");
+    expect(limited.get("Retry-After")).toBeDefined();
+    app.clock.advanceBy(60 * 1000);
+    await record().expect(204);
+  });
+
   it("is 404 for an unknown Auction", async () => {
     const app = createTestApp();
     await app.http.post("/api/v1/auctions/0190f0a0-0000-7000-8000-000000000000/views").expect(404);

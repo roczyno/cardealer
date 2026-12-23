@@ -2,10 +2,16 @@ import { AuctionErrorCode, type BidderDashboard, type SellerDashboard } from "@c
 import { Router } from "express";
 import type { Dependencies } from "../../container.ts";
 import { AppError } from "../../http/errors.ts";
+import { createRateLimiter, type RateLimitRule } from "../../http/rate-limit.ts";
 import { auctionId } from "../auctions/auctions.routes.ts";
 import { authGuards, currentUser } from "../auth/authenticate.ts";
 import { auctionViews } from "./auction-views.ts";
 import { dashboardService } from "./dashboards.ts";
+
+export const dashboardRateLimits = {
+  /** A page view records once per Auction page; this only stops floods that would bloat the table. */
+  viewsPerIp: { name: "auction-views:ip", limit: 120, windowMs: 60 * 1000 },
+} satisfies Record<string, RateLimitRule>;
 
 /** `POST /auctions/:id/views` (the page-view beacon), `GET /me/dashboard/seller` and `/me/dashboard/bidder` (spec 6.2). */
 export function dashboardRoutes(deps: Dependencies): Router {
@@ -13,8 +19,10 @@ export function dashboardRoutes(deps: Dependencies): Router {
   const auth = authGuards(deps);
   const dashboards = dashboardService(deps);
   const views = auctionViews(deps);
+  const limiter = createRateLimiter(deps);
 
   router.post("/auctions/:id/views", async (req, res) => {
+    await limiter.hit(dashboardRateLimits.viewsPerIp, req.ip ?? "unknown");
     const id = auctionId(req);
     const user = await auth.identify(req);
     const counted = await views.record(id, user ? { userId: user.id } : { ip: req.ip ?? "", userAgent: req.get("user-agent") ?? "" });
