@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { authRateLimits } from "../src/modules/auth/auth.routes.ts";
+import { countSessionRows } from "./support/housekeeping.ts";
 import { createUser, refreshCookie, refreshTokenFrom, signIn } from "./support/sessions.ts";
 import { createTestApp } from "./support/test-app.ts";
 
@@ -301,5 +302,62 @@ describe("log out", () => {
 
     expect((await app.http.post("/api/v1/auth/logout")).status).toBe(401);
     expect((await app.http.post("/api/v1/auth/logout-everywhere")).status).toBe(401);
+  });
+});
+
+describe("session housekeeping", () => {
+  const logOut = (app: App, session: { auth: Record<string, string> }) =>
+    app.http.post("/api/v1/auth/logout").set(session.auth).expect(204);
+  const renew = async (app: App, token: string) => {
+    const response = await refresh(app, token).expect(200);
+    return { accessToken: response.body.accessToken as string, refreshToken: refreshTokenFrom(response) ?? "" };
+  };
+
+  it("deletes sessions that can never be used again and keeps everyone signed in", async () => {
+    const app = createTestApp();
+    const ama = await signIn(app);
+    const kofi = await signIn(app);
+    await signIn(app); // never comes back: the session expires after 30 days
+    await logOut(app, kofi);
+
+    app.clock.advanceBy(20 * DAY);
+    const second = await renew(app, ama.refreshToken);
+    app.clock.advanceBy(20 * DAY);
+    const third = await renew(app, second.refreshToken);
+    await app.jobs.runScheduled();
+    await app.jobs.runScheduled();
+
+    // Ama's session stays with its current token and the one rotated 20 days ago (still inside its 30 days);
+    // her first token expired over 7 days ago. Kofi's logged-out and the expired session are gone.
+    expect(await countSessionRows(app)).toEqual({ families: 1, refreshTokens: 2 });
+    expect((await whoAmI(app, third.accessToken)).status).toBe(200);
+    await renew(app, third.refreshToken);
+  });
+
+  it("keeps ended sessions for 7 days", async () => {
+    const app = createTestApp();
+    await logOut(app, await signIn(app));
+
+    app.clock.advanceBy(7 * DAY - SECOND);
+    await app.jobs.runScheduled();
+    expect((await countSessionRows(app)).families).toBe(1);
+
+    app.clock.advanceBy(SECOND);
+    await app.jobs.runScheduled();
+    expect(await countSessionRows(app)).toEqual({ families: 0, refreshTokens: 0 });
+  });
+
+  it("still detects reuse of a rotated refresh token for 7 days after it expired", async () => {
+    const app = createTestApp();
+    const ama = await signIn(app);
+    app.clock.advanceBy(29 * DAY);
+    const renewed = await renew(app, ama.refreshToken);
+
+    app.clock.advanceBy(8 * DAY - SECOND); // the first token expired 7 days ago, less a second
+    await app.jobs.runScheduled();
+    expect((await refresh(app, ama.refreshToken)).status).toBe(401);
+
+    // Reuse ends the whole session, including the token that replaced it.
+    expect((await refresh(app, renewed.refreshToken)).status).toBe(401);
   });
 });

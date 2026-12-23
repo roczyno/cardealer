@@ -170,13 +170,13 @@ export function renderNotification(event: NotificationEvent, count = 1): Rendere
               `It sold for ${money(event.amount)}. Arrange the handover with the Winner, then confirm the Sale once ` +
               "the car and the money have changed hands.",
             link: `/sales/${event.saleId}`,
-            dedupeKey: `ended:${event.auction.id}`,
+            dedupeKey: `closed:${event.auction.id}`,
           }
         : {
             title: `Your ${event.auction.title} went Unsold`,
             body: "Your Auction closed without a Bid.",
             link: `/auctions/${event.auction.id}`,
-            dedupeKey: `ended:${event.auction.id}`,
+            dedupeKey: `closed:${event.auction.id}`,
           };
     case "NEW_MESSAGE":
       return {

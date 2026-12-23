@@ -3,7 +3,7 @@ import { z } from "zod";
 import { AuctionErrorCode, AuctionIdParamsSchema } from "./auctions.ts";
 import { PesewasSchema } from "./money.ts";
 import { AuctionSummarySchema } from "./browse.ts";
-import { ErrorResponseSchema } from "./errors.ts";
+import { CommonErrorCode, ErrorResponseSchema } from "./errors.ts";
 import { jsonContent } from "./http.ts";
 import { SaleAuctionSchema, SaleRoleSchema, SaleStatusSchema } from "./sales.ts";
 import { bearerSecurity, protectedResponses } from "./sessions.ts";
@@ -138,6 +138,7 @@ export function registerDashboardPaths(registry: OpenAPIRegistry) {
     responses: {
       204: { description: "Counted (or not counted, see above)" },
       404: jsonContent(ErrorResponseSchema, AuctionErrorCode.NotFound),
+      429: jsonContent(ErrorResponseSchema, `${CommonErrorCode.RateLimited}: too many views from one IP address; see Retry-After`),
     },
   });
 

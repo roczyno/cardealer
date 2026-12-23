@@ -5,6 +5,7 @@ import {
   AuctionErrorCode,
   AuctionQuestionReplySchema,
   ConditionIssueSchema,
+  formatMoney,
   type Auction,
   type AuctionAnswer,
   type AuctionField,
@@ -76,8 +77,7 @@ export interface AuctionQuestionContext {
   now: Date;
 }
 
-const ghs = (pesewas: number) =>
-  `GHS ${(pesewas / 100).toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const ghs = (pesewas: number) => formatMoney(pesewas, { currencyCode: true });
 const km = (value: number) => value.toLocaleString("en-GH");
 
 const STATUS_TEXT = {

@@ -20,11 +20,19 @@ export const PesewasSchema = z
 
 const exact = new Intl.NumberFormat("en-GH", { style: "currency", currency: PLATFORM_CURRENCY });
 const whole = new Intl.NumberFormat("en-GH", { style: "currency", currency: PLATFORM_CURRENCY, maximumFractionDigits: 0 });
+const exactNumber = new Intl.NumberFormat("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const wholeNumber = new Intl.NumberFormat("en-GH", { maximumFractionDigits: 0 });
 
 /**
  * An amount in pesewas as people read it: to the pesewa, as on a receipt ("GH₵150.00"), or with
- * `wholeCedis` rounded down to whole cedis, as on an Auction ("GH₵50,000").
+ * `wholeCedis` rounded down to whole cedis, as on an Auction ("GH₵50,000"). With `currencyCode` the
+ * amount starts with the currency code and a plain space instead ("GHS 50,000"), for plain text such
+ * as AI prompts.
  */
-export function formatMoney(pesewas: number, options: { wholeCedis?: boolean } = {}): string {
+export function formatMoney(pesewas: number, options: { wholeCedis?: boolean; currencyCode?: boolean } = {}): string {
+  if (options.currencyCode) {
+    const amount = options.wholeCedis ? wholeNumber.format(Math.floor(pesewas / 100)) : exactNumber.format(pesewas / 100);
+    return `${PLATFORM_CURRENCY} ${amount}`;
+  }
   return options.wholeCedis ? whole.format(Math.floor(pesewas / 100)) : exact.format(pesewas / 100);
 }

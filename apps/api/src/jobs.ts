@@ -1,4 +1,5 @@
 import type { Dependencies } from "./container.ts";
+import { sessionJobs } from "./modules/auth/session-jobs.ts";
 import { auctionJobs } from "./modules/auctions/auction-jobs.ts";
 import { subscriptionJobs } from "./modules/billing/subscription-jobs.ts";
 import { auctionViewJobs } from "./modules/dashboards/auction-views.ts";
@@ -7,6 +8,7 @@ import { notificationJobs } from "./modules/notifications/notification-jobs.ts";
 import { photoJobs } from "./modules/photos/orphaned-photos.ts";
 import { saleJobs } from "./modules/sales/sale-jobs.ts";
 import { watchlistJobs } from "./modules/watchlist/watchlist-jobs.ts";
+import { rateLimitJobs } from "./http/rate-limit.ts";
 import type { JobDefinition } from "./ports/job-queue.ts";
 
 /**
@@ -24,5 +26,7 @@ export function jobDefinitions(deps: Dependencies): JobDefinition[] {
     ...watchlistJobs(deps),
     ...auctionViewJobs(deps),
     ...photoJobs(deps),
+    ...rateLimitJobs(deps),
+    ...sessionJobs(deps),
   ];
 }

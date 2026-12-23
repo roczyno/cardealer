@@ -10916,6 +10916,16 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "RATE_LIMITED: too many views from one IP address; see Retry-After",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }

@@ -143,14 +143,12 @@ const ConfigSchema = SettingsSchema
       });
     }
   })
-  .transform(({ WEB_APP_URL, EMAIL_FROM, JWT_SECRET, R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET, R2_PUBLIC_URL, SENTRY_DSN, SENTRY_RELEASE, RENDER_GIT_COMMIT, SENTRY_ENVIRONMENT, ...config }) => ({
-    ...config,
+  .transform(({ WEB_APP_URL, EMAIL_FROM, JWT_SECRET, SENTRY_DSN, SENTRY_RELEASE, RENDER_GIT_COMMIT, SENTRY_ENVIRONMENT, ...config }) => ({
+    ...withR2Settings(config),
     /** Error reporting to Sentry; null when SENTRY_DSN is unset. */
     sentry: SENTRY_DSN
       ? { dsn: SENTRY_DSN, release: SENTRY_RELEASE ?? RENDER_GIT_COMMIT, environment: SENTRY_ENVIRONMENT }
       : null,
-    /** Photo storage in Cloudflare R2; null means in-memory storage (never in production). */
-    r2: r2Options({ R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET, R2_PUBLIC_URL }),
     JWT_SECRET: JWT_SECRET ?? randomBytes(32).toString("base64url"),
     WEB_APP_URL: (WEB_APP_URL ?? config.CORS_ORIGINS[0] ?? "http://localhost:5173").replace(/\/+$/, ""),
     EMAIL_FROM: EMAIL_FROM ?? "CarDealer <onboarding@resend.dev>",
@@ -158,18 +156,34 @@ const ConfigSchema = SettingsSchema
 
 export type Config = z.infer<typeof ConfigSchema>;
 
-/** Cloudflare R2 settings when all of them are set; null means in-memory storage. */
-function r2Options(settings: Partial<Record<(typeof R2_SETTINGS)[number], string>>) {
-  const { R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET, R2_PUBLIC_URL } = settings;
-  return R2_ACCOUNT_ID && R2_ACCESS_KEY_ID && R2_SECRET_ACCESS_KEY && R2_BUCKET && R2_PUBLIC_URL
-    ? {
-        endpoint: `https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
-        accessKeyId: R2_ACCESS_KEY_ID,
-        secretAccessKey: R2_SECRET_ACCESS_KEY,
-        bucket: R2_BUCKET,
-        publicUrl: R2_PUBLIC_URL,
-      }
-    : null;
+/** Photo storage in Cloudflare R2, built from the five R2_* settings. */
+export interface R2Settings {
+  /** S3 API endpoint, `https://<account id>.r2.cloudflarestorage.com`. */
+  endpoint: string;
+  bucket: string;
+  accessKeyId: string;
+  secretAccessKey: string;
+  /** Public origin of the bucket (r2.dev subdomain or custom domain), where photos are viewed. */
+  publicUrl: string;
+}
+
+/**
+ * Replaces the five R2_* settings with one `r2` value: the R2 settings when all of them are set, null
+ * (in-memory storage, never in production) otherwise.
+ */
+function withR2Settings<T extends Partial<Record<(typeof R2_SETTINGS)[number], string>>>(settings: T) {
+  const { R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET, R2_PUBLIC_URL, ...rest } = settings;
+  const r2: R2Settings | null =
+    R2_ACCOUNT_ID && R2_ACCESS_KEY_ID && R2_SECRET_ACCESS_KEY && R2_BUCKET && R2_PUBLIC_URL
+      ? {
+          endpoint: `https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
+          accessKeyId: R2_ACCESS_KEY_ID,
+          secretAccessKey: R2_SECRET_ACCESS_KEY,
+          bucket: R2_BUCKET,
+          publicUrl: R2_PUBLIC_URL,
+        }
+      : null;
+  return { ...rest, r2 };
 }
 
 /**
@@ -185,11 +199,7 @@ const CliConfigSchema = SettingsSchema.pick({
   R2_SECRET_ACCESS_KEY: true,
   R2_BUCKET: true,
   R2_PUBLIC_URL: true,
-}).transform(({ R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET, R2_PUBLIC_URL, ...config }) => ({
-  ...config,
-  /** Photo storage in Cloudflare R2; null when the R2 settings are not all set. */
-  r2: r2Options({ R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET, R2_PUBLIC_URL }),
-}));
+}).transform(withR2Settings);
 
 export type CliConfig = z.infer<typeof CliConfigSchema>;
 
