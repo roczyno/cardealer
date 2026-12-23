@@ -70,6 +70,18 @@ describe("Auction views", () => {
     expect(stored).not.toContain(kofi.user.id);
   });
 
+  it("forgets each day's salt once the day is over, so old view keys can't be traced or linked", async () => {
+    const app = createTestApp();
+    const { auction } = await createAuction(app);
+    await view(app, auction, { userAgent: "Firefox" });
+    expect(await app.deps.db.auctionViewSalt.count()).toBe(1);
+
+    app.clock.advanceBy(DAY);
+    await app.jobs.runScheduled();
+
+    expect(await app.deps.db.auctionViewSalt.count()).toBe(0);
+  });
+
   it("does not count reading the Auction through the API, only the page view", async () => {
     const app = createTestApp();
     const { auction, seller } = await createAuction(app);
