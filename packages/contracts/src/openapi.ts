@@ -1,5 +1,6 @@
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from "@asteasolutions/zod-to-openapi";
 import { registerAccountPaths } from "./account.ts";
+import { registerAuctionPaths } from "./auctions.ts";
 import { registerAuthPaths } from "./auth.ts";
 import { registerHealthPaths } from "./health.ts";
 import { registerSessionPaths } from "./sessions.ts";
@@ -13,6 +14,7 @@ const pathRegistrars: Array<(registry: OpenAPIRegistry) => void> = [
   registerAuthPaths,
   registerSessionPaths,
   registerAccountPaths,
+  registerAuctionPaths,
 ];
 
 export function buildOpenApiDocument() {

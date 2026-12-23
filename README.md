@@ -91,6 +91,7 @@ All settings come from the environment, loaded from the untracked repo-root `.en
 | `JWT_SECRET` | Signs access tokens (at least 32 characters). Required in production; elsewhere a random one is made at startup. |
 | `ACCESS_TOKEN_TTL_SECONDS`, `REFRESH_TOKEN_TTL_DAYS` | Session lifetimes (default 15 minutes and 30 days). |
 | `REFRESH_COOKIE_SAME_SITE` | `strict` (default), `lax` or `none`. `strict` needs the web app and API on one site, e.g. the web host proxying `/api`. |
+| `AUCTION_MIN_DURATION_MINUTES`, `AUCTION_MAX_DURATION_DAYS` | Shortest and longest Auction, start to end (default 60 minutes and 30 days). |
 | `LOG_LEVEL`, `NODE_ENV` | Logging; `NODE_ENV=test` also enables test-only routes and the recording email outbox. |
 | `E2E_API_PORT`, `E2E_WEB_PORT`, `E2E_DATABASE_URL` | Optional overrides for Playwright's servers. |
 | `VITE_API_URL` | Web build only: absolute API origin when the web app is not served behind the `/api` proxy. |
