@@ -67,6 +67,25 @@ function toParty(user: Party, confirmedAt: Date | null) {
   };
 }
 
+/** The Auction as a Sale shows it, from `salePartiesInclude.auction`. */
+export function toSaleAuction(auction: SaleWithParties["auction"], storage: Pick<ObjectStorage, "publicUrl">): Sale["auction"] {
+  const cover = auction.photos[0];
+  return {
+    id: auction.id,
+    title: auction.title,
+    vehicle: {
+      make: auction.make,
+      model: auction.model,
+      year: auction.year,
+      mileageKm: auction.mileageKm,
+      transmission: auction.transmission,
+      fuelType: auction.fuelType,
+      bodyType: auction.bodyType,
+    },
+    coverPhoto: cover ? { id: cover.id, url: storage.publicUrl(cover.key) } : null,
+  };
+}
+
 /** The Sale as one of its two parties (`role`) sees it at `now`. Never build it for anyone else. */
 export function toSaleView(
   row: SaleWithParties,
@@ -74,24 +93,9 @@ export function toSaleView(
   storage: Pick<ObjectStorage, "publicUrl">,
   now: Date,
 ): Sale {
-  const { auction } = row;
-  const cover = auction.photos[0];
   return {
     id: row.id,
-    auction: {
-      id: auction.id,
-      title: auction.title,
-      vehicle: {
-        make: auction.make,
-        model: auction.model,
-        year: auction.year,
-        mileageKm: auction.mileageKm,
-        transmission: auction.transmission,
-        fuelType: auction.fuelType,
-        bodyType: auction.bodyType,
-      },
-      coverPhoto: cover ? { id: cover.id, url: storage.publicUrl(cover.key) } : null,
-    },
+    auction: toSaleAuction(row.auction, storage),
     amount: row.amount,
     status: row.status,
     role,

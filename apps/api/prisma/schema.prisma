@@ -314,6 +314,7 @@ model Auction {
   sale          Sale?
   conversations Conversation[]
   watchers      WatchlistEntry[]
+  views         AuctionView[]
 
   @@index([sellerId])
   @@index([status, endsAt])
@@ -726,4 +727,30 @@ model WatchlistEntry {
   @@id([userId, auctionId])
   @@index([auctionId])
   @@map("watchlist_entries")
+}
+
+/// One viewer of an Auction on one UTC day (spec 6.2): a view is counted once per viewer per day. The viewer
+/// is stored only as `viewer_key`, a SHA-256 of that day's random salt (`auction_view_salts`) and either the
+/// signed-in user's id or, for a visitor, their IP address and User-Agent. Salts are deleted once their day
+/// is over, so a key cannot be traced back to a person or linked to the same viewer on another day.
+model AuctionView {
+  auctionId String   @map("auction_id") @db.Uuid
+  /// UTC calendar day of the view (app clock).
+  day       DateTime @db.Date
+  /// Hex SHA-256 of salt + viewer identity; never the identity itself.
+  viewerKey String   @map("viewer_key")
+
+  auction Auction @relation(fields: [auctionId], references: [id], onDelete: Cascade)
+
+  @@id([auctionId, day, viewerKey])
+  @@map("auction_views")
+}
+
+/// The random salt that makes `AuctionView.viewerKey` for one UTC day. Only today's (and, briefly,
+/// yesterday's) are kept: once a day's salt is gone its view keys are anonymous for good.
+model AuctionViewSalt {
+  day  DateTime @id @db.Date
+  salt Bytes
+
+  @@map("auction_view_salts")
 }

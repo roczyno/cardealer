@@ -31,6 +31,9 @@ function bearerToken(req: Request): string | undefined {
  * - `requireAuth`: any signed-in user, else 401 UNAUTHENTICATED.
  * - `requireVerified`: a Verified User, else 403 EMAIL_NOT_VERIFIED.
  * - `requireAdmin`: an Admin, else 403 FORBIDDEN.
+ *
+ * `identify(req)` is for public routes that behave a little differently for a signed-in user: the
+ * user a valid access token names, or undefined (no token, or one that is invalid or expired; never a 401).
  */
 export function authGuards(deps: Dependencies) {
   const sessions = sessionService(deps);
@@ -48,6 +51,10 @@ export function authGuards(deps: Dependencies) {
     };
 
   return {
+    identify: async (req: Request): Promise<AuthenticatedUser | undefined> => {
+      const token = bearerToken(req);
+      return token ? sessions.authenticate(token) : undefined;
+    },
     requireAuth: guard(() => undefined),
     requireVerified: guard((user) =>
       user.verified
