@@ -1,4 +1,4 @@
-import type { AuctionPage, BrowseAuctionsQuery, SimilarAuctions } from "@cardealer/contracts";
+import type { AuctionPage, BrowseAuctionsQuery, FeaturedAuctions, SimilarAuctions } from "@cardealer/contracts";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { api, unwrap } from "./client";
 
@@ -18,6 +18,7 @@ const withClockOffset = <T extends { serverTime: string }>(body: T): T & ServerC
 export const auctionKeys = {
   all: ["auctions"] as const,
   browse: (query: BrowseAuctionsQuery) => ["auctions", "browse", query] as const,
+  featured: ["auctions", "featured"] as const,
   similar: (id: string) => ["auctions", id, "similar"] as const,
 };
 
@@ -37,5 +38,14 @@ export function useSimilarAuctions(id: string) {
     queryKey: auctionKeys.similar(id),
     queryFn: async (): Promise<SimilarAuctions & ServerClock> =>
       withClockOffset(await unwrap(api.GET("/api/v1/auctions/{id}/similar", { params: { path: { id } } }))),
+  });
+}
+
+/** Featured Auctions (Active, by Premium Sellers) for the home-page carousel, ending soonest first. */
+export function useFeaturedAuctions() {
+  return useQuery({
+    queryKey: auctionKeys.featured,
+    queryFn: async (): Promise<FeaturedAuctions & ServerClock> =>
+      withClockOffset(await unwrap(api.GET("/api/v1/auctions/featured"))),
   });
 }

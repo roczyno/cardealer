@@ -255,7 +255,7 @@ describe("Extension", () => {
     const extendedTo = new Date(endsAt + 2 * MINUTE).toISOString();
     expect(response.body).toMatchObject({ extended: true, auction: { endsAt: extendedTo, timeLeft: 4 * MINUTE } });
     expect((await app.http.get(`/api/v1/auctions/${auction.id}`)).body.endsAt).toBe(extendedTo);
-    expect(app.auctionScheduler.endTimeChanges).toEqual([{ auctionId: auction.id, endsAt: new Date(extendedTo) }]);
+    expect(app.jobs.pending).toContainEqual({ name: "auction-close", data: { auctionId: auction.id }, runAt: new Date(extendedTo) });
     expect(app.auctionEvents.published).toContainEqual(
       expect.objectContaining({ type: "BID_PLACED", auctionId: auction.id, extended: true, endsAt: new Date(extendedTo) }),
     );
@@ -285,7 +285,7 @@ describe("Extension", () => {
     const response = await placeBid(app, auction, await logInAs(app, kofi.user), 5_000_000);
 
     expect(response.body).toMatchObject({ extended: false, auction: { endsAt: auction.endsAt } });
-    expect(app.auctionScheduler.endTimeChanges).toEqual([]);
+    expect(app.jobs.pending.filter((job) => job.name === "auction-close").map((job) => job.runAt)).toEqual([new Date(auction.endsAt)]);
   });
 
   it("uses the configured Extension window and length", async () => {
@@ -528,7 +528,7 @@ describe("after a Bid commits", () => {
     const failing = async () => {
       throw new Error("socket server down");
     };
-    const app = createTestApp({ deps: { auctionEvents: { publish: failing }, auctionScheduler: { endTimeChanged: failing } } });
+    const app = createTestApp({ deps: { auctionEvents: { publish: failing }, auctionScheduler: { auctionCreated: failing, endTimeChanged: failing, auctionClosed: failing } } });
     const { auction } = await createAuction(app, { input: { startingBid: 5_000_000 } });
     const kofi = await signIn(app);
     app.clock.set(new Date(new Date(auction.endsAt).getTime() - 1000));

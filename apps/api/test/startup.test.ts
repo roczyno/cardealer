@@ -95,6 +95,35 @@ describe("startup", () => {
     }
   });
 
+  it("treats an empty variable as unset: optional ones fall back, required ones are reported missing", async () => {
+    const missing = startApi({ API_PORT: "0", DATABASE_URL: "" });
+    expect(await missing.exited).toBe(1);
+    expect(missing.output()).toMatch(/DATABASE_URL.*is required/);
+
+    const api = startApi({
+      NODE_ENV: "development",
+      API_PORT: "0",
+      DATABASE_URL: process.env.DATABASE_URL ?? "",
+      LOG_LEVEL: "",
+      ANTHROPIC_API_KEY: "",
+      RESEND_API_KEY: "",
+      WEB_APP_URL: "",
+      JWT_SECRET: "",
+      PASSWORD_HASH_ROUNDS: "",
+      R2_BUCKET: "",
+    });
+    running = api.child;
+
+    const port = await waitFor(() => api.output().match(/"port":(\d+)/)?.[1]);
+    const ready = await fetch(`http://127.0.0.1:${port}/api/v1/health/ready`);
+    expect(ready.status).toBe(200);
+    // No Anthropic key, so AI is unavailable (rather than a startup failure).
+    const ai = await fetch(`http://127.0.0.1:${port}/api/v1/ai/features`);
+    const { features } = (await ai.json()) as { features: Array<{ available: boolean }> };
+    expect(features.length).toBeGreaterThan(0);
+    expect(features.every((feature) => !feature.available)).toBe(true);
+  });
+
   it("starts and serves requests with valid configuration", async () => {
     const api = startApi({
       NODE_ENV: "test",

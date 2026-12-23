@@ -5,6 +5,7 @@ import {
   CreateAuctionRequestSchema,
   type Auction,
   type AuctionPage,
+  type FeaturedAuctions,
   type SimilarAuctions,
 } from "@cardealer/contracts";
 import { Router, type Request } from "express";
@@ -36,6 +37,11 @@ export function auctionRoutes(deps: Dependencies): Router {
     const input = CreateAuctionRequestSchema.parse(req.body);
     const auction = await auctions.create(currentUser(req).id, input);
     res.status(201).location(`/api/v1/auctions/${auction.id}`).json(auction satisfies Auction);
+  });
+
+  // Before /auctions/:id, which would take "featured" for an id.
+  router.get("/auctions/featured", async (_req, res) => {
+    res.json((await browse.featured()) satisfies FeaturedAuctions);
   });
 
   router.get("/auctions/:id", async (req, res) => {

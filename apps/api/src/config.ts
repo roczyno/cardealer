@@ -167,8 +167,18 @@ export function loadCliConfig(env: Record<string, string | undefined>): CliConfi
   return parseOrThrow(CliConfigSchema, env);
 }
 
+/**
+ * A variable set to the empty string (`FOO=` in a .env file, or `export FOO=""` in a shell) counts as
+ * unset, for every setting: optional ones fall back to their default, required ones are reported missing.
+ */
+function withoutEmptyValues(env: Record<string, string | undefined>): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(env).filter((entry): entry is [string, string] => entry[1] !== undefined && entry[1] !== ""),
+  );
+}
+
 function parseOrThrow<T extends z.ZodType>(schema: T, env: Record<string, string | undefined>): z.output<T> {
-  const result = schema.safeParse(env);
+  const result = schema.safeParse(withoutEmptyValues(env));
   if (!result.success) {
     throw new InvalidConfigError(
       result.error.issues.map((issue) => ({

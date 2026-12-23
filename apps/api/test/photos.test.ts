@@ -292,4 +292,16 @@ describe("removing orphaned uploads", () => {
     expect(await runCleanup(app)).toEqual({ removed: 1 });
     expect(await viewable(app, photo.url)).toBe(false);
   });
+
+  it("runs as an hourly scheduled job", async () => {
+    const app = createTestApp();
+    const ama = await signIn(app);
+    const orphan = await uploadPhoto(app, ama);
+    app.clock.advanceBy(24 * HOUR);
+
+    await app.jobs.runScheduled();
+
+    expect(await viewable(app, orphan.url)).toBe(false);
+    expect(app.logs.lines).toContainEqual(expect.objectContaining({ msg: "Removed orphaned photo uploads", removed: 1 }));
+  });
 });

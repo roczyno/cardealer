@@ -3,9 +3,9 @@ import request from "supertest";
 import { createApp } from "../../src/app.ts";
 import { FakeAiClient } from "../../src/adapters/ai/fake-ai-client.ts";
 import { RecordingAuctionEvents } from "../../src/adapters/auction-events/recording-auction-events.ts";
-import { RecordingAuctionScheduler } from "../../src/adapters/auction-scheduler/recording-auction-scheduler.ts";
 import { ControllableClock } from "../../src/adapters/clock/controllable-clock.ts";
 import { RecordingEmailOutbox } from "../../src/adapters/email/recording-email-outbox.ts";
+import { InMemoryJobQueue } from "../../src/adapters/job-queue/in-memory-job-queue.ts";
 import { InMemoryStorage } from "../../src/adapters/storage/in-memory-storage.ts";
 import { loadConfig } from "../../src/config.ts";
 import { buildContainer, IN_MEMORY_STORAGE_PATH, type Dependencies } from "../../src/container.ts";
@@ -63,8 +63,9 @@ export interface TestAppOptions {
 /**
  * Builds the real app through the composition root, with the outside world replaced by
  * test adapters: a recording email outbox, a controllable clock, in-memory photo storage (served by the
- * app, so tests PUT to presigned URLs like the browser), a scriptable AI client, captured logs, and recording
- * Auction events and scheduler (what was announced after commit, which close jobs were rescheduled).
+ * app, so tests PUT to presigned URLs like the browser), a scriptable AI client, captured logs, recorded Auction events (what
+ * was announced after commit) and an in-memory job queue that runs jobs only when the test says so,
+ * against the clock (`app.jobs.runDue()`, `runScheduled()`, `run(name, data)`).
  */
 export function createTestApp(options: TestAppOptions = {}) {
   const config = loadConfig({
@@ -83,7 +84,7 @@ export function createTestApp(options: TestAppOptions = {}) {
   const ai = new FakeAiClient();
   const storage = new InMemoryStorage({ clock, basePath: IN_MEMORY_STORAGE_PATH });
   const auctionEvents = new RecordingAuctionEvents();
-  const auctionScheduler = new RecordingAuctionScheduler();
+  const jobs = new InMemoryJobQueue(clock);
   const deps = buildContainer(config, {
     db: testDatabase(),
     email: outbox,
@@ -91,10 +92,10 @@ export function createTestApp(options: TestAppOptions = {}) {
     ai,
     storage,
     auctionEvents,
-    auctionScheduler,
+    jobs,
     logger: createLogger(config, logs.stream),
     ...options.deps,
   });
   const app = createApp(deps);
-  return { app, http: request(app), deps, outbox, clock, storage, ai, logs, auctionEvents, auctionScheduler };
+  return { app, http: request(app), deps, outbox, clock, storage, ai, logs, auctionEvents, jobs };
 }

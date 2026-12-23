@@ -72,6 +72,7 @@ describe("browsing Auctions", () => {
       buyNowPrice: 9_000_000,
       currentBid: null,
       bidCount: 0,
+      featured: true, // Active, by a Premium Seller
       startsAt: app.clock.now().toISOString(),
       endsAt: fromNow(app, 2 * HOUR),
       timeLeft: 2 * HOUR,

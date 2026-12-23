@@ -628,6 +628,10 @@
             "type": "integer",
             "minimum": 0
           },
+          "featured": {
+            "type": "boolean",
+            "description": "Whether the Auction is Featured now: Active while its Seller is on Premium. Ends when the Auction closes or the Seller's Premium lapses."
+          },
           "startsAt": {
             "type": "string",
             "format": "date-time"
@@ -713,6 +717,7 @@
           "buyNowPrice",
           "currentBid",
           "bidCount",
+          "featured",
           "startsAt",
           "endsAt",
           "timeLeft",
@@ -811,6 +816,25 @@
         ],
         "default": "ENDING_SOONEST"
       },
+      "FeaturedAuctions": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuctionSummary"
+            }
+          },
+          "serverTime": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "items",
+          "serverTime"
+        ]
+      },
       "SimilarAuctions": {
         "type": "object",
         "properties": {
@@ -907,6 +931,10 @@
           "seller": {
             "$ref": "#/components/schemas/PublicUser"
           },
+          "featured": {
+            "type": "boolean",
+            "description": "Whether the Auction is Featured now: Active while its Seller is on Premium. Ends when the Auction closes or the Seller's Premium lapses."
+          },
           "startsAt": {
             "type": "string",
             "format": "date-time"
@@ -969,6 +997,7 @@
           "minimumBid",
           "buyNowAvailable",
           "seller",
+          "featured",
           "startsAt",
           "endsAt",
           "closedAt",
@@ -1433,6 +1462,10 @@
               "seller": {
                 "$ref": "#/components/schemas/PublicUser"
               },
+              "featured": {
+                "type": "boolean",
+                "description": "Whether the Auction is Featured now: Active while its Seller is on Premium. Ends when the Auction closes or the Seller's Premium lapses."
+              },
               "startsAt": {
                 "type": "string",
                 "format": "date-time"
@@ -1495,6 +1528,7 @@
               "minimumBid",
               "buyNowAvailable",
               "seller",
+              "featured",
               "startsAt",
               "endsAt",
               "closedAt",
@@ -3276,6 +3310,28 @@
                       "$ref": "#/components/schemas/PlanLimitReachedError"
                     }
                   ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auctions/featured": {
+      "get": {
+        "operationId": "featuredAuctions",
+        "tags": [
+          "Auctions"
+        ],
+        "summary": "Featured Auctions for the home-page carousel",
+        "description": "Public. Up to 12 Featured Auctions (Active, by a Seller on Premium now), ending soonest first. Featured is read from the Seller's current Plan, so an Auction leaves this list as soon as it closes or its Seller's Premium lapses.",
+        "responses": {
+          "200": {
+            "description": "Featured Auctions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeaturedAuctions"
                 }
               }
             }
