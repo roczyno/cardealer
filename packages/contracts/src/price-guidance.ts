@@ -33,10 +33,10 @@ export const PriceGuidanceVehicleSchema = z
     mileageKm: z.number().int("Use whole kilometres").min(0).max(2_000_000).meta({ example: 84_000 }),
     engineSizeCc: z.number().int().min(50).max(10_000).nullish(),
     colour: text("colour", 40).nullish(),
-    transmission: TransmissionSchema.nullish(),
-    fuelType: FuelTypeSchema.nullish(),
-    bodyType: BodyTypeSchema.nullish(),
-    conditionIssues: z.array(ConditionIssueSchema).nullish(),
+    transmission: TransmissionSchema.optional(),
+    fuelType: FuelTypeSchema.optional(),
+    bodyType: BodyTypeSchema.optional(),
+    conditionIssues: z.array(ConditionIssueSchema).optional(),
     conditionNotes: text("condition notes", 2000).nullish(),
     description: text("description", 5000).nullish(),
   })
@@ -96,7 +96,7 @@ export const PriceGuidanceSchema = z
     confidenceNote: z.string().meta({
       description: "What the confidence rests on; for LOW, why the suggestion is uncertain. Show it with the label.",
       example:
-        "Low confidence: only 2 comparable sales in the last 12 months (at least 5 are needed), so this leans on the AI's estimate.",
+        "Only 2 comparable sales in the last 12 months (at least 5 are needed), so this leans on the AI's estimate.",
     }),
     estimate: z.object({
       model: PesewasSchema.meta({ description: "The model's own estimate of the winning price" }),

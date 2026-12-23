@@ -3484,7 +3484,7 @@
           "confidenceNote": {
             "type": "string",
             "description": "What the confidence rests on; for LOW, why the suggestion is uncertain. Show it with the label.",
-            "example": "Low confidence: only 2 comparable sales in the last 12 months (at least 5 are needed), so this leans on the AI's estimate."
+            "example": "Only 2 comparable sales in the last 12 months (at least 5 are needed), so this leans on the AI's estimate."
           },
           "estimate": {
             "type": "object",
@@ -3689,49 +3689,16 @@
             "maxLength": 40
           },
           "transmission": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/Transmission"
-              },
-              {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              }
-            ]
+            "$ref": "#/components/schemas/Transmission"
           },
           "fuelType": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/FuelType"
-              },
-              {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              }
-            ]
+            "$ref": "#/components/schemas/FuelType"
           },
           "bodyType": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/BodyType"
-              },
-              {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              }
-            ]
+            "$ref": "#/components/schemas/BodyType"
           },
           "conditionIssues": {
-            "type": [
-              "array",
-              "null"
-            ],
+            "type": "array",
             "items": {
               "$ref": "#/components/schemas/ConditionIssue"
             }

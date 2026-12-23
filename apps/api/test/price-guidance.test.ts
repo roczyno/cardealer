@@ -146,7 +146,7 @@ describe("price guidance: suggested prices and confidence", () => {
     expect(four.body.comparables).toHaveLength(4);
     expect(four.body.confidence).toBe("LOW");
     expect(four.body.confidenceNote).toBe(
-      "Low confidence: only 4 comparable sales in the last 12 months (Closed Auctions with a Winner for the same make " +
+      "Only 4 comparable sales in the last 12 months (Closed Auctions with a Winner for the same make " +
         "and model, year ±2 and similar mileage); at least 5 are needed for a confident suggestion, so this leans on " +
         "the AI's estimate. Check prices of similar cars before you accept it.",
     );
@@ -174,7 +174,7 @@ describe("price guidance: suggested prices and confidence", () => {
       comparables: [],
       serverTime: "2026-01-01T09:00:00.000Z",
     });
-    expect(response.body.confidenceNote).toMatch(/^Low confidence: no comparable sales in the last 12 months/);
+    expect(response.body.confidenceNote).toMatch(/^No comparable sales in the last 12 months/);
   });
 
   it("blends the comparables' median winning price with the model's estimate, the comparables weighing more as there are more", async () => {

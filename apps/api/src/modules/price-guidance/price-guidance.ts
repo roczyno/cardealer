@@ -200,7 +200,7 @@ function confidenceOf(count: number): { confidence: PriceConfidence; confidenceN
     return {
       confidence: "LOW",
       confidenceNote:
-        `Low confidence: no comparable sales in the last 12 months (${what}), so this is the AI's estimate alone. ` +
+        `No comparable sales in the last 12 months (${what}), so this is the AI's estimate alone. ` +
         "Check prices of similar cars before you accept it.",
     };
   }
@@ -208,7 +208,7 @@ function confidenceOf(count: number): { confidence: PriceConfidence; confidenceN
     return {
       confidence: "LOW",
       confidenceNote:
-        `Low confidence: only ${sales(count)} in the last 12 months (${what}); at least ${MIN_CONFIDENT_COMPARABLES} ` +
+        `Only ${sales(count)} in the last 12 months (${what}); at least ${MIN_CONFIDENT_COMPARABLES} ` +
         "are needed for a confident suggestion, so this leans on the AI's estimate. Check prices of similar cars before you accept it.",
     };
   }

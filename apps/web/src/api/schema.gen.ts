@@ -2219,7 +2219,7 @@ export interface components {
             confidence: components["schemas"]["PriceConfidence"];
             /**
              * @description What the confidence rests on; for LOW, why the suggestion is uncertain. Show it with the label.
-             * @example Low confidence: only 2 comparable sales in the last 12 months (at least 5 are needed), so this leans on the AI's estimate.
+             * @example Only 2 comparable sales in the last 12 months (at least 5 are needed), so this leans on the AI's estimate.
              */
             confidenceNote: string;
             estimate: {
@@ -2290,10 +2290,10 @@ export interface components {
             mileageKm: number;
             engineSizeCc?: number | null;
             colour?: string | null;
-            transmission?: components["schemas"]["Transmission"] & (string | null);
-            fuelType?: components["schemas"]["FuelType"] & (string | null);
-            bodyType?: components["schemas"]["BodyType"] & (string | null);
-            conditionIssues?: components["schemas"]["ConditionIssue"][] | null;
+            transmission?: components["schemas"]["Transmission"];
+            fuelType?: components["schemas"]["FuelType"];
+            bodyType?: components["schemas"]["BodyType"];
+            conditionIssues?: components["schemas"]["ConditionIssue"][];
             conditionNotes?: string | null;
             description?: string | null;
         };
