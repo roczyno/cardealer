@@ -74,6 +74,8 @@ All settings come from the environment, loaded from the untracked repo-root `.en
 - Every route is under `/api/v1`. Every error is `{ message, code, details? }`: throw `AppError` for expected failures, parse input with the contract's zod schema (a `ZodError` becomes a 400 `VALIDATION_FAILED`). Unknown routes are 404 `NOT_FOUND`; anything unexpected is a logged, generic 500.
 - Every response has `X-Request-Id` (an incoming well-formed id is kept). Every log line written while handling a request carries `requestId`; credentials are redacted.
 - The app is assembled in `src/container.ts` (composition root) from ports in `src/ports/` and adapters in `src/adapters/`. Code never calls `new Date()` or sends email directly: it uses the `clock` and `email` dependencies.
+- Emails are rendered by functions in `apps/api/src/emails/templates.ts` (shared layout, HTML-escaped) and sent through the `email` port.
+- Rate limits: `createRateLimiter(deps).hit(rule, subject)` throws a 429 `RATE_LIMITED` with `Retry-After`. Counters live in Postgres and follow the injected clock.
 - Tests call the real app over HTTP (`createTestApp()`); only the outside world is replaced (recording email outbox, controllable clock). No unit tests of internal modules.
 
 ## CI
