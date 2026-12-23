@@ -1,4 +1,5 @@
 import {
+  GoogleSignInRequestSchema,
   ForgotPasswordRequestSchema,
   LoginRequestSchema,
   REFRESH_COOKIE_NAME,
@@ -8,6 +9,7 @@ import {
   ResetPasswordRequestSchema,
   VerifyEmailRequestSchema,
   type AcceptedResponse,
+  type AvailableSignInMethods,
   type VerifyEmailResponse,
 } from "@cardealer/contracts";
 import { Router, type CookieOptions, type Request, type Response } from "express";
@@ -15,6 +17,7 @@ import type { Dependencies } from "../../container.ts";
 import { AppError } from "../../http/errors.ts";
 import { createRateLimiter, type RateLimitRule } from "../../http/rate-limit.ts";
 import { authGuards, currentUser } from "./authenticate.ts";
+import { googleSignInService } from "./google-sign-in.ts";
 import { passwordService } from "./passwords.ts";
 import { registrationService } from "./registration.ts";
 import { sessionExpired, sessionService, type IssuedSession } from "./sessions.ts";
@@ -36,6 +39,8 @@ export const authRateLimits = {
   loginPerEmail: { name: "login:email", limit: 10, windowMs: 15 * MINUTE },
   /** Every page load and every 15 minutes of use refreshes once; this only stops floods. */
   refreshPerIp: { name: "refresh:ip", limit: 600, windowMs: HOUR },
+  /** Google checks the account itself; this only stops floods of forged tokens. */
+  googlePerIp: { name: "google:ip", limit: 100, windowMs: HOUR },
   forgotPasswordPerIp: { name: "forgot-password:ip", limit: 20, windowMs: HOUR },
   forgotPasswordPerEmail: { name: "forgot-password:email", limit: 5, windowMs: HOUR },
   /** Reset tokens can't be guessed; this only stops floods. */
@@ -71,6 +76,7 @@ export function authRoutes(deps: Dependencies): Router {
   const sessions = sessionService(deps);
   const passwords = passwordService(deps);
   const auth = authGuards(deps);
+  const googleSignIn = googleSignInService(deps);
 
   // The refresh token is only ever sent to the refresh endpoint, and is unreadable by scripts.
   const refreshCookie: CookieOptions = {
@@ -130,6 +136,17 @@ export function authRoutes(deps: Dependencies): Router {
     const { email, password } = LoginRequestSchema.parse(req.body);
     await limiter.hit(authRateLimits.loginPerEmail, email);
     sendSession(res, await sessions.login(email, password));
+  });
+
+  router.get("/auth/sign-in-methods", (_req, res) => {
+    const clientId = deps.config.GOOGLE_CLIENT_ID;
+    res.json({ google: deps.google && clientId ? { clientId } : null } satisfies AvailableSignInMethods);
+  });
+
+  router.post("/auth/google", async (req, res) => {
+    await limiter.hit(authRateLimits.googlePerIp, clientIp(req));
+    const { credential } = GoogleSignInRequestSchema.parse(req.body);
+    sendSession(res, await googleSignIn.signIn(credential));
   });
 
   router.post(REFRESH_PATH.replace("/api/v1", ""), async (req, res) => {

@@ -34,15 +34,42 @@ model User {
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  oneTimeTokens   OneTimeToken[]
-  sessionFamilies SessionFamily[]
-  auctionsSelling Auction[]       @relation("AuctionSeller")
-  auctionsLeading Auction[]       @relation("AuctionHighBidder")
-  auctionsWon     Auction[]       @relation("AuctionWinner")
-  bids            Bid[]
-  subscription    Subscription?
+  oneTimeTokens      OneTimeToken[]
+  sessionFamilies    SessionFamily[]
+  auctionsSelling    Auction[]          @relation("AuctionSeller")
+  auctionsLeading    Auction[]          @relation("AuctionHighBidder")
+  auctionsWon        Auction[]          @relation("AuctionWinner")
+  bids               Bid[]
+  subscription       Subscription?
+  externalIdentities ExternalIdentity[]
+  photoUploads       Photo[]
 
   @@map("users")
+}
+
+/// A provider a user can sign in with instead of (or as well as) a password.
+enum IdentityProvider {
+  GOOGLE
+}
+
+/// A sign-in identity at an outside provider (e.g. a Google account), linked to one user.
+/// A user has at most one identity per provider.
+model ExternalIdentity {
+  id             String           @id @default(uuid(7)) @db.Uuid
+  userId         String           @map("user_id") @db.Uuid
+  provider       IdentityProvider
+  /// The provider's stable id for the account (Google's `sub`), never the email, which can change.
+  providerUserId String           @map("provider_user_id")
+  /// The email the provider reported when the identity was linked or last used.
+  email          String
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastUsedAt     DateTime         @default(now()) @map("last_used_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerUserId])
+  @@unique([userId, provider])
+  @@map("external_identities")
 }
 
 /// What a one-time token lets its holder do. Add a value per new kind of emailed link.
@@ -89,6 +116,11 @@ enum SessionRevocationReason {
   PASSWORD_RESET
   /// The signed-in user changed their password: every other session ends.
   PASSWORD_CHANGED
+  /**
+   * The verified owner of the email signed in with Google and took over an account that had never been
+   * verified: whoever created it (and set its password) may not own the email.
+   */
+  UNVERIFIED_ACCOUNT_CLAIMED
 }
 
 /// One signed-in device: the chain of refresh tokens that started with one log in.
@@ -264,6 +296,7 @@ model Auction {
   seller     User  @relation("AuctionSeller", fields: [sellerId], references: [id])
   highBidder User? @relation("AuctionHighBidder", fields: [highBidderId], references: [id])
   winner     User? @relation("AuctionWinner", fields: [winnerId], references: [id])
+  photos     Photo[]
   bids       Bid[]
 
   @@index([sellerId])
@@ -272,6 +305,31 @@ model Auction {
   @@index([searchVector], type: Gin)
   @@index([price])
   @@map("auctions")
+}
+
+/// A photo uploaded straight to object storage through a presigned URL; the API keeps only its key.
+/// Unattached (auctionId null) until an Auction is created with it; uploads never attached are removed
+/// by the orphaned-photo cleanup. Deleting an Auction detaches its photos, which the cleanup then removes.
+model Photo {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  /// Object key in storage, e.g. "photos/<uuid>.jpg".
+  key         String   @unique
+  uploaderId  String   @map("uploader_id") @db.Uuid
+  /// The type and size the upload URL was signed for.
+  contentType String   @map("content_type")
+  sizeBytes   Int      @map("size_bytes")
+  auctionId   String?  @map("auction_id") @db.Uuid
+  /// Display order within the Auction, from 0; position 0 is the Cover Photo. Meaningless once detached.
+  position    Int?
+  createdAt   DateTime @map("created_at") @db.Timestamptz(3)
+
+  uploader User     @relation(fields: [uploaderId], references: [id])
+  auction  Auction? @relation(fields: [auctionId], references: [id], onDelete: SetNull)
+
+  @@unique([auctionId, position])
+  @@index([auctionId, createdAt])
+  @@index([uploaderId])
+  @@map("photos")
 }
 
 /// A binding offer on an Auction. Inserted only when the Auction's conditional update matched exactly

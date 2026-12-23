@@ -262,6 +262,44 @@
           "password"
         ]
       },
+      "AvailableSignInMethods": {
+        "type": "object",
+        "properties": {
+          "google": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "clientId": {
+                "type": "string",
+                "description": "OAuth client id to initialise Google Identity Services with"
+              }
+            },
+            "required": [
+              "clientId"
+            ],
+            "description": "Null when Google sign-in is off: hide the button"
+          }
+        },
+        "required": [
+          "google"
+        ]
+      },
+      "GoogleSignInRequest": {
+        "type": "object",
+        "properties": {
+          "credential": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192,
+            "description": "The Google ID token Google Identity Services gives the browser (`credential` in its callback)"
+          }
+        },
+        "required": [
+          "credential"
+        ]
+      },
       "Profile": {
         "type": "object",
         "properties": {
@@ -409,6 +447,91 @@
         "required": [
           "currentPassword",
           "newPassword"
+        ]
+      },
+      "SetPasswordRequest": {
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 128,
+            "description": "10–128 characters, no composition rules"
+          }
+        },
+        "required": [
+          "password"
+        ]
+      },
+      "PhotoUpload": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Pass this in `photoIds` when creating the Auction"
+          },
+          "uploadUrl": {
+            "type": "string",
+            "description": "Presigned URL: PUT the file's bytes here, before `expiresAt`"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "PUT"
+            ]
+          },
+          "headers": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Headers to send with the PUT (Content-Type). The body must be exactly `size` bytes."
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When `uploadUrl` stops working"
+          },
+          "url": {
+            "type": "string",
+            "description": "Where the photo can be viewed once uploaded"
+          }
+        },
+        "required": [
+          "id",
+          "uploadUrl",
+          "method",
+          "headers",
+          "expiresAt",
+          "url"
+        ]
+      },
+      "CreatePhotoUploadRequest": {
+        "type": "object",
+        "properties": {
+          "contentType": {
+            "$ref": "#/components/schemas/PhotoContentType"
+          },
+          "size": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 5242880,
+            "description": "Exact size in bytes of the file that will be uploaded",
+            "example": 412000
+          }
+        },
+        "required": [
+          "contentType",
+          "size"
+        ]
+      },
+      "PhotoContentType": {
+        "type": "string",
+        "enum": [
+          "image/jpeg",
+          "image/png",
+          "image/webp"
         ]
       },
       "AuctionPage": {
@@ -562,6 +685,27 @@
               "fuelType",
               "bodyType"
             ]
+          },
+          "coverPhoto": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "url": {
+                "type": "string",
+                "description": "Public URL of the image"
+              }
+            },
+            "required": [
+              "id",
+              "url"
+            ],
+            "description": "The Auction's first photo, its Cover Photo"
           }
         },
         "required": [
@@ -578,7 +722,8 @@
           "endsAt",
           "timeLeft",
           "createdAt",
-          "vehicle"
+          "vehicle",
+          "coverPhoto"
         ]
       },
       "Location": {
@@ -734,6 +879,13 @@
           "location": {
             "$ref": "#/components/schemas/Location"
           },
+          "photos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Photo"
+            },
+            "description": "In display order; the first is the Cover Photo"
+          },
           "startingBid": {
             "type": "integer",
             "exclusiveMinimum": 0,
@@ -837,6 +989,7 @@
           "status",
           "vehicle",
           "location",
+          "photos",
           "startingBid",
           "buyNowPrice",
           "currentBid",
@@ -942,6 +1095,23 @@
           "PAINT_DAMAGE",
           "INTERIOR_DAMAGE",
           "TYRES_WORN"
+        ]
+      },
+      "Photo": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "url": {
+            "type": "string",
+            "description": "Public URL of the image"
+          }
+        },
+        "required": [
+          "id",
+          "url"
         ]
       },
       "PublicUser": {
@@ -1056,6 +1226,16 @@
           "location": {
             "$ref": "#/components/schemas/Location"
           },
+          "photoIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "minItems": 1,
+            "maxItems": 20,
+            "description": "Ids from POST /photo-uploads, in display order; the first is the Cover Photo. 1 to 20."
+          },
           "startingBid": {
             "type": "integer",
             "exclusiveMinimum": 0,
@@ -1091,6 +1271,7 @@
           "title",
           "vehicle",
           "location",
+          "photoIds",
           "startingBid",
           "endsAt"
         ]
@@ -1229,6 +1410,13 @@
               "location": {
                 "$ref": "#/components/schemas/Location"
               },
+              "photos": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Photo"
+                },
+                "description": "In display order; the first is the Cover Photo"
+              },
               "startingBid": {
                 "type": "integer",
                 "exclusiveMinimum": 0,
@@ -1332,6 +1520,7 @@
               "status",
               "vehicle",
               "location",
+              "photos",
               "startingBid",
               "buyNowPrice",
               "currentBid",
@@ -1960,6 +2149,119 @@
         }
       }
     },
+    "/api/v1/auth/sign-in-methods": {
+      "get": {
+        "operationId": "getAvailableSignInMethods",
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Sign-in options besides email and password",
+        "description": "Tells the web app whether to show the Google button, and the client id to use.",
+        "responses": {
+          "200": {
+            "description": "The available sign-in methods",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvailableSignInMethods"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/google": {
+      "post": {
+        "operationId": "signInWithGoogle",
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Sign in with Google",
+        "description": "Starts a session from a Google ID token, like log in. Finds the user by their linked Google account; else links the account with the same email, only if Google reports the email as verified; else creates a new account (a Verified User if Google's email is verified).",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoogleSignInRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Signed in",
+            "headers": {
+              "Set-Cookie": {
+                "schema": {
+                  "type": "string",
+                  "description": "Sets the refresh cookie, as log in does"
+                },
+                "required": true,
+                "description": "Sets the refresh cookie, as log in does"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "GOOGLE_TOKEN_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "GOOGLE_SIGN_IN_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The Google account can't be linked to the existing account with its email: GOOGLE_EMAIL_NOT_VERIFIED or GOOGLE_ACCOUNT_LINKED_ELSEWHERE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/me": {
       "get": {
         "operationId": "getProfile",
@@ -2232,6 +2534,148 @@
         }
       }
     },
+    "/api/v1/me/set-password": {
+      "post": {
+        "operationId": "setPassword",
+        "tags": [
+          "Account"
+        ],
+        "summary": "Add a password to an account that has none",
+        "description": "For Google-only users: adds email-and-password sign-in. Accounts that already have a password get 409; changing a password needs the current one.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPasswordRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Your profile, now listing PASSWORD among your sign-in methods",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: the password breaks the password policy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PASSWORD_ALREADY_SET",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/photo-uploads": {
+      "post": {
+        "operationId": "createPhotoUpload",
+        "tags": [
+          "Photos"
+        ],
+        "summary": "Get a presigned URL to upload one photo",
+        "description": "The browser resizes the photo, asks for an upload with its type and exact size, then PUTs the bytes straight to storage at `uploadUrl` (the API never handles them). Pass the returned `id` in `photoIds` when creating the Auction, within 24 hours; uploads never used are removed.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePhotoUploadRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Upload URL issued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoUpload"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: unsupported type or too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "EMAIL_NOT_VERIFIED: only Verified Users can do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auctions": {
       "get": {
         "operationId": "browseAuctions",
@@ -2472,7 +2916,7 @@
           "Auctions"
         ],
         "summary": "Create an Auction for one Vehicle",
-        "description": "Only Verified Users can sell. With no `startsAt` the Auction is Active at once; a future `startsAt` makes it Scheduled. Timing problems (start in the past, end not after start, duration outside the limits, year in the future) are VALIDATION_FAILED with details naming the field. The Seller's Plan limits how many of their Auctions can be Scheduled or Active at once (Free 1, Standard 5, Premium unlimited): PLAN_LIMIT_REACHED.",
+        "description": "Only Verified Users can sell. With no `startsAt` the Auction is Active at once; a future `startsAt` makes it Scheduled. Timing problems (start in the past, end not after start, duration outside the limits, year in the future) are VALIDATION_FAILED with details naming the field, as are photos that are not the Seller's own finished, unused uploads from the last 24 hours (`photoIds.<index>`). The Seller's Plan limits how many of their Auctions can be Scheduled or Active at once (Free 1, Standard 5, Premium unlimited): PLAN_LIMIT_REACHED.",
         "security": [
           {
             "bearerAuth": []

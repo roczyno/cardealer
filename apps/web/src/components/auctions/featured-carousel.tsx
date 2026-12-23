@@ -21,7 +21,8 @@ function usePrefersReducedMotion(): boolean {
 /**
  * The home-page carousel of Featured Auctions (Active, by Premium Sellers). It moves on by one card
  * every few seconds, wrapping round at the end, and stops while the pointer or focus is inside it,
- * when paused, or when the visitor prefers reduced motion. Hidden when nothing is Featured.
+ * once the visitor pauses it or swipes the cards, or when they prefer reduced motion. Hidden when
+ * nothing is Featured.
  */
 export function FeaturedCarousel() {
   const { data } = useFeaturedAuctions();
@@ -91,10 +92,11 @@ export function FeaturedCarousel() {
                 {paused ? <Play aria-hidden /> : <Pause aria-hidden />}
               </Button>
             )}
-            <Button variant="outline" size="icon" onClick={() => step(-1)} aria-label="Previous Featured Auction">
+            {/* Small screens swipe instead. */}
+            <Button variant="outline" size="icon" onClick={() => step(-1)} aria-label="Previous Featured Auction" className="max-sm:hidden">
               <ChevronLeft aria-hidden />
             </Button>
-            <Button variant="outline" size="icon" onClick={() => step(1)} aria-label="Next Featured Auction">
+            <Button variant="outline" size="icon" onClick={() => step(1)} aria-label="Next Featured Auction" className="max-sm:hidden">
               <ChevronRight aria-hidden />
             </Button>
           </div>
@@ -102,6 +104,7 @@ export function FeaturedCarousel() {
       </div>
       <ul
         ref={trackRef}
+        onTouchStart={() => setPaused(true)}
         aria-live={rotating ? "off" : "polite"}
         className="flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth pb-2 [scrollbar-width:none] motion-reduce:scroll-auto [&::-webkit-scrollbar]:hidden"
       >

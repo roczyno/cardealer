@@ -5,6 +5,7 @@ import { RecordingEmailOutbox } from "../../adapters/email/recording-email-outbo
 import type { Dependencies } from "../../container.ts";
 import { AppError } from "../../http/errors.ts";
 import { authGuards, currentUser } from "../auth/authenticate.ts";
+import { removeOrphanedPhotosJob } from "../photos/orphaned-photos.ts";
 import { paidPlanTerms } from "../plans/plans.ts";
 
 const ProbeBody = z.object({ name: z.string() });
@@ -54,6 +55,11 @@ export function testingRoutes(deps: Dependencies): Router {
   router.get("/auth/signed-in", auth.requireAuth, (req, res) => void res.json(currentUser(req)));
   router.get("/auth/verified", auth.requireVerified, (req, res) => void res.json(currentUser(req)));
   router.get("/auth/admin", auth.requireAdmin, (req, res) => void res.json(currentUser(req)));
+
+  // Scheduled jobs, run on demand so tests can drive them over the clock (pg-boss schedules them, #22).
+  router.post("/jobs/remove-orphaned-photos", async (_req, res) => {
+    res.json(await removeOrphanedPhotosJob.run(deps));
+  });
 
   return router;
 }

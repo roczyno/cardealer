@@ -69,7 +69,7 @@ function orderBy(sort: AuctionSort, now: Date): Prisma.Sql {
 const SIMILAR = { years: 2, priceBand: 0.3, limit: 6 };
 
 export function browseService(deps: Dependencies) {
-  const { db, clock, config } = deps;
+  const { db, clock } = deps;
 
   /** Loads the rows for `ids` and returns their summaries in the same order. */
   async function summaries(ids: string[], now: Date): Promise<AuctionSummary[]> {
@@ -78,7 +78,7 @@ export function browseService(deps: Dependencies) {
     const byId = new Map<string, AuctionWithSeller>(rows.map((row) => [row.id, row]));
     return ids.flatMap((id) => {
       const row = byId.get(id);
-      return row ? [toAuctionSummary(row, now, config)] : [];
+      return row ? [toAuctionSummary(row, now, deps)] : [];
     });
   }
 
@@ -114,7 +114,7 @@ export function browseService(deps: Dependencies) {
         take: FEATURED_CAROUSEL_SIZE,
         include: auctionViewInclude,
       });
-      return { items: rows.map((row) => toAuctionSummary(row, now, config)), serverTime: now.toISOString() };
+      return { items: rows.map((row) => toAuctionSummary(row, now, deps)), serverTime: now.toISOString() };
     },
 
     /** Scheduled or Active Auctions like this one, closest price first; null when there is no such Auction. */

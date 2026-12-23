@@ -70,7 +70,7 @@ In a deployed environment without pnpm, run `node src/cli/create-admin.ts ...` f
 | --- | --- |
 | `verified@example.com` | Verified User |
 | `unverified@example.com` | Has not verified their email |
-| `google-only@example.com` | Verified, no password (signs in with Google only) |
+| `google-only@example.com` | Verified, no password, linked to Google account `sample-google-only` (sign in with a fake Google token in tests and Playwright) |
 | `admin@example.com` | Admin |
 
 ### Environment
@@ -86,6 +86,7 @@ All settings come from the environment, loaded from the untracked repo-root `.en
 | `WEB_APP_URL` | Web app origin for links in emails. Defaults to the first `CORS_ORIGINS` entry; required in production. |
 | `TRUST_PROXY` | Number of reverse proxies whose `X-Forwarded-For` is trusted, so rate limits see the real client IP (default 0). |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Send email through Resend. Without a key, email is written to the log (tests record it instead). Required in production. |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_PUBLIC_URL` | Photo storage in Cloudflare R2 (all or none; required in production). The bucket needs public read access at `R2_PUBLIC_URL` and a CORS rule allowing `PUT` with `Content-Type` from the web origin. Without them, photos are kept in memory and served by the API under `/api/v1/__storage__` (lost on restart). |
 | `DISABLE_RATE_LIMITS` | Turns rate limiting off; only the Playwright API server sets it. Refused in production. |
 | `PASSWORD_HASH_ROUNDS` | bcrypt cost factor (default 12; tests use 4). |
 | `JWT_SECRET` | Signs access tokens (at least 32 characters). Required in production; elsewhere a random one is made at startup. |
@@ -107,7 +108,8 @@ All settings come from the environment, loaded from the untracked repo-root `.en
 - Emails are rendered by functions in `apps/api/src/emails/templates.ts` (shared layout, HTML-escaped) and sent through the `email` port.
 - Authentication: protect a route with a guard from `authGuards(deps)` (`requireAuth`, `requireVerified`, `requireAdmin`; in `src/modules/auth/authenticate.ts`) and read the user with `currentUser(req)`. Tests get a signed-in user with `signIn(app, { verified, role })` from `test/support/sessions.ts`.
 - Rate limits: `createRateLimiter(deps).hit(rule, subject)` throws a 429 `RATE_LIMITED` with `Retry-After`. Counters live in Postgres and follow the injected clock.
-- Tests call the real app over HTTP (`createTestApp()`); only the outside world is replaced (recording email outbox, controllable clock). No unit tests of internal modules.
+- Photos: the browser uploads straight to storage through presigned URLs (`POST /photo-uploads`), so the API never handles image bytes; the database keeps object keys. Storage is the `storage` port (`src/ports/object-storage.ts`): R2 in production, in memory in tests.
+- Tests call the real app over HTTP (`createTestApp()`); only the outside world is replaced (recording email outbox, controllable clock, in-memory photo storage). No unit tests of internal modules.
 
 ## CI
 

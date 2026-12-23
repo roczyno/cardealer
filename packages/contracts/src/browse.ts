@@ -13,6 +13,7 @@ import {
 import { ErrorResponseSchema } from "./errors.ts";
 import { jsonContent } from "./http.ts";
 import { GhanaRegionSchema } from "./locations.ts";
+import { PhotoSchema } from "./photos.ts";
 
 const optionalText = (max: number) => z.string().trim().min(1).max(max).optional();
 const optionalWhole = () => z.number().int().min(0).optional();
@@ -95,6 +96,7 @@ export const AuctionSummarySchema = AuctionSchema.pick({
       fuelType: true,
       bodyType: true,
     }),
+    coverPhoto: PhotoSchema.nullable().meta({ description: "The Auction's first photo, its Cover Photo" }),
   })
   .meta({ id: "AuctionSummary" });
 export type AuctionSummary = z.infer<typeof AuctionSummarySchema>;
