@@ -419,6 +419,8 @@ describe("email preferences", () => {
         "NEW_MESSAGE",
         "SALE_UPDATE",
         "RATING_RECEIVED",
+        "PLAN_EXPIRING",
+        "PLAN_LAPSED",
       ].map((type) => ({ type, email: true })),
     );
   });

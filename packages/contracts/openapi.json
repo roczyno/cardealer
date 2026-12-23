@@ -2081,6 +2081,161 @@
           "auctionsInUse"
         ]
       },
+      "Checkout": {
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string",
+            "description": "The Payment's reference (also Paystack's)",
+            "example": "cd_0196e5a0c1d24c7e9a0b"
+          },
+          "authorizationUrl": {
+            "type": "string",
+            "format": "uri",
+            "description": "Paystack's checkout page: send the browser here"
+          }
+        },
+        "required": [
+          "reference",
+          "authorizationUrl"
+        ]
+      },
+      "CheckoutRequest": {
+        "type": "object",
+        "properties": {
+          "plan": {
+            "$ref": "#/components/schemas/PaidPlan"
+          }
+        },
+        "required": [
+          "plan"
+        ],
+        "additionalProperties": false,
+        "description": "Only the Plan: its price is set on the server"
+      },
+      "PaidPlan": {
+        "type": "string",
+        "enum": [
+          "STANDARD",
+          "PREMIUM"
+        ]
+      },
+      "PaymentList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Payment"
+            },
+            "description": "Your Payments, newest first (at most 100)"
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "Payment": {
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/PaidPlan"
+          },
+          "amount": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "description": "In pesewas, set on the server",
+            "example": 15000
+          },
+          "currency": {
+            "type": "string",
+            "example": "GHS"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PaymentStatus"
+          },
+          "failureReason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why a FAILED payment failed"
+          },
+          "channel": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "How it was paid, from Paystack (e.g. card, mobile_money)"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "paidAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "periodStartsAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Start of the days this purchase paid for (a renewal starts where the previous period ended)"
+          },
+          "periodEndsAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "End of the days this purchase paid for"
+          }
+        },
+        "required": [
+          "reference",
+          "plan",
+          "amount",
+          "currency",
+          "status",
+          "failureReason",
+          "channel",
+          "createdAt",
+          "paidAt",
+          "periodStartsAt",
+          "periodEndsAt"
+        ]
+      },
+      "PaymentStatus": {
+        "type": "string",
+        "enum": [
+          "PENDING",
+          "SUCCEEDED",
+          "FAILED"
+        ],
+        "description": "PENDING: waiting for Paystack. SUCCEEDED: paid and verified; the Plan was applied. FAILED: not paid, or Paystack's amount or currency did not match (no Plan applied)."
+      },
+      "WebhookAck": {
+        "type": "object",
+        "properties": {
+          "received": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          }
+        },
+        "required": [
+          "received"
+        ]
+      },
       "SaleList": {
         "type": "object",
         "properties": {
@@ -2980,9 +3135,11 @@
           "AUCTION_ENDED",
           "NEW_MESSAGE",
           "SALE_UPDATE",
-          "RATING_RECEIVED"
+          "RATING_RECEIVED",
+          "PLAN_EXPIRING",
+          "PLAN_LAPSED"
         ],
-        "description": "OUTBID: you were outbid. WATCHED_AUCTION_ENDING / WATCHED_AUCTION_CLOSED: an Auction on your Watchlist ends in 1 hour / closed. AUCTION_WON: you won. AUCTION_ENDED: your Auction sold, or went Unsold. NEW_MESSAGE: a new message. SALE_UPDATE: a Sale changed state or needs your action. RATING_RECEIVED: someone rated you."
+        "description": "OUTBID: you were outbid. WATCHED_AUCTION_ENDING / WATCHED_AUCTION_CLOSED: an Auction on your Watchlist ends in 1 hour / closed. AUCTION_WON: you won. AUCTION_ENDED: your Auction sold, or went Unsold. NEW_MESSAGE: a new message. SALE_UPDATE: a Sale changed state or needs your action. RATING_RECEIVED: someone rated you. PLAN_EXPIRING: your paid Plan ends in 3 days. PLAN_LAPSED: your paid Plan ended (you are back on Free)."
       },
       "NotificationUnreadCount": {
         "type": "object",
@@ -6317,6 +6474,318 @@
           },
           "401": {
             "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/billing/checkout": {
+      "post": {
+        "operationId": "startCheckout",
+        "tags": [
+          "Billing"
+        ],
+        "summary": "Start buying a Plan",
+        "description": "Starts a Paystack transaction for the Plan's configured price and records a PENDING Payment. Send the browser to `authorizationUrl`; Paystack returns it to `/billing/callback?reference=...`. Buying the Plan you are on renews it (from its current end); a higher Plan starts a new period at once, with no proration. A lower Plan can't be bought while a higher one runs.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckoutRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The Paystack checkout to send the browser to",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Checkout"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "EMAIL_NOT_VERIFIED: only Verified Users can do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PLAN_DOWNGRADE_WHILE_ACTIVE: a higher Plan is running",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "PAYMENT_PROVIDER_UNAVAILABLE: Paystack did not answer; try again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/billing/payments": {
+      "get": {
+        "operationId": "listPayments",
+        "tags": [
+          "Billing"
+        ],
+        "summary": "Your payment history",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Your Payments",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/billing/payments/{reference}": {
+      "get": {
+        "operationId": "getPayment",
+        "tags": [
+          "Billing"
+        ],
+        "summary": "A Payment (its status, and its receipt once paid)",
+        "description": "The callback page polls this until the Payment is no longer PENDING.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "required": true,
+            "name": "reference",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Payment",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Payment"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "PAYMENT_NOT_FOUND: not one of yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/billing/payments/{reference}/verify": {
+      "post": {
+        "operationId": "verifyPayment",
+        "tags": [
+          "Billing"
+        ],
+        "summary": "Ask Paystack about a pending Payment",
+        "description": "The fallback for a late webhook: the server asks Paystack for the transaction and applies it exactly as the webhook would (same checks, applied once). Nothing the client sends decides the outcome.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "required": true,
+            "name": "reference",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Payment after the check",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Payment"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "PAYMENT_NOT_FOUND: not one of yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "PAYMENT_PROVIDER_UNAVAILABLE: Paystack did not answer; try again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/billing/paystack/webhook": {
+      "post": {
+        "operationId": "paystackWebhook",
+        "tags": [
+          "Billing"
+        ],
+        "summary": "Paystack webhook",
+        "description": "Called by Paystack, not by the web app. The body must be signed: `x-paystack-signature` is the hex HMAC SHA-512 of the raw body with the Paystack secret key. `charge.success` applies the Payment once per reference, only if its amount and currency match; a mismatch marks the Payment FAILED. Other events are acknowledged and ignored.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "Hex HMAC SHA-512 of the raw body"
+            },
+            "required": true,
+            "description": "Hex HMAC SHA-512 of the raw body",
+            "name": "x-paystack-signature",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "event": {
+                    "type": "string"
+                  },
+                  "data": {}
+                },
+                "required": [
+                  "event"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Received",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookAck"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "PAYSTACK_SIGNATURE_INVALID: missing or wrong signature",
             "content": {
               "application/json": {
                 "schema": {

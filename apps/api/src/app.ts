@@ -1,6 +1,8 @@
 import cors from "cors";
 import express, { type Express } from "express";
 import helmet from "helmet";
+import { FAKE_PAYSTACK_PATH, FakePaystack } from "./adapters/payments/fake-paystack.ts";
+import { fakePaystackRoutes } from "./adapters/payments/fake-paystack-routes.ts";
 import { InMemoryStorage, inMemoryStorageRoutes } from "./adapters/storage/in-memory-storage.ts";
 import { IN_MEMORY_STORAGE_PATH, type Dependencies } from "./container.ts";
 import { errorHandler, notFoundHandler } from "./http/error-handler.ts";
@@ -12,6 +14,7 @@ import { askAboutCarRoutes } from "./modules/ask-about-car/ask-about-car.routes.
 import { listingAssistantRoutes } from "./modules/listing-assistant/listing-assistant.routes.ts";
 import { auctionRoutes } from "./modules/auctions/auctions.routes.ts";
 import { bidRoutes } from "./modules/bids/bids.routes.ts";
+import { billingRoutes, PAYSTACK_WEBHOOK_PATH } from "./modules/billing/billing.routes.ts";
 import { conversationRoutes } from "./modules/conversations/conversations.routes.ts";
 import { authRoutes } from "./modules/auth/auth.routes.ts";
 import { docsRoutes } from "./modules/docs/docs.routes.ts";
@@ -42,6 +45,8 @@ export function createApp(deps: Dependencies): Express {
       exposedHeaders: ["X-Request-Id", "Retry-After"],
     }),
   );
+  // Paystack signs the webhook's exact bytes: keep them raw (express.json then leaves the body alone).
+  app.use(PAYSTACK_WEBHOOK_PATH, express.raw({ type: () => true, limit: "1mb" }));
   app.use(express.json({ limit: "100kb" }));
 
   const api = express.Router();
@@ -55,6 +60,7 @@ export function createApp(deps: Dependencies): Express {
   api.use(myListRoutes(deps));
   api.use(watchlistRoutes(deps));
   api.use(planRoutes(deps));
+  api.use(billingRoutes(deps));
   api.use(saleRoutes(deps));
   api.use(ratingRoutes(deps));
   api.use(conversationRoutes(deps));
@@ -66,6 +72,8 @@ export function createApp(deps: Dependencies): Express {
   api.use(listingAssistantRoutes(deps));
   if (deps.config.NODE_ENV === "test") api.use("/__test__", testingRoutes(deps));
   app.use("/api/v1", api);
+  // Without a Paystack key the API also plays Paystack's checkout page (never in production).
+  if (deps.payments instanceof FakePaystack) app.use(FAKE_PAYSTACK_PATH, fakePaystackRoutes(deps, deps.payments));
   // Without R2 the API plays the storage service itself, so presigned uploads work end to end.
   if (deps.storage instanceof InMemoryStorage) app.use(IN_MEMORY_STORAGE_PATH, inMemoryStorageRoutes(deps.storage));
 

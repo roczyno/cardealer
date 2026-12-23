@@ -22,7 +22,7 @@ export async function uploadPhoto(request: APIRequestContext, accessToken: strin
 }
 
 export interface ListAuctionOptions {
-  /** Put the new Seller on this paid Plan first (through the test-only route; default: Free). */
+  /** Put the new Seller on this paid Plan first (bought through the faked checkout; default: Free). */
   plan?: "STANDARD" | "PREMIUM";
   /** A Buy Now Price in pesewas (default: none). */
   buyNowPrice?: number;
@@ -39,13 +39,19 @@ export async function accessTokenFor(request: APIRequestContext, user: { email: 
   return ((await login.json()) as { accessToken: string }).accessToken;
 }
 
-/** Puts the user on a paid Plan (test-only route), e.g. so they can have many Auctions open. */
+/**
+ * Buys a paid Plan for the user the way the browser does, minus the clicks: checkout, then "Pay" on the
+ * fake Paystack page (which delivers Paystack's signed webhook). E.g. so they can have many Auctions open.
+ */
 export async function subscribe(request: APIRequestContext, accessToken: string, plan: "STANDARD" | "PREMIUM") {
-  const subscribed = await request.post("/api/v1/__test__/me/subscription", {
+  const started = await request.post("/api/v1/billing/checkout", {
     headers: { Authorization: `Bearer ${accessToken}` },
     data: { plan },
   });
-  expect(subscribed.status(), await subscribed.text()).toBe(204);
+  expect(started.status(), await started.text()).toBe(201);
+  const { authorizationUrl } = (await started.json()) as { authorizationUrl: string };
+  const paid = await request.post(authorizationUrl, { form: { outcome: "pay" }, maxRedirects: 0 });
+  expect(paid.status(), await paid.text()).toBe(303);
 }
 
 /** Creates an Active Auction (ending in 24 hours unless `input` says otherwise) as the user with this token. */

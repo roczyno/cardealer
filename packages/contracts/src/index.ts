@@ -11,6 +11,7 @@ export * from "./locations.ts";
 export * from "./photos.ts";
 export * from "./browse.ts";
 export * from "./plans.ts";
+export * from "./billing.ts";
 export * from "./ai.ts";
 export * from "./realtime.ts";
 export * from "./sales.ts";

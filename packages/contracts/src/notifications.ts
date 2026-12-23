@@ -18,13 +18,16 @@ export const NotificationTypeSchema = z
     "NEW_MESSAGE",
     "SALE_UPDATE",
     "RATING_RECEIVED",
+    "PLAN_EXPIRING",
+    "PLAN_LAPSED",
   ])
   .meta({
     id: "NotificationType",
     description:
       "OUTBID: you were outbid. WATCHED_AUCTION_ENDING / WATCHED_AUCTION_CLOSED: an Auction on your Watchlist ends in " +
       "1 hour / closed. AUCTION_WON: you won. AUCTION_ENDED: your Auction sold, or went Unsold. NEW_MESSAGE: a new " +
-      "message. SALE_UPDATE: a Sale changed state or needs your action. RATING_RECEIVED: someone rated you.",
+      "message. SALE_UPDATE: a Sale changed state or needs your action. RATING_RECEIVED: someone rated you. " +
+      "PLAN_EXPIRING: your paid Plan ends in 3 days. PLAN_LAPSED: your paid Plan ended (you are back on Free).",
   });
 export type NotificationType = z.infer<typeof NotificationTypeSchema>;
 export const NOTIFICATION_TYPES = NotificationTypeSchema.options;
