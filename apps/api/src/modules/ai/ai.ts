@@ -6,6 +6,7 @@ import type { Dependencies } from "../../container.ts";
 import type { AiCallOutcome } from "../../generated/prisma/client.ts";
 import { AppError } from "../../http/errors.ts";
 import type { AiCompletion, AiEffort } from "../../ports/ai-client.ts";
+import { checkMonthlyBudget } from "./budget.ts";
 import { circuitBreaker, type CircuitBreaker } from "./circuit-breaker.ts";
 import { costMicroUsd, microUsdToUsd } from "./pricing.ts";
 import { renderContent, renderSystem, type AiInput } from "./prompt.ts";
@@ -107,6 +108,7 @@ function createAiPlatform(deps: Dependencies, breaker: CircuitBreaker): AiPlatfo
       { userId: context.userId, feature: context.feature, effort: context.effort, ...logged, costUsd: microUsdToUsd(cost) },
       "ai call",
     );
+    if (cost > 0) await checkMonthlyBudget(deps);
   }
 
   return {
