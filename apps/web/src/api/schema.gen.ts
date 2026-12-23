@@ -551,6 +551,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/search/interpretations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Turn a natural-language search into browse filters
+         * @description AI feature NATURAL_LANGUAGE_SEARCH (counts against the daily AI quota). Reads a query such as "automatic SUV under 80k near Accra ending this week" and returns the `AuctionFilters` it stands for, with places resolved to regions and relative times resolved on the server's clock. Nothing is dropped silently: words that fit no filter come back in `unrecognized`. Run the filters with `GET /auctions`.
+         */
+        post: operations["interpretSearch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1173,6 +1193,116 @@ export interface components {
              * @description When the daily quota resets (next midnight UTC, which is Ghana time)
              */
             resetsAt: string;
+        };
+        SearchInterpretation: {
+            /** @description The query as it was interpreted (trimmed) */
+            query: string;
+            filters: components["schemas"]["AuctionFilters"];
+            /**
+             * @description The order the query asked for, if any
+             * @enum {string|null}
+             */
+            sort: "ENDING_SOONEST" | "NEWEST" | "PRICE_ASC" | "PRICE_DESC" | null;
+            /**
+             * @description Parts of the query that could not be turned into filters, in the query's own words. Show them.
+             * @example [
+             *       "good for a family of seven"
+             *     ]
+             */
+            unrecognized: string[];
+            /**
+             * Format: date-time
+             * @description The clock relative phrases ("ending this week") were resolved against
+             */
+            serverTime: string;
+        };
+        AuctionFilters: {
+            /**
+             * @description Words to search for in the make, model, title and description (Postgres full-text search)
+             * @example corolla one owner
+             */
+            q?: string;
+            /**
+             * @description Exact make, ignoring case
+             * @example Toyota
+             */
+            make?: string;
+            /**
+             * @description Exact model, ignoring case
+             * @example Corolla
+             */
+            model?: string;
+            /**
+             * @description Model year from (inclusive)
+             * @example 2015
+             */
+            yearMin?: number;
+            /**
+             * @description Model year up to (inclusive)
+             * @example 2020
+             */
+            yearMax?: number;
+            /**
+             * @description Price from, in pesewas (inclusive)
+             * @example 3000000
+             */
+            priceMin?: number;
+            /**
+             * @description Price up to, in pesewas (inclusive)
+             * @example 8000000
+             */
+            priceMax?: number;
+            /** @description Mileage from, in km (inclusive) */
+            mileageMin?: number;
+            /**
+             * @description Mileage up to, in km (inclusive)
+             * @example 100000
+             */
+            mileageMax?: number;
+            transmission?: components["schemas"]["Transmission"][];
+            fuelType?: components["schemas"]["FuelType"][];
+            bodyType?: components["schemas"]["BodyType"][];
+            region?: components["schemas"]["GhanaRegion"][];
+            /** @description Status at the time of the request. Omit for every status. */
+            status?: components["schemas"]["AuctionStatus"][];
+            /**
+             * Format: date-time
+             * @description End time from (inclusive), e.g. auctions ending tomorrow
+             * @example 2026-01-02T00:00:00.000Z
+             */
+            endsFrom?: string;
+            /**
+             * Format: date-time
+             * @description End time up to (inclusive), e.g. auctions ending this week
+             * @example 2026-01-04T23:59:59.999Z
+             */
+            endsBy?: string;
+        };
+        AiQuotaExceededError: {
+            /** @example Route not found */
+            message: string;
+            /** @enum {string} */
+            code: "AI_QUOTA_EXCEEDED";
+            details: components["schemas"]["AiQuotaExceededDetails"];
+        };
+        AiQuotaExceededDetails: {
+            plan: components["schemas"]["Plan"];
+            /** @description AI requests per day on this Plan */
+            limit: number;
+            used: number;
+            /**
+             * Format: date-time
+             * @description When the daily quota resets (next midnight UTC, which is Ghana time)
+             */
+            resetsAt: string;
+            /** @description Plans with a higher daily quota, cheapest first */
+            upgradeTo: components["schemas"]["Plan"][];
+            /** @example /billing */
+            upgradePath: string;
+        };
+        InterpretSearchRequest: {
+            /** @example automatic SUV under 80k near Accra ending this week */
+            query: string;
         };
     };
     responses: never;
@@ -2509,6 +2639,93 @@ export interface operations {
             };
             /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    interpretSearch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["InterpretSearchRequest"];
+            };
+        };
+        responses: {
+            /** @description How the query was understood */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchInterpretation"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description EMAIL_NOT_VERIFIED: only Verified Users can do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description AI_DECLINED: the model declined the request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description AI_QUOTA_EXCEEDED: daily AI quota used; see Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiQuotaExceededError"];
+                };
+            };
+            /** @description AI_INVALID_OUTPUT: the model's reply was unusable */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description AI_FEATURE_DISABLED or AI_UNAVAILABLE: hide the feature */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
