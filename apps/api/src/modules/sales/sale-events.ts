@@ -41,7 +41,7 @@ export interface SaleFellThroughEvent {
   reason: string;
 }
 
-/** The Sale is still unresolved after `daysUnresolved` days; both parties were reminded by email. */
+/** The Sale is still unresolved after `daysUnresolved` days. Notifications reminds both parties (in the app and by email). */
 export interface SaleReminderEvent {
   type: "SALE_REMINDER";
   sale: SaleSnapshot;

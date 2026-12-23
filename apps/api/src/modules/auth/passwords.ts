@@ -56,6 +56,7 @@ export function passwordService(deps: Dependencies) {
       if (options.endSessions) await sessions.revokeAll(userId, options.endSessions, { except: options.keepSessionId, tx });
       return user;
     });
+    if (options.endSessions) await deps.realtime.disconnectSessions({ userId: user.id, exceptSessionId: options.keepSessionId });
     deliver(user.email, passwordChangedTemplate({ firstName: user.firstName, how: options.notice, forgotPasswordUrl: link("/forgot-password") }));
     return user;
   }

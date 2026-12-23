@@ -131,6 +131,27 @@ export class RealtimeServer {
     });
   }
 
+  /**
+   * Disconnects the signed-in sockets of ended sessions: those of session `sessionId`, or every one of
+   * `userId`'s except `exceptSessionId`'s. Call when sessions are revoked (log out), so private rooms
+   * (e.g. `user:<id>`) stop receiving. Never throws.
+   */
+  async disconnectSessions(match: { sessionId: string } | { userId: string; exceptSessionId?: string }): Promise<void> {
+    try {
+      for (const socket of await this.io.fetchSockets()) {
+        const user = (socket.data as SocketData).user;
+        if (!user) continue;
+        const ended =
+          "sessionId" in match
+            ? user.sessionId === match.sessionId
+            : user.id === match.userId && user.sessionId !== match.exceptSessionId;
+        if (ended) socket.disconnect(true);
+      }
+    } catch (error) {
+      this.#logger.error({ err: error }, "Could not disconnect the sockets of ended sessions");
+    }
+  }
+
   /** Disconnects every socket and stops serving (closes the HTTP server it is attached to). */
   close(): Promise<void> {
     return new Promise((resolve) => {

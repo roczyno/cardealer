@@ -130,27 +130,31 @@ export function sessionService(deps: Dependencies) {
       if (!result.ok) {
         if (result.reason === "reused") {
           logger.warn({ sessionFamilyId: result.familyId }, "refresh token reused: session family revoked");
+          if (result.familyId) await deps.realtime.disconnectSessions({ sessionId: result.familyId });
         }
         throw sessionExpired();
       }
       return respond(result.user, result.familyId, result.refresh);
     },
 
-    /** Ends one session family (log out). */
-    revoke(sessionId: string, reason: SessionRevocationReason): Promise<void> {
-      return revokeFamilies({ id: sessionId }, reason);
+    /** Ends one session family (log out) and disconnects its sockets. */
+    async revoke(sessionId: string, reason: SessionRevocationReason): Promise<void> {
+      await revokeFamilies({ id: sessionId }, reason);
+      await deps.realtime.disconnectSessions({ sessionId });
     },
 
     /**
      * Ends every session family of a user, optionally keeping one (e.g. the current one on password change).
-     * Pass `tx` to end them inside a transaction, together with the change that ends them.
+     * Disconnects their sockets; with `tx` (to end them together with the change that ends them) the
+     * caller does that after commit, with `deps.realtime.disconnectSessions`.
      */
-    revokeAll(
+    async revokeAll(
       userId: string,
       reason: SessionRevocationReason,
       options: { except?: string; tx?: Transaction } = {},
     ): Promise<void> {
-      return revokeFamilies({ userId, ...(options.except ? { NOT: { id: options.except } } : {}) }, reason, options.tx);
+      await revokeFamilies({ userId, ...(options.except ? { NOT: { id: options.except } } : {}) }, reason, options.tx);
+      if (!options.tx) await deps.realtime.disconnectSessions({ userId, exceptSessionId: options.except });
     },
 
     /** The user an access token belongs to, if the token is valid and its session is still active. */
