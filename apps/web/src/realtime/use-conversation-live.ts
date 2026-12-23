@@ -49,6 +49,12 @@ export function useConversationLive(conversationId: string): ConversationLiveSta
         const side = conversation.seller.id === message.userId ? "seller" : "buyer";
         return { ...conversation, [side]: { ...conversation[side], lastReadAt: message.lastReadAt } };
       });
+      // A refetch already in flight (sending a message starts one) may have been answered before the
+      // read: restart it so a stale answer can't overwrite the read receipt.
+      const detailKey = conversationKeys.detail(conversationId);
+      if (queryClient.isFetching({ queryKey: detailKey, exact: true }) > 0) {
+        void queryClient.invalidateQueries({ queryKey: detailKey, exact: true });
+      }
     };
 
     socket.on("disconnect", onDisconnect);
