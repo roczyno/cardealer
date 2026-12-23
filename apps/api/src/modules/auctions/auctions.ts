@@ -4,7 +4,8 @@ import { AppError } from "../../http/errors.ts";
 import { assertCanAddAuction } from "../plans/plans.ts";
 import { photoService } from "../photos/photos.ts";
 import { afterCommit } from "./after-commit.ts";
-import { auctionViewInclude, toAuctionView } from "./auction-view.ts";
+import { reputationOf } from "../ratings/reputation.ts";
+import { auctionViewInclude, toAuctionView, type AuctionWithSeller } from "./auction-view.ts";
 
 const MINUTE = 60 * 1000;
 const DAY = 24 * 60 * MINUTE;
@@ -58,6 +59,11 @@ export function auctionService(deps: Dependencies) {
     else if (duration < minDuration) problem("endsAt", `Run the Auction for at least ${formatDuration(minDuration)}`);
     else if (duration > maxDuration) problem("endsAt", `Run the Auction for at most ${formatDuration(maxDuration)}`);
     return problems;
+  }
+
+  /** The Auction view of `row` at `now`, with its Seller's Reputation. */
+  async function view(row: AuctionWithSeller, now: Date) {
+    return toAuctionView(row, now, deps, await reputationOf(db, row.sellerId));
   }
 
   async function load(id: string) {
@@ -115,11 +121,11 @@ export function auctionService(deps: Dependencies) {
         return tx.auction.findUniqueOrThrow({ where: { id: auction.id }, include: auctionViewInclude });
       });
       await afterCommit(deps, { created: { id: row.id, status, startsAt, endsAt } });
-      return toAuctionView(row, now, deps);
+      return view(row, now);
     },
 
     async get(id: string) {
-      return toAuctionView(await load(id), clock.now(), deps);
+      return view(await load(id), clock.now());
     },
 
     /**
@@ -146,7 +152,7 @@ export function auctionService(deps: Dependencies) {
           },
         ],
       });
-      return toAuctionView(row, now, deps);
+      return view(row, now);
     },
 
     /** The Seller deletes their Auction: only while it has no Bids and no Winner. */

@@ -14,6 +14,7 @@ import { LoginPage } from "@/pages/login-page";
 import { MyAuctionsPage } from "@/pages/my-auctions-page";
 import { MyBidsPage } from "@/pages/my-bids-page";
 import { NotFoundPage } from "@/pages/not-found-page";
+import { ProfilePage } from "@/pages/profile-page";
 import { ResetPasswordPage } from "@/pages/reset-password-page";
 import { SellPage } from "@/pages/sell-page";
 import { SalePage } from "@/pages/sale-page";
@@ -60,6 +61,8 @@ export const router = createBrowserRouter([
       { path: "reset-password", element: <ResetPasswordPage /> },
       { path: "auctions", element: <BrowsePage /> },
       { path: "auctions/:id", element: <AuctionPage /> },
+      // Public profile: Reputation, recent Ratings and Active Auctions.
+      { path: "users/:id", element: <ProfilePage /> },
       { path: "*", element: <NotFoundPage /> },
     ],
   },

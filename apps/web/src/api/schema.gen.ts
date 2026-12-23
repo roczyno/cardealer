@@ -829,6 +829,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sales/{id}/rating": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Rate the other party of a Completed Sale
+         * @description Gives (201) or edits (200) the caller's Rating of the other party. A Rating can be given within 30 days of the Sale being Completed, one per party, and edited for 24 hours after it was given.
+         */
+        put: operations["rateSale"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{id}/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A user's public profile
+         * @description Open to everyone: Reputation, recent Ratings received and Active Auctions.
+         */
+        get: operations["getPublicProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auctions/{id}/questions": {
         parameters: {
             query?: never;
@@ -1178,7 +1218,7 @@ export interface components {
             minimumBid: number;
             /** @description Whether Buy Now can be used now: Active, with a Buy Now Price above the Current Bid */
             buyNowAvailable: boolean;
-            seller: components["schemas"]["PublicUser"];
+            seller: components["schemas"]["AuctionSeller"];
             /** @description Whether the Auction is Featured now: Active while its Seller is on Premium. Ends when the Auction closes or the Seller's Premium lapses. */
             featured: boolean;
             /** Format: date-time */
@@ -1235,7 +1275,7 @@ export interface components {
             /** @description Public URL of the image */
             url: string;
         };
-        PublicUser: {
+        AuctionSeller: {
             /** Format: uuid */
             id: string;
             /**
@@ -1243,6 +1283,31 @@ export interface components {
              * @example Ama M.
              */
             displayName: string;
+            reputation: components["schemas"]["Reputation"];
+        };
+        Reputation: {
+            /**
+             * @description Average score of the Ratings received, to 2 decimal places; null with no Ratings
+             * @example 4.67
+             */
+            averageRating: number | null;
+            /**
+             * @description How many Ratings they received
+             * @example 3
+             */
+            ratingCount: number;
+            /**
+             * @description Completed Sales as a whole percentage of resolved (Completed or Fell Through) Sales; null with none
+             * @example 75
+             */
+            completionRate: number | null;
+            /** @example 3 */
+            completedSales: number;
+            /**
+             * @description Completed plus Fell Through
+             * @example 4
+             */
+            resolvedSales: number;
         };
         /** @enum {string|null} */
         AuctionCloseReason: "ENDED" | "BUY_NOW" | "SELLER_CLOSED" | null;
@@ -1366,7 +1431,7 @@ export interface components {
                 minimumBid: number;
                 /** @description Whether Buy Now can be used now: Active, with a Buy Now Price above the Current Bid */
                 buyNowAvailable: boolean;
-                seller: components["schemas"]["PublicUser"];
+                seller: components["schemas"]["AuctionSeller"];
                 /** @description Whether the Auction is Featured now: Active while its Seller is on Premium. Ends when the Auction closes or the Seller's Premium lapses. */
                 featured: boolean;
                 /** Format: date-time */
@@ -1416,6 +1481,15 @@ export interface components {
             buyNow: boolean;
             /** Format: date-time */
             placedAt: string;
+        };
+        PublicUser: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description First name and last initial
+             * @example Ama M.
+             */
+            displayName: string;
         };
         PlaceBidRequest: {
             /**
@@ -1608,6 +1682,84 @@ export interface components {
              * @description When it became Completed or Fell Through
              */
             resolvedAt: string | null;
+            /** @description The two parties' Ratings of each other, once Completed */
+            ratings: {
+                /** @description The Rating the caller gave the other party */
+                mine: {
+                    /** Format: uuid */
+                    id: string;
+                    /**
+                     * @description 1 to 5
+                     * @example 5
+                     */
+                    score: number;
+                    /** @example Honest seller, the car was exactly as described. */
+                    comment: string;
+                    /** @description Who gave it */
+                    rater: {
+                        /** Format: uuid */
+                        id: string;
+                        /**
+                         * @description First name and last initial
+                         * @example Ama M.
+                         */
+                        displayName: string;
+                    };
+                    /**
+                     * @description The rater's side of the Sale
+                     * @enum {string}
+                     */
+                    raterRole: "SELLER" | "WINNER";
+                    /** Format: date-time */
+                    createdAt: string;
+                    /**
+                     * Format: date-time
+                     * @description 24 hours after it was given
+                     */
+                    editableUntil: string;
+                } | null;
+                /** @description The Rating the other party gave the caller */
+                theirs: {
+                    /** Format: uuid */
+                    id: string;
+                    /**
+                     * @description 1 to 5
+                     * @example 5
+                     */
+                    score: number;
+                    /** @example Honest seller, the car was exactly as described. */
+                    comment: string;
+                    /** @description Who gave it */
+                    rater: {
+                        /** Format: uuid */
+                        id: string;
+                        /**
+                         * @description First name and last initial
+                         * @example Ama M.
+                         */
+                        displayName: string;
+                    };
+                    /**
+                     * @description The rater's side of the Sale
+                     * @enum {string}
+                     */
+                    raterRole: "SELLER" | "WINNER";
+                    /** Format: date-time */
+                    createdAt: string;
+                    /**
+                     * Format: date-time
+                     * @description 24 hours after it was given
+                     */
+                    editableUntil: string;
+                } | null;
+                /**
+                 * Format: date-time
+                 * @description Until when a Rating can be given: 30 days after completion. Null unless Completed
+                 */
+                closesAt: string | null;
+                /** @description Whether the caller can give (or still edit) their Rating now */
+                canRate: boolean;
+            };
         };
         SaleAuction: {
             /** Format: uuid */
@@ -1932,6 +2084,64 @@ export interface components {
         InterpretSearchRequest: {
             /** @example automatic SUV under 80k near Accra ending this week */
             query: string;
+        };
+        RateSaleRequest: {
+            /**
+             * @description 1 to 5
+             * @example 5
+             */
+            score: number;
+            /** @example Honest seller, the car was exactly as described. */
+            comment: string;
+        };
+        PublicProfile: {
+            user: components["schemas"]["PublicUser"];
+            /** Format: date-time */
+            memberSince: string;
+            reputation: components["schemas"]["Reputation"];
+            /** @description The 10 latest Ratings received, newest first */
+            recentRatings: components["schemas"]["ProfileRating"][];
+            /** @description Up to 24 of their Active Auctions, ending soonest first */
+            activeAuctions: components["schemas"]["AuctionSummary"][];
+            /**
+             * Format: date-time
+             * @description The server's clock when this was read, to correct countdowns
+             */
+            serverTime: string;
+        };
+        ProfileRating: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description 1 to 5
+             * @example 5
+             */
+            score: number;
+            /** @example Honest seller, the car was exactly as described. */
+            comment: string;
+            /** @description Who gave it */
+            rater: {
+                /** Format: uuid */
+                id: string;
+                /**
+                 * @description First name and last initial
+                 * @example Ama M.
+                 */
+                displayName: string;
+            };
+            /**
+             * @description The rater's side of the Sale
+             * @enum {string}
+             */
+            raterRole: "SELLER" | "WINNER";
+            /** Format: date-time */
+            createdAt: string;
+            /** @description The Auction the Sale was for */
+            auction: {
+                /** Format: uuid */
+                id: string;
+                title: string;
+            };
         };
         AuctionAnswer: {
             /** Format: uuid */
@@ -3987,6 +4197,110 @@ export interface operations {
             };
             /** @description AI_FEATURE_DISABLED or AI_UNAVAILABLE: hide the feature */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    rateSale: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Sale id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RateSaleRequest"];
+            };
+        };
+        responses: {
+            /** @description The Sale, with the edited Rating */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sale"];
+                };
+            };
+            /** @description The Sale, with the new Rating */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sale"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SALE_NOT_FOUND: no such Sale, or the caller is not a party to it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SALE_NOT_COMPLETED, RATING_WINDOW_CLOSED (new Rating) or RATING_LOCKED (edit) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getPublicProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description User id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The public profile */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicProfile"];
+                };
+            };
+            /** @description USER_NOT_FOUND: no such user */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

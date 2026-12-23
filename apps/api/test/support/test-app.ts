@@ -12,6 +12,7 @@ import { loadConfig } from "../../src/config.ts";
 import { buildContainer, IN_MEMORY_STORAGE_PATH, type Dependencies } from "../../src/container.ts";
 import { createDatabaseClient, type Database } from "../../src/db/client.ts";
 import { createLogger } from "../../src/logger.ts";
+import type { RatingEvent } from "../../src/modules/ratings/rating-events.ts";
 import type { SaleEvent } from "../../src/modules/sales/sale-events.ts";
 import { RealtimeServer } from "../../src/realtime/realtime-server.ts";
 
@@ -69,7 +70,7 @@ export interface TestAppOptions {
  * app, so tests PUT to presigned URLs like the browser), a scriptable AI client, captured logs, recorded Auction events (what
  * was announced after commit) and an in-memory job queue that runs jobs only when the test says so,
  * against the clock (`app.jobs.runDue()`, `runScheduled()`, `run(name, data)`). `saleEvents` records every
- * Sale event published on the real hook (its real subscribers still run).
+ * Sale event published on the real hook (its real subscribers still run); `ratingEvents` likewise for Ratings.
  */
 export function createTestApp(options: TestAppOptions = {}) {
   const config = loadConfig({
@@ -107,6 +108,10 @@ export function createTestApp(options: TestAppOptions = {}) {
   deps.saleEvents.subscribe((event) => {
     saleEvents.push(event);
   });
+  const ratingEvents: RatingEvent[] = [];
+  deps.ratingEvents.subscribe((event) => {
+    ratingEvents.push(event);
+  });
   const app = createApp(deps);
-  return { app, http: request(app), deps, outbox, clock, storage, ai, logs, auctionEvents, jobs, saleEvents };
+  return { app, http: request(app), deps, outbox, clock, storage, ai, logs, auctionEvents, jobs, saleEvents, ratingEvents };
 }

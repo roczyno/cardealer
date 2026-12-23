@@ -4,7 +4,7 @@ import { emailDelivery } from "../../emails/deliver.ts";
 import { saleReminderTemplate } from "../../emails/templates.ts";
 import { AppError } from "../../http/errors.ts";
 import type { SaleEvent } from "./sale-events.ts";
-import { roleOf, saleViewInclude, toSaleSnapshot, toSaleView } from "./sale-view.ts";
+import { roleOf, salePartiesInclude, saleViewInclude, toSaleSnapshot, toSaleView } from "./sale-view.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -92,7 +92,7 @@ export function saleService(deps: Dependencies) {
       include: saleViewInclude,
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     });
-    return rows.map((row) => toSaleView(row, roleOf(row, userId) ?? "WINNER", storage));
+    return rows.map((row) => toSaleView(row, roleOf(row, userId) ?? "WINNER", storage, clock.now()));
   }
 
   /** The Sale as `userId` sees it; 404 unless they are one of its two parties. */
@@ -100,7 +100,7 @@ export function saleService(deps: Dependencies) {
     const row = await db.sale.findUnique({ where: { id: saleId }, include: saleViewInclude });
     const role = row && roleOf(row, userId);
     if (!row || !role) throw saleNotFound();
-    return toSaleView(row, role, storage);
+    return toSaleView(row, role, storage, clock.now());
   }
 
   /**
@@ -177,7 +177,7 @@ export function saleService(deps: Dependencies) {
     const [claimed] = await db.sale.updateManyAndReturn({
       where: { id: saleId, status: "PENDING", remindersSent: { lt: due } },
       data: { remindersSent: due, updatedAt: now },
-      include: saleViewInclude,
+      include: salePartiesInclude,
     });
     if (!claimed) return false;
     const daysUnresolved = SALE_REMINDER_DAYS[due - 1] as number;

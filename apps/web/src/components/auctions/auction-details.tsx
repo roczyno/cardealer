@@ -1,7 +1,9 @@
 import { GHANA_REGIONS, type Auction, type Bid } from "@cardealer/contracts";
 import { CircleCheck, LoaderCircle, MapPin, TriangleAlert, UserRound } from "lucide-react";
 import type { ReactNode } from "react";
+import { Link } from "react-router";
 import { AskSellerButton } from "@/components/conversations/ask-seller-button";
+import { Reputation } from "@/components/ratings/reputation";
 import { formatMileage, formatPesewas } from "@/lib/format";
 import { bodyTypeLabel, CONDITION_ISSUE_LABELS, formatEngineSize, fuelTypeLabel, transmissionLabel } from "@/lib/vehicle-labels";
 
@@ -76,7 +78,7 @@ export function Condition({ auction }: { auction: Auction }) {
   );
 }
 
-/** Who is selling, where the car can be inspected, and "Ask the Seller" (hidden for the Seller). */
+/** Who is selling (linked to their profile) and their Reputation, where the car can be inspected, and "Ask the Seller" (hidden for the Seller). */
 export function SellerCard({ auction }: { auction: Auction }) {
   const { seller, location } = auction;
   const initials = seller.displayName
@@ -92,9 +94,14 @@ export function SellerCard({ auction }: { auction: Auction }) {
         </span>
         <div>
           <p className="text-xs text-muted-foreground">Seller</p>
-          <p className="font-semibold">{seller.displayName}</p>
+          <p className="font-semibold">
+            <Link to={`/users/${seller.id}`} className="underline-offset-4 hover:underline">
+              {seller.displayName}
+            </Link>
+          </p>
         </div>
       </div>
+      <Reputation reputation={seller.reputation} />
       <div className="flex items-start gap-2 text-sm">
         <MapPin className="mt-0.5 size-4 shrink-0 text-brand-ink" aria-hidden />
         <p>

@@ -15,6 +15,7 @@ import { AppError } from "../../http/errors.ts";
 import type { AiImageMediaType } from "../../ports/ai-client.ts";
 import { aiPlatform, image, instructions, userWritten, type AiInput, type AiRequest } from "../ai/ai.ts";
 import { auctionViewInclude, toAuctionView } from "../auctions/auction-view.ts";
+import { reputationOf } from "../ratings/reputation.ts";
 
 /**
  * Fixed instructions for ASK_ABOUT_CAR. A constant (cached): the Auction, its photos and the question go
@@ -267,7 +268,8 @@ export async function askAboutAuction(
   const photos = platform.isAvailable("ASK_ABOUT_CAR")
     ? await questionPhotos(deps, row.photos.slice(0, MAX_PHOTOS_PER_QUESTION))
     : [];
-  const context: AuctionQuestionContext = { auction: toAuctionView(row, now, deps), photos, now };
+  const auction = toAuctionView(row, now, deps, await reputationOf(deps.db, row.sellerId));
+  const context: AuctionQuestionContext = { auction, photos, now };
 
   let reply: AuctionQuestionReply;
   try {
