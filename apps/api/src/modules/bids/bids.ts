@@ -118,7 +118,7 @@ export function biddingService(deps: Dependencies) {
   /** The committed Auction after a Bid or Buy Now, as the response and the Bid placed event. */
   async function settle(bid: BidRow, now: Date, extended: boolean): Promise<PlaceBidResponse> {
     const row = await db.auction.findUniqueOrThrow({ where: { id: bid.auctionId }, include: auctionViewInclude });
-    const response = { bid: toBidView(bid), auction: toAuctionView(row, now, config), extended };
+    const response = { bid: toBidView(bid), auction: toAuctionView(row, now, deps), extended };
     const events: AuctionEvent[] = [
       {
         type: "BID_PLACED",

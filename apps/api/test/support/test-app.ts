@@ -6,8 +6,9 @@ import { RecordingAuctionEvents } from "../../src/adapters/auction-events/record
 import { RecordingAuctionScheduler } from "../../src/adapters/auction-scheduler/recording-auction-scheduler.ts";
 import { ControllableClock } from "../../src/adapters/clock/controllable-clock.ts";
 import { RecordingEmailOutbox } from "../../src/adapters/email/recording-email-outbox.ts";
+import { InMemoryStorage } from "../../src/adapters/storage/in-memory-storage.ts";
 import { loadConfig } from "../../src/config.ts";
-import { buildContainer, type Dependencies } from "../../src/container.ts";
+import { buildContainer, IN_MEMORY_STORAGE_PATH, type Dependencies } from "../../src/container.ts";
 import { createDatabaseClient, type Database } from "../../src/db/client.ts";
 import { createLogger } from "../../src/logger.ts";
 
@@ -61,8 +62,9 @@ export interface TestAppOptions {
 
 /**
  * Builds the real app through the composition root, with the outside world replaced by
- * test adapters: a recording email outbox, a controllable clock, a scriptable AI client, captured logs,
- * and recording Auction events and scheduler (what was announced after commit, which close jobs were rescheduled).
+ * test adapters: a recording email outbox, a controllable clock, in-memory photo storage (served by the
+ * app, so tests PUT to presigned URLs like the browser), a scriptable AI client, captured logs, and recording
+ * Auction events and scheduler (what was announced after commit, which close jobs were rescheduled).
  */
 export function createTestApp(options: TestAppOptions = {}) {
   const config = loadConfig({
@@ -79,6 +81,7 @@ export function createTestApp(options: TestAppOptions = {}) {
   const outbox = new RecordingEmailOutbox();
   const clock = new ControllableClock(new Date("2026-01-01T09:00:00.000Z"));
   const ai = new FakeAiClient();
+  const storage = new InMemoryStorage({ clock, basePath: IN_MEMORY_STORAGE_PATH });
   const auctionEvents = new RecordingAuctionEvents();
   const auctionScheduler = new RecordingAuctionScheduler();
   const deps = buildContainer(config, {
@@ -86,11 +89,12 @@ export function createTestApp(options: TestAppOptions = {}) {
     email: outbox,
     clock,
     ai,
+    storage,
     auctionEvents,
     auctionScheduler,
     logger: createLogger(config, logs.stream),
     ...options.deps,
   });
   const app = createApp(deps);
-  return { app, http: request(app), deps, outbox, clock, ai, logs, auctionEvents, auctionScheduler };
+  return { app, http: request(app), deps, outbox, clock, storage, ai, logs, auctionEvents, auctionScheduler };
 }

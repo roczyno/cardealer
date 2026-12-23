@@ -463,6 +463,77 @@
           "password"
         ]
       },
+      "PhotoUpload": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Pass this in `photoIds` when creating the Auction"
+          },
+          "uploadUrl": {
+            "type": "string",
+            "description": "Presigned URL: PUT the file's bytes here, before `expiresAt`"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "PUT"
+            ]
+          },
+          "headers": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Headers to send with the PUT (Content-Type). The body must be exactly `size` bytes."
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When `uploadUrl` stops working"
+          },
+          "url": {
+            "type": "string",
+            "description": "Where the photo can be viewed once uploaded"
+          }
+        },
+        "required": [
+          "id",
+          "uploadUrl",
+          "method",
+          "headers",
+          "expiresAt",
+          "url"
+        ]
+      },
+      "CreatePhotoUploadRequest": {
+        "type": "object",
+        "properties": {
+          "contentType": {
+            "$ref": "#/components/schemas/PhotoContentType"
+          },
+          "size": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 5242880,
+            "description": "Exact size in bytes of the file that will be uploaded",
+            "example": 412000
+          }
+        },
+        "required": [
+          "contentType",
+          "size"
+        ]
+      },
+      "PhotoContentType": {
+        "type": "string",
+        "enum": [
+          "image/jpeg",
+          "image/png",
+          "image/webp"
+        ]
+      },
       "AuctionPage": {
         "type": "object",
         "properties": {
@@ -610,6 +681,27 @@
               "fuelType",
               "bodyType"
             ]
+          },
+          "coverPhoto": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "url": {
+                "type": "string",
+                "description": "Public URL of the image"
+              }
+            },
+            "required": [
+              "id",
+              "url"
+            ],
+            "description": "The Auction's first photo, its Cover Photo"
           }
         },
         "required": [
@@ -625,7 +717,8 @@
           "endsAt",
           "timeLeft",
           "createdAt",
-          "vehicle"
+          "vehicle",
+          "coverPhoto"
         ]
       },
       "Location": {
@@ -762,6 +855,13 @@
           "location": {
             "$ref": "#/components/schemas/Location"
           },
+          "photos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Photo"
+            },
+            "description": "In display order; the first is the Cover Photo"
+          },
           "startingBid": {
             "type": "integer",
             "exclusiveMinimum": 0,
@@ -861,6 +961,7 @@
           "status",
           "vehicle",
           "location",
+          "photos",
           "startingBid",
           "buyNowPrice",
           "currentBid",
@@ -965,6 +1066,23 @@
           "PAINT_DAMAGE",
           "INTERIOR_DAMAGE",
           "TYRES_WORN"
+        ]
+      },
+      "Photo": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "url": {
+            "type": "string",
+            "description": "Public URL of the image"
+          }
+        },
+        "required": [
+          "id",
+          "url"
         ]
       },
       "PublicUser": {
@@ -1079,6 +1197,16 @@
           "location": {
             "$ref": "#/components/schemas/Location"
           },
+          "photoIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "minItems": 1,
+            "maxItems": 20,
+            "description": "Ids from POST /photo-uploads, in display order; the first is the Cover Photo. 1 to 20."
+          },
           "startingBid": {
             "type": "integer",
             "exclusiveMinimum": 0,
@@ -1114,6 +1242,7 @@
           "title",
           "vehicle",
           "location",
+          "photoIds",
           "startingBid",
           "endsAt"
         ]
@@ -1252,6 +1381,13 @@
               "location": {
                 "$ref": "#/components/schemas/Location"
               },
+              "photos": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Photo"
+                },
+                "description": "In display order; the first is the Cover Photo"
+              },
               "startingBid": {
                 "type": "integer",
                 "exclusiveMinimum": 0,
@@ -1351,6 +1487,7 @@
               "status",
               "vehicle",
               "location",
+              "photos",
               "startingBid",
               "buyNowPrice",
               "currentBid",
@@ -2497,6 +2634,82 @@
         }
       }
     },
+    "/api/v1/photo-uploads": {
+      "post": {
+        "operationId": "createPhotoUpload",
+        "tags": [
+          "Photos"
+        ],
+        "summary": "Get a presigned URL to upload one photo",
+        "description": "The browser resizes the photo, asks for an upload with its type and exact size, then PUTs the bytes straight to storage at `uploadUrl` (the API never handles them). Pass the returned `id` in `photoIds` when creating the Auction, within 24 hours; uploads never used are removed.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePhotoUploadRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Upload URL issued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoUpload"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: unsupported type or too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "EMAIL_NOT_VERIFIED: only Verified Users can do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auctions": {
       "get": {
         "operationId": "browseAuctions",
@@ -2737,7 +2950,7 @@
           "Auctions"
         ],
         "summary": "Create an Auction for one Vehicle",
-        "description": "Only Verified Users can sell. With no `startsAt` the Auction is Active at once; a future `startsAt` makes it Scheduled. Timing problems (start in the past, end not after start, duration outside the limits, year in the future) are VALIDATION_FAILED with details naming the field. The Seller's Plan limits how many of their Auctions can be Scheduled or Active at once (Free 1, Standard 5, Premium unlimited): PLAN_LIMIT_REACHED.",
+        "description": "Only Verified Users can sell. With no `startsAt` the Auction is Active at once; a future `startsAt` makes it Scheduled. Timing problems (start in the past, end not after start, duration outside the limits, year in the future) are VALIDATION_FAILED with details naming the field, as are photos that are not the Seller's own finished, unused uploads from the last 24 hours (`photoIds.<index>`). The Seller's Plan limits how many of their Auctions can be Scheduled or Active at once (Free 1, Standard 5, Premium unlimited): PLAN_LIMIT_REACHED.",
         "security": [
           {
             "bearerAuth": []
