@@ -994,6 +994,74 @@
           "auctionLimit",
           "auctionsInUse"
         ]
+      },
+      "AiFeatures": {
+        "type": "object",
+        "properties": {
+          "features": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "feature": {
+                  "$ref": "#/components/schemas/AiFeature"
+                },
+                "available": {
+                  "type": "boolean",
+                  "description": "False when the feature flag is off or AI is unavailable; hide the feature then"
+                }
+              },
+              "required": [
+                "feature",
+                "available"
+              ]
+            }
+          }
+        },
+        "required": [
+          "features"
+        ]
+      },
+      "AiFeature": {
+        "type": "string",
+        "enum": [
+          "LISTING_ASSISTANT",
+          "NATURAL_LANGUAGE_SEARCH",
+          "PRICE_GUIDANCE",
+          "ASK_ABOUT_CAR"
+        ]
+      },
+      "MyAiUsage": {
+        "type": "object",
+        "properties": {
+          "plan": {
+            "$ref": "#/components/schemas/Plan"
+          },
+          "dailyLimit": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "usedToday": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "remainingToday": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "resetsAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the daily quota resets (next midnight UTC, which is Ghana time)"
+          }
+        },
+        "required": [
+          "plan",
+          "dailyLimit",
+          "usedToday",
+          "remainingToday",
+          "resetsAt"
+        ]
       }
     },
     "parameters": {}
@@ -1845,6 +1913,65 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MyPlan"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ai/features": {
+      "get": {
+        "operationId": "getAiFeatures",
+        "tags": [
+          "AI"
+        ],
+        "summary": "Which AI features are available",
+        "description": "Public. A feature is available when its feature flag is on and the AI service is configured and responding. When it is not, hide the feature: every core flow works without AI.",
+        "responses": {
+          "200": {
+            "description": "Each AI feature and whether it is available",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiFeatures"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/ai-usage": {
+      "get": {
+        "operationId": "getMyAiUsage",
+        "tags": [
+          "AI"
+        ],
+        "summary": "Get your AI quota for today",
+        "description": "Every AI request counts against one daily quota that scales with your Plan; requests that fail because AI is unavailable do not count. It resets at midnight UTC (Ghana time).",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Your AI quota",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyAiUsage"
                 }
               }
             }

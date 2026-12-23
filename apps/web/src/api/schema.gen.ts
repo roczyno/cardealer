@@ -303,6 +303,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ai/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Which AI features are available
+         * @description Public. A feature is available when its feature flag is on and the AI service is configured and responding. When it is not, hide the feature: every core flow works without AI.
+         */
+        get: operations["getAiFeatures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/ai-usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get your AI quota for today
+         * @description Every AI request counts against one daily quota that scales with your Plan; requests that fail because AI is unavailable do not count. It resets at midnight UTC (Ghana time).
+         */
+        get: operations["getMyAiUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -642,6 +682,26 @@ export interface components {
             auctionLimit: number | null;
             /** @description The user's Scheduled and Active Auctions */
             auctionsInUse: number;
+        };
+        AiFeatures: {
+            features: {
+                feature: components["schemas"]["AiFeature"];
+                /** @description False when the feature flag is off or AI is unavailable; hide the feature then */
+                available: boolean;
+            }[];
+        };
+        /** @enum {string} */
+        AiFeature: "LISTING_ASSISTANT" | "NATURAL_LANGUAGE_SEARCH" | "PRICE_GUIDANCE" | "ASK_ABOUT_CAR";
+        MyAiUsage: {
+            plan: components["schemas"]["Plan"];
+            dailyLimit: number;
+            usedToday: number;
+            remainingToday: number;
+            /**
+             * Format: date-time
+             * @description When the daily quota resets (next midnight UTC, which is Ghana time)
+             */
+            resetsAt: string;
         };
     };
     responses: never;
@@ -1283,6 +1343,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MyPlan"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getAiFeatures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Each AI feature and whether it is available */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiFeatures"];
+                };
+            };
+        };
+    };
+    getMyAiUsage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Your AI quota */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyAiUsage"];
                 };
             };
             /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
