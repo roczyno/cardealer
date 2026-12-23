@@ -2,8 +2,11 @@ import { createBrowserRouter } from "react-router";
 import { GuestOnly, RequireAuth } from "@/auth/route-guards";
 import { RootLayout } from "@/components/layout/root-layout";
 import { AccountPage } from "@/pages/account-page";
+import { AskSellerPage } from "@/pages/ask-seller-page";
 import { AuctionPage } from "@/pages/auction-page";
 import { CheckInboxPage } from "@/pages/check-inbox-page";
+import { ConversationPage } from "@/pages/conversation-page";
+import { ConversationsPage } from "@/pages/conversations-page";
 import { ForgotPasswordPage } from "@/pages/forgot-password-page";
 import { HomePage } from "@/pages/home-page";
 import { LoginPage } from "@/pages/login-page";
@@ -36,6 +39,11 @@ export const router = createBrowserRouter([
           { path: "account", element: <AccountPage /> },
           { path: "sales", element: <SalesPage /> },
           { path: "sales/:id", element: <SalePage /> },
+          { path: "conversations", element: <ConversationsPage /> },
+          // `?draft=` pre-fills the message box.
+          { path: "conversations/:id", element: <ConversationPage /> },
+          // "Ask the Seller": opens or reuses the Conversation, then shows it (`?draft=` is passed on).
+          { path: "auctions/:id/ask", element: <AskSellerPage /> },
         ],
       },
       { path: "signup/check-inbox", element: <CheckInboxPage /> },

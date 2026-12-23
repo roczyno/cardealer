@@ -6,12 +6,13 @@ import {
   type SaleParty,
 } from "@cardealer/contracts";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { CarFront, CircleCheck, Circle, LoaderCircle, Phone } from "lucide-react";
+import { CarFront, CircleCheck, Circle, LoaderCircle, MessageCircle, Phone } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link, useParams } from "react-router";
 import { describeError } from "@/api/auth";
 import { ApiError } from "@/api/client";
+import { useInbox } from "@/api/conversations";
 import { useConfirmSale, useMarkSaleFellThrough, useSale } from "@/api/sales";
 import { AccountSection } from "@/components/account/account-section";
 import { counterpartOf, SaleStatusBadge, selfOf } from "@/components/sales/sale-status";
@@ -54,25 +55,46 @@ function SaleHeader({ sale }: { sale: Sale }) {
   );
 }
 
+/** A link to the Conversation between the two parties (opened with the Sale), once it exists. */
+function MessageLink({ sale }: { sale: Sale }) {
+  const counterpart = counterpartOf(sale);
+  const inbox = useInbox(sale.auction.id);
+  const conversation = inbox.data?.groups
+    .flatMap((group) => group.conversations)
+    .find((candidate) => candidate.otherParty.id === counterpart.id);
+  if (!conversation) return null;
+  return (
+    <Button variant="outline" className="justify-self-start" asChild>
+      <Link to={`/conversations/${conversation.id}`}>
+        <MessageCircle aria-hidden />
+        Message {counterpart.displayName}
+      </Link>
+    </Button>
+  );
+}
+
 function Contact({ sale }: { sale: Sale }) {
   const counterpart = counterpartOf(sale);
   const who = sale.role === "SELLER" ? "The Winner" : "The Seller";
   return (
-    <dl className="grid gap-3 text-sm sm:grid-cols-[8rem_1fr]">
-      <dt className="text-muted-foreground">{who}</dt>
-      <dd className="font-medium">{counterpart.name}</dd>
-      <dt className="text-muted-foreground">Phone</dt>
-      <dd>
-        {counterpart.phone ? (
-          <a href={`tel:${counterpart.phone}`} className="inline-flex items-center gap-2 font-medium underline underline-offset-4">
-            <Phone className="size-4" aria-hidden />
-            {counterpart.phone}
-          </a>
-        ) : (
-          <span className="text-muted-foreground">Hasn't added a phone number</span>
-        )}
-      </dd>
-    </dl>
+    <>
+      <dl className="grid gap-3 text-sm sm:grid-cols-[8rem_1fr]">
+        <dt className="text-muted-foreground">{who}</dt>
+        <dd className="font-medium">{counterpart.name}</dd>
+        <dt className="text-muted-foreground">Phone</dt>
+        <dd>
+          {counterpart.phone ? (
+            <a href={`tel:${counterpart.phone}`} className="inline-flex items-center gap-2 font-medium underline underline-offset-4">
+              <Phone className="size-4" aria-hidden />
+              {counterpart.phone}
+            </a>
+          ) : (
+            <span className="text-muted-foreground">Hasn't added a phone number</span>
+          )}
+        </dd>
+      </dl>
+      <MessageLink sale={sale} />
+    </>
   );
 }
 

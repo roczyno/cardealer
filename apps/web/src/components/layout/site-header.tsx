@@ -1,7 +1,8 @@
-import { Handshake, Menu, UserRound, X } from "lucide-react";
+import { Handshake, Menu, MessageCircle, UserRound, X } from "lucide-react";
 import { useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router";
 import { useLogout } from "@/api/auth";
+import { useUnreadMessageCount } from "@/api/conversations";
 import { useSession } from "@/auth/session";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -17,6 +18,27 @@ const navLinkClass = ({ isActive }: { isActive: boolean }) =>
     "rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground",
     isActive && "text-brand-ink",
   );
+
+/** "Messages", with the number of unread messages. */
+function MessagesLink({ mobile }: { mobile: boolean }) {
+  const unread = useUnreadMessageCount().data ?? 0;
+  return (
+    <Button variant={mobile ? "outline" : "ghost"} asChild>
+      <NavLink to="/conversations" aria-label={unread > 0 ? `Messages, ${unread} unread` : "Messages"}>
+        <MessageCircle aria-hidden />
+        Messages
+        {unread > 0 && (
+          <span
+            className="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1.5 text-xs font-semibold text-accent-foreground"
+            aria-hidden
+          >
+            {unread > 99 ? "99+" : unread}
+          </span>
+        )}
+      </NavLink>
+    </Button>
+  );
+}
 
 /** Log in / sign up for visitors; the account link and log out for signed-in users. Nothing while restoring. */
 function SessionActions({ mobile = false }: { mobile?: boolean }) {
@@ -38,6 +60,7 @@ function SessionActions({ mobile = false }: { mobile?: boolean }) {
   }
   return (
     <>
+      <MessagesLink mobile={mobile} />
       <Button variant={mobile ? "outline" : "ghost"} asChild>
         <NavLink to="/sales">
           <Handshake aria-hidden />

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { AuctionCloseReasonSchema, AuctionOutcomeSchema, PesewasSchema } from "./auctions.ts";
 import { BidSchema } from "./bids.ts";
+import { MessageSchema, type Message } from "./conversations.ts";
 
 // Real-time updates (spec 2.5, ADR-0003) over Socket.IO. Clients only receive events: every change
 // goes through REST. A client joins rooms with the `join` message and gets every event sent to them,
@@ -15,6 +16,8 @@ export const REALTIME_PATH = "/api/v1/socket.io";
  */
 export const RealtimeRoom = {
   auction: (auctionId: string) => `auction:${auctionId}`,
+  /** Private: only the Conversation's two participants may join. */
+  conversation: (conversationId: string) => `conversation:${conversationId}`,
 } as const;
 
 /** What a socket may send. Both take `{ room }` and answer through the acknowledgement callback. */
@@ -94,4 +97,28 @@ export interface AuctionRoomEvents {
   BID_PLACED: (message: BidPlacedMessage) => void;
   AUCTION_STARTED: (message: AuctionStartedMessage) => void;
   AUCTION_CLOSED: (message: AuctionClosedMessage) => void;
+}
+
+/** Event names sent to Conversation rooms. */
+export const ConversationRealtimeEvent = {
+  MessageSent: "MESSAGE_SENT",
+  ConversationRead: "CONVERSATION_READ",
+} as const;
+
+/** A message was posted (by a participant, or a SYSTEM message). Same shape as the REST `Message`. */
+export const MessageSentMessageSchema = MessageSchema;
+export type MessageSentMessage = Message;
+
+/** A participant marked the Conversation read (read receipts). */
+export const ConversationReadMessageSchema = z.object({
+  conversationId: z.uuid(),
+  userId: z.uuid(),
+  lastReadAt: z.iso.datetime(),
+});
+export type ConversationReadMessage = z.infer<typeof ConversationReadMessageSchema>;
+
+/** Every event a Conversation room receives, by name. */
+export interface ConversationRoomEvents {
+  MESSAGE_SENT: (message: MessageSentMessage) => void;
+  CONVERSATION_READ: (message: ConversationReadMessage) => void;
 }
