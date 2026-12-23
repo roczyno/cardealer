@@ -82,7 +82,11 @@ export function watchlistService(deps: Dependencies) {
       if (auction.sellerId === userId) {
         throw new AppError(403, WatchlistErrorCode.SellerCannotWatch, "You can't watch your own Auction.");
       }
-      if (auctionStatusAt(auction, clock.now()) === "CLOSED") {
+      const status = auctionStatusAt(auction, clock.now());
+      if (status === "REMOVED") {
+        throw new AppError(409, AuctionErrorCode.Removed, "CarDealer removed this Auction, so it can't be watched.");
+      }
+      if (status === "CLOSED") {
         throw new AppError(409, WatchlistErrorCode.Closed, "This Auction has closed.");
       }
       await add(auction.id, userId);
@@ -107,8 +111,8 @@ export function watchlistService(deps: Dependencies) {
           SELECT w.auction_id AS "auctionId", w.created_at AS "watchedAt"
           FROM watchlist_entries w JOIN auctions a ON a.id = w.auction_id
           WHERE w.user_id = ${userId}::uuid
-          ORDER BY (a.status = 'CLOSED' OR a.ends_at <= ${now}) ASC,
-                   CASE WHEN a.status = 'CLOSED' OR a.ends_at <= ${now} THEN NULL ELSE a.ends_at END ASC,
+          ORDER BY (a.status IN ('CLOSED', 'REMOVED') OR a.ends_at <= ${now}) ASC,
+                   CASE WHEN a.status IN ('CLOSED', 'REMOVED') OR a.ends_at <= ${now} THEN NULL ELSE a.ends_at END ASC,
                    a.ends_at DESC, a.id
           LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`,
       ]);

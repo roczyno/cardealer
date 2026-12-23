@@ -8,6 +8,7 @@ import {
   Handshake,
   LoaderCircle,
   MessageCircle,
+  ShieldAlert,
   Star,
   Trophy,
   type LucideIcon,
@@ -29,6 +30,8 @@ const icons: Record<NotificationType, LucideIcon> = {
   NEW_MESSAGE: MessageCircle,
   SALE_UPDATE: Handshake,
   RATING_RECEIVED: Star,
+  AUCTION_REMOVED: ShieldAlert,
+  BIDS_VOIDED: ShieldAlert,
   PLAN_EXPIRING: CalendarClock,
   PLAN_LAPSED: CalendarX,
 };

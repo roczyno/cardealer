@@ -80,16 +80,21 @@ export function conversationService(deps: Dependencies) {
 
   /**
    * "Ask the Seller": opens `userId`'s Conversation with the Seller of the Auction, or finds the one
-   * they already have (one per Auction per user). 404 for an unknown Auction, 403 for its own Seller.
+   * they already have (one per Auction per user). 404 for an unknown Auction, 403 for its own Seller,
+   * 409 AUCTION_REMOVED for a Removed one, 409 PARTICIPANT_DELETED when the Seller deleted their account.
    */
   async function start(auctionId: string, userId: string): Promise<{ conversation: Conversation; created: boolean }> {
     const auction = await db.auction.findUnique({
       where: { id: auctionId },
-      select: { sellerId: true, seller: { select: { deletedAt: true } } },
+      select: { sellerId: true, status: true, seller: { select: { deletedAt: true } } },
     });
     if (!auction) throw new AppError(404, AuctionErrorCode.NotFound, "There is no such Auction.");
     if (auction.sellerId === userId) {
       throw new AppError(403, ConversationErrorCode.OwnAuction, "You can't start a Conversation about your own Auction.");
+    }
+    // Removed Auctions take no new questions; Conversations already started carry on.
+    if (auction.status === "REMOVED") {
+      throw new AppError(409, AuctionErrorCode.Removed, "CarDealer removed this Auction, so the Seller can't be asked about it.");
     }
     if (auction.seller.deletedAt) throw participantDeleted();
     const { row, created } = await openBetween(auctionId, auction.sellerId, userId);

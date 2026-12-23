@@ -5,6 +5,7 @@ const STYLES: Record<AuctionStatus, { label: string; className: string }> = {
   SCHEDULED: { label: "Starting soon", className: "bg-secondary text-secondary-foreground" },
   ACTIVE: { label: "Open for bids", className: "bg-primary/15 text-brand-ink" },
   CLOSED: { label: "Ended", className: "bg-muted text-muted-foreground" },
+  REMOVED: { label: "Removed", className: "bg-destructive/10 text-destructive" },
 };
 
 /** The Auction's status as a small pill. */

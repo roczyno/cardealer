@@ -71,6 +71,7 @@ describe("creating an Auction", () => {
       closedAt: null,
       closeReason: null,
       outcome: null,
+      removal: null,
       timeLeft: DAY,
       serverTime: "2026-01-01T09:00:00.000Z",
       createdAt: "2026-01-01T09:00:00.000Z",

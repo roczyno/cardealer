@@ -4,6 +4,7 @@ import type { Transaction } from "../../db/client.ts";
 import { AppError } from "../../http/errors.ts";
 import { verifyPassword } from "../auth/password.ts";
 import { sessionService } from "../auth/sessions.ts";
+import { OPEN_STATUSES } from "../auctions/auction-status.ts";
 
 /** Deleted accounts get an address at a reserved domain (RFC 2606): unique, never deliverable. */
 export const DELETED_EMAIL_DOMAIN = "deleted.invalid";
@@ -12,16 +13,16 @@ export const deletedEmail = (userId: string) => `deleted-${userId}@${DELETED_EMA
 const passwordIncorrect = () => new AppError(400, AccountErrorCode.PasswordIncorrect, "Your password is incorrect.");
 
 /**
- * What must be settled before `userId` can leave: Auctions they sell that are not Closed (they can close
- * one before its first Bid, or wait for its end), Auctions not Closed where they hold the Current Bid
- * (a Bid is binding), and Pending Sales they are a party to (including a Closed Auction whose Sale the
+ * What must be settled before `userId` can leave: Scheduled or Active Auctions they sell (they can close
+ * one before its first Bid, or wait for its end), Scheduled or Active Auctions where they hold the
+ * Current Bid (a Bid is binding; Removed Auctions count for neither), and Pending Sales they are a party to (including a Closed Auction whose Sale the
  * after-close job has yet to open). Oldest first.
  */
 async function openCommitments(tx: Transaction, userId: string): Promise<AccountDeletionBlocker[]> {
   const auctionSelect = { id: true, title: true } as const;
   const [selling, leading, unopenedSales, pendingSales] = await Promise.all([
-    tx.auction.findMany({ where: { sellerId: userId, status: { not: "CLOSED" } }, select: auctionSelect, orderBy: { createdAt: "asc" } }),
-    tx.auction.findMany({ where: { highBidderId: userId, status: { not: "CLOSED" } }, select: auctionSelect, orderBy: { createdAt: "asc" } }),
+    tx.auction.findMany({ where: { sellerId: userId, status: { in: [...OPEN_STATUSES] } }, select: auctionSelect, orderBy: { createdAt: "asc" } }),
+    tx.auction.findMany({ where: { highBidderId: userId, status: { in: [...OPEN_STATUSES] } }, select: auctionSelect, orderBy: { createdAt: "asc" } }),
     tx.auction.findMany({
       where: { status: "CLOSED", winnerId: { not: null }, sale: null, OR: [{ sellerId: userId }, { winnerId: userId }] },
       select: auctionSelect,
@@ -63,7 +64,8 @@ export function accountDeletion(deps: Dependencies) {
       }
       const now = clock.now();
       await db.$transaction(async (tx) => {
-        // Serialises concurrent deletions of the same account.
+        // Serialises with a concurrent deletion, and with Bids and new Auctions (they take a share lock in
+        // `lockUnlessSuspended` and are refused once this commits), so none slips in after the check.
         await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
         const blockers = await openCommitments(tx, userId);
         if (blockers.length > 0) {

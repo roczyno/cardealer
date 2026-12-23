@@ -9,6 +9,7 @@ import { AskAboutThisCar } from "@/components/auctions/ask-about-this-car";
 import { AuctionStatusBadge } from "@/components/auctions/auction-status-badge";
 import { BidPanel } from "@/components/auctions/bid-panel";
 import { PhotoGallery } from "@/components/auctions/photo-gallery";
+import { ReportAuction } from "@/components/moderation/report-auction";
 import { WatchButton } from "@/components/auctions/watch-button";
 import { Alert } from "@/components/ui/alert";
 import { cn } from "@/lib/utils";
@@ -80,6 +81,12 @@ export function AuctionPage() {
           {data.status === "SCHEDULED" ? "Your Auction is scheduled. Bidding opens at its start time." : "Your Auction is live. Share it with buyers!"}
         </Alert>
       )}
+      {data.removal && (
+        <Alert variant="destructive">
+          <p className="font-semibold">CarDealer removed this Auction.</p>
+          <p>{data.removal.reason}</p>
+        </Alert>
+      )}
       <header className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <AuctionStatusBadge status={data.status} />
@@ -129,8 +136,9 @@ export function AuctionPage() {
           <div className="order-2">
             <BidPanel auction={data} clockOffset={data.clockOffset} bids={bids.data?.items} />
           </div>
-          <div className="order-7">
+          <div className="order-7 grid gap-2">
             <SellerCard auction={data} />
+            <ReportAuction auction={data} />
           </div>
           <div className="order-8">
             <BidHistory bids={bids.data?.items} />

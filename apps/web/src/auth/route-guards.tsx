@@ -1,3 +1,4 @@
+import type * as React from "react";
 import { LoaderCircle } from "lucide-react";
 import { Navigate, Outlet, useLocation, useSearchParams } from "react-router";
 import { useSession } from "./session";
@@ -39,5 +40,17 @@ export function GuestOnly() {
   const session = useSession();
   const [searchParams] = useSearchParams();
   if (session.status === "signed-in") return <Navigate to={safeReturnPath(searchParams.get("returnTo"))} replace />;
+  return <Outlet />;
+}
+
+/** Layout route for the admin screens: visitors log in first; signed-in users who aren't Admins get Not found. */
+export function RequireAdmin({ forbidden }: { forbidden: React.ReactNode }) {
+  const session = useSession();
+  const location = useLocation();
+  if (session.status === "loading") return <SessionLoading />;
+  if (session.status === "signed-out") {
+    return <Navigate to={loginPath(`${location.pathname}${location.search}${location.hash}`)} replace />;
+  }
+  if (session.user.role !== "ADMIN") return <>{forbidden}</>;
   return <Outlet />;
 }

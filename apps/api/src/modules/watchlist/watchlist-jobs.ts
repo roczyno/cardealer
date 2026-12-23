@@ -35,7 +35,7 @@ export function watchlistNotifier(deps: Dependencies) {
         SELECT w.user_id AS "userId", w.auction_id AS "auctionId", a.title
         FROM watchlist_entries w JOIN auctions a ON a.id = w.auction_id
         WHERE w.ending_notified_at IS NULL
-          AND a.status <> 'CLOSED' AND a.ends_at > ${now}
+          AND a.status IN ('SCHEDULED', 'ACTIVE') AND a.ends_at > ${now}
           AND a.ends_at <= ${new Date(now.getTime() + ENDING_SOON_MS)}
           AND w.created_at <= a.ends_at - ${`${ENDING_SOON_MS} milliseconds`}::interval
         ORDER BY a.ends_at, w.auction_id, w.user_id

@@ -127,6 +127,18 @@ describe("open commitments", () => {
     await deleteAccount(app, kwame).expect(204);
   });
 
+  it("doesn't count an Auction CarDealer removed, nor the Current Bid on it", async () => {
+    const app = createTestApp();
+    const admin = await signIn(app, { role: "ADMIN", email: "admin@example.com" });
+    const { auction, seller } = await createAuction(app);
+    const kofi = await signIn(app);
+    await placeBid(app, auction, kofi, 5_000_000).expect(201);
+    await app.http.post(`/api/v1/admin/auctions/${auction.id}/remove`).set(admin.auth).send({ reason: "Stolen vehicle" }).expect(200);
+
+    await deleteAccount(app, seller).expect(204);
+    await deleteAccount(app, kofi).expect(204);
+  });
+
   it("refuses while you hold the Current Bid on an Active Auction, but not once you are outbid", async () => {
     const app = createTestApp();
     const kofi = await signIn(app);

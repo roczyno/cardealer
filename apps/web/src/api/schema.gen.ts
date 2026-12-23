@@ -1085,6 +1085,191 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auctions/{id}/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report an Auction
+         * @description Any signed-in user except the Seller, once per Auction. The Report goes to the Admins' queue. Removed Auctions can't be reported.
+         */
+        post: operations["reportAuction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The Reports queue */
+        get: operations["adminListReports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reports/{id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dismiss a Report
+         * @description The Auction stays up. Written to the audit log.
+         */
+        post: operations["adminDismissReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/auctions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Auctions for moderation (Removed included) */
+        get: operations["adminListAuctions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/auctions/{id}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove an Auction
+         * @description Only a Scheduled or Active Auction. It becomes Removed: no Winner, no Sale, hidden from every public list. Its Seller and Bidders are notified with the reason, its open Reports are resolved, and the action is written to the audit log. Closed Auctions can't be removed (their Sale is between the parties).
+         */
+        post: operations["adminRemoveAuction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search users */
+        get: operations["adminListUsers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A user's details */
+        get: operations["adminGetUser"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/{id}/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suspend a user
+         * @description In one transaction: their sessions are revoked (and their sockets disconnected) and they can't log in; their Scheduled and Active Auctions are Removed; their Bids on Active Auctions become Voided Bids, and each of those Auctions' Current Bid falls back to the highest remaining valid Bid (the end time, including any Extension, is kept). Everyone affected is notified. Written to the audit log.
+         */
+        post: operations["adminSuspendUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/{id}/unsuspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unsuspend a user
+         * @description Restores access only: removed Auctions and voided Bids stay as they are. Written to the audit log.
+         */
+        post: operations["adminUnsuspendUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/audit-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The audit log of admin actions */
+        get: operations["adminAuditLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auctions/{id}/watch": {
         parameters: {
             query?: never;
@@ -1398,7 +1583,7 @@ export interface components {
              * @description Computed at read time from the clock: Active from `startsAt`, Closed from `endsAt` or once closed early
              * @enum {string}
              */
-            status: "SCHEDULED" | "ACTIVE" | "CLOSED";
+            status: "SCHEDULED" | "ACTIVE" | "CLOSED" | "REMOVED";
             location: components["schemas"]["Location"];
             /**
              * @description Amount in pesewas (GHS 1 = 100 pesewas)
@@ -1466,7 +1651,7 @@ export interface components {
         /** @enum {string} */
         BodyType: "SEDAN" | "HATCHBACK" | "SUV" | "PICKUP" | "VAN" | "MINIBUS" | "COUPE" | "CONVERTIBLE" | "WAGON" | "TRUCK";
         /** @enum {string} */
-        AuctionStatus: "SCHEDULED" | "ACTIVE" | "CLOSED";
+        ListedAuctionStatus: "SCHEDULED" | "ACTIVE" | "CLOSED";
         /**
          * @default ENDING_SOONEST
          * @enum {string}
@@ -1490,7 +1675,7 @@ export interface components {
              * @description Computed at read time from the clock: Active from `startsAt`, Closed from `endsAt` or once closed early
              * @enum {string}
              */
-            status: "SCHEDULED" | "ACTIVE" | "CLOSED";
+            status: "SCHEDULED" | "ACTIVE" | "CLOSED" | "REMOVED";
             vehicle: components["schemas"]["Vehicle"];
             location: components["schemas"]["Location"];
             /** @description In display order; the first is the Cover Photo */
@@ -1539,6 +1724,13 @@ export interface components {
              * @enum {string|null}
              */
             outcome: "WINNER" | "UNSOLD" | null;
+            /** @description Set when the Auction is Removed */
+            removal: {
+                /** Format: date-time */
+                removedAt: string;
+                /** @description Why CarDealer removed it, as its Seller and Bidders were told */
+                reason: string;
+            } | null;
             /**
              * @description Milliseconds until `endsAt` at `serverTime`; 0 once Closed
              * @example 86400000
@@ -1703,7 +1895,7 @@ export interface components {
                  * @description Computed at read time from the clock: Active from `startsAt`, Closed from `endsAt` or once closed early
                  * @enum {string}
                  */
-                status: "SCHEDULED" | "ACTIVE" | "CLOSED";
+                status: "SCHEDULED" | "ACTIVE" | "CLOSED" | "REMOVED";
                 vehicle: components["schemas"]["Vehicle"];
                 location: components["schemas"]["Location"];
                 /** @description In display order; the first is the Cover Photo */
@@ -1752,6 +1944,13 @@ export interface components {
                  * @enum {string|null}
                  */
                 outcome: "WINNER" | "UNSOLD" | null;
+                /** @description Set when the Auction is Removed */
+                removal: {
+                    /** Format: date-time */
+                    removedAt: string;
+                    /** @description Why CarDealer removed it, as its Seller and Bidders were told */
+                    reason: string;
+                } | null;
                 /**
                  * @description Milliseconds until `endsAt` at `serverTime`; 0 once Closed
                  * @example 86400000
@@ -1823,7 +2022,7 @@ export interface components {
              * @description Computed at read time from the clock: Active from `startsAt`, Closed from `endsAt` or once closed early
              * @enum {string}
              */
-            status: "SCHEDULED" | "ACTIVE" | "CLOSED";
+            status: "SCHEDULED" | "ACTIVE" | "CLOSED" | "REMOVED";
             location: components["schemas"]["Location"];
             /**
              * @description Amount in pesewas (GHS 1 = 100 pesewas)
@@ -1911,7 +2110,7 @@ export interface components {
             standing: components["schemas"]["BidStanding"];
         };
         /** @enum {string} */
-        BidStanding: "WINNING" | "OUTBID" | "WON" | "LOST";
+        BidStanding: "WINNING" | "OUTBID" | "WON" | "LOST" | "REMOVED";
         PlanCatalogue: {
             /** @description Free, Standard, Premium, in that order */
             plans: components["schemas"]["PlanOffer"][];
@@ -2354,10 +2553,10 @@ export interface components {
             updatedAt: string;
         };
         /**
-         * @description OUTBID: you were outbid. WATCHED_AUCTION_ENDING / WATCHED_AUCTION_CLOSED: an Auction on your Watchlist ends in 1 hour / closed. AUCTION_WON: you won. AUCTION_ENDED: your Auction sold, or went Unsold. NEW_MESSAGE: a new message. SALE_UPDATE: a Sale changed state or needs your action. RATING_RECEIVED: someone rated you. PLAN_EXPIRING: your paid Plan ends in 3 days. PLAN_LAPSED: your paid Plan ended (you are back on Free).
+         * @description OUTBID: you were outbid. WATCHED_AUCTION_ENDING / WATCHED_AUCTION_CLOSED: an Auction on your Watchlist ends in 1 hour / closed. AUCTION_WON: you won. AUCTION_ENDED: your Auction sold, or went Unsold. NEW_MESSAGE: a new message. SALE_UPDATE: a Sale changed state or needs your action. RATING_RECEIVED: someone rated you. AUCTION_REMOVED: CarDealer removed an Auction you sell or bid on. BIDS_VOIDED: a suspended Bidder's Bids on an Auction you sell or bid on were voided and the Current Bid changed. PLAN_EXPIRING: your paid Plan ends in 3 days. PLAN_LAPSED: your paid Plan ended (you are back on Free).
          * @enum {string}
          */
-        NotificationType: "OUTBID" | "WATCHED_AUCTION_ENDING" | "WATCHED_AUCTION_CLOSED" | "AUCTION_WON" | "AUCTION_ENDED" | "NEW_MESSAGE" | "SALE_UPDATE" | "RATING_RECEIVED" | "PLAN_EXPIRING" | "PLAN_LAPSED";
+        NotificationType: "OUTBID" | "WATCHED_AUCTION_ENDING" | "WATCHED_AUCTION_CLOSED" | "AUCTION_WON" | "AUCTION_ENDED" | "NEW_MESSAGE" | "SALE_UPDATE" | "RATING_RECEIVED" | "AUCTION_REMOVED" | "BIDS_VOIDED" | "PLAN_EXPIRING" | "PLAN_LAPSED";
         NotificationUnreadCount: {
             unreadCount: number;
         };
@@ -2463,7 +2662,7 @@ export interface components {
             bodyType?: components["schemas"]["BodyType"][];
             region?: components["schemas"]["GhanaRegion"][];
             /** @description Status at the time of the request. Omit for every status. */
-            status?: components["schemas"]["AuctionStatus"][];
+            status?: components["schemas"]["ListedAuctionStatus"][];
             /**
              * Format: date-time
              * @description End time from (inclusive), e.g. auctions ending tomorrow
@@ -2596,6 +2795,189 @@ export interface components {
             /** @example Has the timing belt been replaced? */
             question: string;
         };
+        Report: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            auctionId: string;
+            category: components["schemas"]["ReportCategory"];
+            details: string;
+            status: components["schemas"]["ReportStatus"];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /**
+         * @description Why the Auction is being reported
+         * @enum {string}
+         */
+        ReportCategory: "FRAUD_OR_SCAM" | "MISLEADING_DESCRIPTION" | "STOLEN_OR_PROHIBITED_VEHICLE" | "DUPLICATE_LISTING" | "OFFENSIVE_CONTENT" | "OTHER";
+        /** @enum {string} */
+        ReportStatus: "OPEN" | "DISMISSED" | "AUCTION_REMOVED";
+        CreateReportRequest: {
+            category: components["schemas"]["ReportCategory"];
+            details: string;
+        };
+        AdminReportPage: {
+            /** @description OPEN: oldest first. Resolved: most recently resolved first. */
+            items: components["schemas"]["AdminReport"][];
+            page: number;
+            pageSize: number;
+            total: number;
+            totalPages: number;
+        };
+        AdminReport: {
+            /** Format: uuid */
+            id: string;
+            category: components["schemas"]["ReportCategory"];
+            details: string;
+            status: components["schemas"]["ReportStatus"];
+            reporter: components["schemas"]["AdminUserRef"];
+            auction: components["schemas"]["AdminAuction"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            resolvedAt: string | null;
+            resolvedBy: components["schemas"]["AdminUserRef"] & (Record<string, never> | null);
+            /** @description The Admin's note when dismissing, or the removal reason */
+            resolutionNote: string | null;
+        };
+        AdminUserRef: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            email: string;
+        };
+        AdminAuction: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            status: components["schemas"]["AuctionStatus"];
+            seller: components["schemas"]["AdminUserRef"];
+            /**
+             * @description Amount in pesewas (GHS 1 = 100 pesewas)
+             * @example 5000000
+             */
+            startingBid: number;
+            /**
+             * @description Amount in pesewas (GHS 1 = 100 pesewas)
+             * @example 5000000
+             */
+            currentBid: number | null;
+            bidCount: number;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            /** Format: date-time */
+            createdAt: string;
+            openReportCount: number;
+            /** Format: date-time */
+            removedAt: string | null;
+            removalReason: string | null;
+        };
+        /** @enum {string} */
+        AuctionStatus: "SCHEDULED" | "ACTIVE" | "CLOSED" | "REMOVED";
+        DismissReportRequest: {
+            /** @description Why it was dismissed (Admins only) */
+            note?: string;
+        };
+        AdminAuctionPage: {
+            /** @description Newest first */
+            items: components["schemas"]["AdminAuction"][];
+            page: number;
+            pageSize: number;
+            total: number;
+            totalPages: number;
+        };
+        RemoveAuctionRequest: {
+            /**
+             * @description Why it is removed. The Seller and every Bidder are told this.
+             * @example The photos are of a different car.
+             */
+            reason: string;
+        };
+        AdminUserPage: {
+            /** @description Newest first */
+            items: components["schemas"]["AdminUser"][];
+            page: number;
+            pageSize: number;
+            total: number;
+            totalPages: number;
+        };
+        AdminUser: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            email: string;
+            isAdmin: boolean;
+            verified: boolean;
+            /** Format: date-time */
+            suspendedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        AdminUserDetail: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            email: string;
+            isAdmin: boolean;
+            verified: boolean;
+            /** Format: date-time */
+            suspendedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            phone: string | null;
+            suspensionReason: string | null;
+            /** @description Their latest Auctions as Seller, newest first (up to 20) */
+            auctions: components["schemas"]["AdminAuction"][];
+            auctionCount: number;
+            /** @description Bids they placed, voided ones included */
+            bidCount: number;
+            voidedBidCount: number;
+            reportsMade: number;
+            /** @description Open Reports on their Auctions */
+            openReportsAgainst: number;
+        };
+        SuspendUserRequest: {
+            /**
+             * @description Why (Admins only)
+             * @example Shill bidding
+             */
+            reason: string;
+        };
+        AuditLogPage: {
+            /** @description Newest first */
+            items: components["schemas"]["AuditLogEntry"][];
+            page: number;
+            pageSize: number;
+            total: number;
+            totalPages: number;
+        };
+        AuditLogEntry: {
+            /** Format: uuid */
+            id: string;
+            action: components["schemas"]["AdminAction"];
+            admin: components["schemas"]["AdminUserRef"];
+            target: {
+                type: components["schemas"]["AuditTargetType"];
+                /** Format: uuid */
+                id: string;
+                /** @description The Auction's title or the user's email at the time */
+                label: string;
+            };
+            reason: string | null;
+            /** @description Consequences, e.g. `removedAuctionIds`, `voidedBidCount`, `recomputedAuctionIds`, `resolvedReportIds` */
+            details: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /** @enum {string} */
+        AdminAction: "REPORT_DISMISSED" | "AUCTION_REMOVED" | "USER_SUSPENDED" | "USER_UNSUSPENDED";
+        /** @enum {string} */
+        AuditTargetType: "AUCTION" | "USER" | "REPORT";
         WatchStatus: {
             /** @description Whether the Auction is on the caller's Watchlist */
             watching: boolean;
@@ -3054,6 +3436,15 @@ export interface operations {
             };
             /** @description INVALID_CREDENTIALS */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ACCOUNT_SUSPENDED: an Admin suspended the account */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3675,7 +4066,7 @@ export interface operations {
                 bodyType?: components["schemas"]["BodyType"][];
                 region?: components["schemas"]["GhanaRegion"][];
                 /** @description Status at the time of the request. Omit for every status. */
-                status?: components["schemas"]["AuctionStatus"][];
+                status?: components["schemas"]["ListedAuctionStatus"][];
                 /** @description End time from (inclusive), e.g. auctions ending tomorrow */
                 endsFrom?: string;
                 /** @description End time up to (inclusive), e.g. auctions ending this week */
@@ -5578,6 +5969,626 @@ export interface operations {
             };
             /** @description AI_FEATURE_DISABLED or AI_UNAVAILABLE: hide the feature */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    reportAuction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Auction id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CreateReportRequest"];
+            };
+        };
+        responses: {
+            /** @description Reported */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Report"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description OWN_AUCTION: the caller is the Seller */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description AUCTION_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ALREADY_REPORTED or AUCTION_REMOVED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    adminListReports: {
+        parameters: {
+            query?: {
+                /** @description OPEN (default): the queue, oldest first */
+                status?: "OPEN" | "DISMISSED" | "AUCTION_REMOVED";
+                /** @description 1-based page number */
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of Reports */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminReportPage"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN: only Admins can do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    adminDismissReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DismissReportRequest"];
+            };
+        };
+        responses: {
+            /** @description Dismissed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminReport"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN: only Admins can do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description REPORT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description REPORT_RESOLVED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    adminListAuctions: {
+        parameters: {
+            query?: {
+                /** @description Words in the title, make or model, or the Seller's email */
+                q?: string;
+                /** @description Status now (Removed included). Omit for every status. */
+                status?: "SCHEDULED" | "ACTIVE" | "CLOSED" | "REMOVED";
+                /** @description true: only Auctions with an open Report */
+                reported?: boolean;
+                /** @description 1-based page number */
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of Auctions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAuctionPage"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN: only Admins can do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    adminRemoveAuction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RemoveAuctionRequest"];
+            };
+        };
+        responses: {
+            /** @description Removed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAuction"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN: only Admins can do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description AUCTION_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description AUCTION_CLOSED or AUCTION_REMOVED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    adminListUsers: {
+        parameters: {
+            query?: {
+                /** @description Part of the email or name */
+                q?: string;
+                /** @description true: only suspended users; false: only users not suspended */
+                suspended?: boolean;
+                /** @description 1-based page number */
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of users */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserPage"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN: only Admins can do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    adminGetUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The user */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserDetail"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN: only Admins can do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description USER_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    adminSuspendUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SuspendUserRequest"];
+            };
+        };
+        responses: {
+            /** @description Suspended */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserDetail"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN: only Admins can do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description USER_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description USER_SUSPENDED or CANNOT_SUSPEND_ADMIN */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    adminUnsuspendUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unsuspended */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserDetail"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN: only Admins can do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description USER_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description USER_NOT_SUSPENDED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    adminAuditLog: {
+        parameters: {
+            query?: {
+                action?: components["schemas"]["AdminAction"];
+                /** @description Only entries about this Auction, user or Report */
+                targetId?: string;
+                /** @description 1-based page number */
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of entries */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditLogPage"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FORBIDDEN: only Admins can do this */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
