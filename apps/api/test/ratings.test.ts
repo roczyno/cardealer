@@ -18,11 +18,14 @@ const DAY = 24 * HOUR;
  */
 async function givenSale(
   app: TestApp,
-  options: { seller?: Party; winner?: Party; outcome?: "COMPLETED" | "FELL_THROUGH" | "PENDING" } = {},
+  options: { seller?: Party; winner?: Party; outcome?: "COMPLETED" | "FELL_THROUGH" | "PENDING"; title?: string } = {},
 ) {
   const seller = options.seller ? await logInAs(app, options.seller.user) : await signIn(app, { firstName: "Kwame", lastName: "Asante" });
   const winner = options.winner ? await logInAs(app, options.winner.user) : await signIn(app, { firstName: "Esi", lastName: "Owusu" });
-  const { auction } = await createAuction(app, { seller, input: { startingBid: 5_000_000, buyNowPrice: 9_000_000 } });
+  const { auction } = await createAuction(app, {
+    seller,
+    input: { startingBid: 5_000_000, buyNowPrice: 9_000_000, ...(options.title ? { title: options.title } : {}) },
+  });
   await buyNow(app, auction, winner).expect(200);
   await app.jobs.runDue();
   const [sale] = (await app.http.get("/api/v1/sales").set(winner.auth).expect(200)).body.items as Array<{ id: string }>;
@@ -252,5 +255,134 @@ describe("the Rating hook", () => {
     expect(app.logs.lines).toContainEqual(
       expect.objectContaining({ msg: "A Rating event subscriber failed", event: "RATING_GIVEN" }),
     );
+  });
+});
+
+const profileOf = async (app: TestApp, user: { id: string }) =>
+  (await app.http.get(`/api/v1/users/${user.id}/profile`).expect(200)).body;
+
+describe("Reputation on the public profile", () => {
+  it("averages the Ratings received and counts Completed out of resolved Sales, as Seller and as Winner", async () => {
+    const app = createTestApp();
+    const yaw = await signIn(app, { firstName: "Yaw", lastName: "Boateng" });
+    const soldA = await givenSale(app, { seller: yaw, title: "Sold A" });
+    const soldB = await givenSale(app, { seller: yaw, title: "Sold B" });
+    const bought = await givenSale(app, { winner: yaw, title: "Bought C" });
+    await givenSale(app, { seller: yaw, outcome: "FELL_THROUGH" });
+    await givenSale(app, { seller: yaw, outcome: "PENDING" });
+
+    await rate(app, soldA.sale, soldA.winner, { score: 5, comment: "Perfect" }, 201);
+    app.clock.advanceBy(MINUTE);
+    await rate(app, soldB.sale, soldB.winner, { score: 4, comment: "Good" }, 201);
+    app.clock.advanceBy(MINUTE);
+    await rate(app, bought.sale, bought.seller, { score: 4, comment: "Paid on time" }, 201);
+    // Yaw's own Rating of someone else is not part of his Reputation.
+    await rate(app, bought.sale, yaw, { score: 1, comment: "Car was dirty" }, 201);
+
+    const profile = await profileOf(app, yaw.user);
+
+    expect(profile.user).toEqual({ id: yaw.user.id, displayName: "Yaw B." });
+    expect(profile.reputation).toEqual({
+      averageRating: 4.33,
+      ratingCount: 3,
+      completionRate: 75,
+      completedSales: 3,
+      resolvedSales: 4,
+    });
+    expect(
+      profile.recentRatings.map((rating: Record<string, any>) => [rating.score, rating.raterRole, rating.auction.title]),
+    ).toEqual([
+      [4, "SELLER", "Bought C"],
+      [4, "WINNER", "Sold B"],
+      [5, "WINNER", "Sold A"],
+    ]);
+    expect(profile.recentRatings[0]).toEqual({
+      id: expect.any(String),
+      score: 4,
+      comment: "Paid on time",
+      rater: { id: bought.seller.user.id, displayName: "Kwame A." },
+      raterRole: "SELLER",
+      createdAt: app.clock.now().toISOString(),
+      auction: { id: bought.auction.id, title: "Bought C" },
+    });
+  });
+
+  it("is empty for a user with no resolved Sales or Ratings", async () => {
+    const app = createTestApp();
+    const ama = await signIn(app);
+    await givenSale(app, { seller: ama, outcome: "PENDING" });
+
+    const profile = await profileOf(app, ama.user);
+
+    expect(profile).toEqual({
+      user: { id: ama.user.id, displayName: "Ama M." },
+      memberSince: ama.user.createdAt.toISOString(),
+      reputation: { averageRating: null, ratingCount: 0, completionRate: null, completedSales: 0, resolvedSales: 0 },
+      recentRatings: [],
+      activeAuctions: [],
+    });
+  });
+
+  it("rounds the Completion Rate to a whole percentage", async () => {
+    const app = createTestApp();
+    const ama = await signIn(app);
+    await givenSale(app, { seller: ama });
+    await givenSale(app, { seller: ama });
+    await givenSale(app, { winner: ama, outcome: "FELL_THROUGH" });
+
+    expect((await profileOf(app, ama.user)).reputation).toMatchObject({ completionRate: 67, completedSales: 2, resolvedSales: 3 });
+  });
+
+  it("shows the latest 10 Ratings, newest first", async () => {
+    const app = createTestApp();
+    const ama = await signIn(app);
+    for (let index = 1; index <= 11; index += 1) {
+      const { sale, winner } = await givenSale(app, { seller: ama, title: `Car ${index}` });
+      await rate(app, sale, winner, { score: (index % 5) + 1, comment: `Rating ${index}` }, 201);
+      // Apart enough to stay under the per-email log-in limit (each Sale logs Ama in again).
+      app.clock.advanceBy(2 * MINUTE);
+    }
+
+    const profile = await profileOf(app, ama.user);
+
+    expect(profile.reputation.ratingCount).toBe(11);
+    expect(profile.recentRatings.map((rating: { comment: string }) => rating.comment)).toEqual(
+      [11, 10, 9, 8, 7, 6, 5, 4, 3, 2].map((index) => `Rating ${index}`),
+    );
+  });
+
+  it("lists the user's Active Auctions, but not Closed ones or anyone else's", async () => {
+    const app = createTestApp();
+    const ama = await signIn(app);
+    await givenSale(app, { seller: ama, title: "Already sold" });
+    const { auction: active } = await createAuction(app, { seller: await logInAs(app, ama.user), input: { title: "On sale now" } });
+    await createAuction(app, { input: { title: "Someone else's" } });
+
+    const profile = await profileOf(app, ama.user);
+
+    expect(profile.activeAuctions).toEqual([
+      expect.objectContaining({ id: active.id, title: "On sale now", status: "ACTIVE", coverPhoto: expect.any(Object) }),
+    ]);
+  });
+
+  it("is public, and shows nothing private", async () => {
+    const app = createTestApp();
+    const { sale, seller, winner } = await givenSale(app);
+    await rate(app, sale, winner, { score: 5, comment: "Great" }, 201);
+    await app.deps.db.user.update({ where: { id: seller.user.id }, data: { phone: "+233241234567" } });
+
+    const response = await app.http.get(`/api/v1/users/${seller.user.id}/profile`).expect(200);
+
+    expect(JSON.stringify(response.body)).not.toMatch(/@example\.com|\+233|Asante|Owusu/);
+    expect(response.body.user).toEqual({ id: seller.user.id, displayName: "Kwame A." });
+  });
+
+  it("is 404 for a user that doesn't exist", async () => {
+    const app = createTestApp();
+
+    expect((await app.http.get("/api/v1/users/0195f0c0-0000-7000-8000-000000000000/profile").expect(404)).body.code).toBe(
+      "USER_NOT_FOUND",
+    );
+    expect((await app.http.get("/api/v1/users/not-a-uuid/profile").expect(404)).body.code).toBe("USER_NOT_FOUND");
   });
 });
