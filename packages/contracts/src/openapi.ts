@@ -1,12 +1,17 @@
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from "@asteasolutions/zod-to-openapi";
 import { registerAuthPaths } from "./auth.ts";
 import { registerHealthPaths } from "./health.ts";
+import { registerSessionPaths } from "./sessions.ts";
 
 /**
  * One line per feature module. Each module registers its own paths next to its schemas.
  * Schemas with `.meta({ id })` become reusable components automatically.
  */
-const pathRegistrars: Array<(registry: OpenAPIRegistry) => void> = [registerHealthPaths, registerAuthPaths];
+const pathRegistrars: Array<(registry: OpenAPIRegistry) => void> = [
+  registerHealthPaths,
+  registerAuthPaths,
+  registerSessionPaths,
+];
 
 export function buildOpenApiDocument() {
   const registry = new OpenAPIRegistry();
