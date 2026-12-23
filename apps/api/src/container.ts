@@ -1,3 +1,5 @@
+import { NoOpAuctionEvents } from "./adapters/auction-events/no-op-auction-events.ts";
+import { NoOpAuctionScheduler } from "./adapters/auction-scheduler/no-op-auction-scheduler.ts";
 import { SystemClock } from "./adapters/clock/system-clock.ts";
 import { ConsoleEmailSender } from "./adapters/email/console-email-sender.ts";
 import { RecordingEmailOutbox } from "./adapters/email/recording-email-outbox.ts";
@@ -7,6 +9,8 @@ import { GoogleJwtVerifier } from "./adapters/google/google-jwt-verifier.ts";
 import type { Config } from "./config.ts";
 import { createDatabaseClient, type Database } from "./db/client.ts";
 import { createLogger, type Logger } from "./logger.ts";
+import type { AuctionEvents } from "./ports/auction-events.ts";
+import type { AuctionScheduler } from "./ports/auction-scheduler.ts";
 import type { Clock } from "./ports/clock.ts";
 import type { EmailSender } from "./ports/email-sender.ts";
 import type { GoogleIdTokenVerifier } from "./ports/google-id-token-verifier.ts";
@@ -23,6 +27,10 @@ export interface Dependencies {
   clock: Clock;
   /** Checks Google ID tokens; null when Google sign-in is off. */
   google: GoogleIdTokenVerifier | null;
+  /** Post-commit announcements of Bids and closes (Socket.IO in 2.5). */
+  auctionEvents: AuctionEvents;
+  /** The Auction lifecycle jobs (pg-boss in #22), told when an end time moves. */
+  auctionScheduler: AuctionScheduler;
 }
 
 /** Composition root: picks an adapter for every port. Tests pass overrides. */
@@ -36,6 +44,8 @@ export function buildContainer(config: Config, overrides: Partial<Omit<Dependenc
     email: overrides.email ?? emailSender(config, logger),
     clock,
     google: overrides.google !== undefined ? overrides.google : googleVerifier(config, clock),
+    auctionEvents: overrides.auctionEvents ?? new NoOpAuctionEvents(),
+    auctionScheduler: overrides.auctionScheduler ?? new NoOpAuctionScheduler(),
   };
 }
 

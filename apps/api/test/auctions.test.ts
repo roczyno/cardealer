@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { auctionInput, createAuction, givenBidRecorded, reachEndTime, startAuction } from "./support/auctions.ts";
+import { auctionInput, createAuction, reachEndTime, startAuction } from "./support/auctions.ts";
+import { placeBid } from "./support/bids.ts";
 import { givenSubscription } from "./support/plans.ts";
 import { logInAs, signIn } from "./support/sessions.ts";
 import { createTestApp } from "./support/test-app.ts";
@@ -52,6 +53,8 @@ describe("creating an Auction", () => {
       buyNowPrice: 9_000_000,
       currentBid: null,
       bidCount: 0,
+      minimumBid: 5_000_000,
+      buyNowAvailable: true,
       seller: { id: ama.user.id, displayName: "Ama M." },
       startsAt: "2026-01-01T09:00:00.000Z",
       endsAt: "2026-01-02T09:00:00.000Z",
@@ -355,6 +358,27 @@ describe("the Seller closing or deleting an Auction before its first Bid", () =>
     expect((await app.http.get(`/api/v1/auctions/${auction.id}`)).body).toEqual(response.body);
   });
 
+  it("announces the close after it commits, and nothing when the close is refused", async () => {
+    const app = createTestApp();
+    const { auction, seller } = await createAuction(app);
+    const kofi = await signIn(app);
+
+    await close(app, auction.id, kofi.auth).expect(403);
+    expect(app.auctionEvents.published).toEqual([]);
+    await close(app, auction.id, seller.auth).expect(200);
+
+    expect(app.auctionEvents.published).toEqual([
+      {
+        type: "AUCTION_CLOSED",
+        auctionId: auction.id,
+        closeReason: "SELLER_CLOSED",
+        winnerId: null,
+        currentBid: null,
+        closedAt: new Date("2026-01-01T09:00:00.000Z"),
+      },
+    ]);
+  });
+
   it("closes a Scheduled Auction, which then never becomes Active", async () => {
     const app = createTestApp();
     const { auction, seller } = await createAuction(app, { status: "SCHEDULED" });
@@ -387,7 +411,7 @@ describe("the Seller closing or deleting an Auction before its first Bid", () =>
     const app = createTestApp();
     const { auction, seller } = await createAuction(app);
     const kofi = await signIn(app);
-    await givenBidRecorded(app, auction, kofi.user.id, 5_000_000);
+    await placeBid(app, auction, kofi, 5_000_000).expect(201);
 
     for (const response of [await close(app, auction.id, seller.auth), await remove(app, auction.id, seller.auth)]) {
       expect(response.status).toBe(409);
