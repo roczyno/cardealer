@@ -2,6 +2,7 @@ import { Gavel, ShieldCheck, Timer } from "lucide-react";
 import { Link } from "react-router";
 import { ApiStatus } from "@/components/api-status";
 import { AuctionRail } from "@/components/auctions/auction-rail";
+import { HomeSearch } from "@/components/search/home-search";
 import { Button } from "@/components/ui/button";
 
 const highlights = [
@@ -30,6 +31,7 @@ export function HomePage() {
               <Link to="/sell">Sell your car</Link>
             </Button>
           </div>
+          <HomeSearch />
         </div>
       </section>
 
