@@ -63,10 +63,12 @@ describe("startup", () => {
       API_PORT: "0",
       DATABASE_URL: "postgresql://cardealer:cardealer@localhost:5432/cardealer",
       CORS_ORIGINS: "https://cardealer.example",
+      DISABLE_RATE_LIMITS: "true",
     });
 
     expect(await api.exited).toBe(1);
     const output = api.output();
+    expect(output).toMatch(/DISABLE_RATE_LIMITS.*cannot be used in production/);
     for (const variable of ["WEB_APP_URL", "RESEND_API_KEY", "EMAIL_FROM"]) {
       expect(output).toMatch(new RegExp(`${variable}.*is required in production`));
     }

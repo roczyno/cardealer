@@ -31,9 +31,14 @@ const ConfigSchema = z
     RESEND_API_KEY: z.string().min(1).optional(),
     /** Sender of every email, e.g. "CarDealer <no-reply@example.com>". Required in production. */
     EMAIL_FROM: z.string().min(3).optional(),
+    /** Turns rate limiting off. Only for end-to-end test servers, whose database outlives a run; refused in production. */
+    DISABLE_RATE_LIMITS: z.stringbool().default(false),
   })
   .superRefine((config, ctx) => {
     if (config.NODE_ENV === "production") {
+      if (config.DISABLE_RATE_LIMITS) {
+        ctx.addIssue({ code: "custom", path: ["DISABLE_RATE_LIMITS"], message: "cannot be used in production" });
+      }
       for (const variable of ["WEB_APP_URL", "RESEND_API_KEY", "EMAIL_FROM"] as const) {
         if (!config[variable]) ctx.addIssue({ code: "custom", path: [variable], message: "is required in production" });
       }

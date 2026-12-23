@@ -259,4 +259,10 @@ describe("rate limits", () => {
     expect(limited.status).toBe(429);
     expect((await from("198.51.100.9", 22)).status).toBe(202);
   });
+
+  it("can be switched off outside production, for end-to-end test servers", async () => {
+    const { http } = createTestApp({ env: { DISABLE_RATE_LIMITS: "true" } });
+
+    for (let attempt = 1; attempt <= 6; attempt++) expect((await resend(http, "nobody@example.com")).status).toBe(202);
+  });
 });

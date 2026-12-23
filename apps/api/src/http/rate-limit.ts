@@ -1,3 +1,4 @@
+import type { Config } from "../config.ts";
 import type { Database } from "../db/client.ts";
 import type { Clock } from "../ports/clock.ts";
 import { RateLimitedError } from "./errors.ts";
@@ -19,7 +20,8 @@ export interface RateLimiter {
  * Fixed-window counters kept in Postgres, so limits hold across restarts and instances and follow
  * the injected clock. Each hit is one atomic upsert.
  */
-export function createRateLimiter({ db, clock }: { db: Database; clock: Clock }): RateLimiter {
+export function createRateLimiter({ db, clock, config }: { db: Database; clock: Clock; config: Config }): RateLimiter {
+  if (config.DISABLE_RATE_LIMITS) return { hit: async () => {} };
   return {
     async hit(rule, subject) {
       const now = clock.now();
