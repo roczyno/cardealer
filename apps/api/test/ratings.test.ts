@@ -81,3 +81,176 @@ describe("rating a Completed Sale", () => {
     expect((await getSale(app, sale, seller)).ratings).toMatchObject({ mine: null, theirs: rating, canRate: true });
   });
 });
+
+describe("one Rating per party", () => {
+  it("lets the Seller rate the Winner too, each party seeing their own and the other's", async () => {
+    const app = createTestApp();
+    const { sale, seller, winner } = await givenSale(app);
+    await rate(app, sale, winner, { score: 5, comment: "Great seller" }, 201);
+
+    const response = await rate(app, sale, seller, { score: 3, comment: "Paid late" }, 201);
+
+    expect(response.body.ratings).toMatchObject({
+      mine: { score: 3, comment: "Paid late", raterRole: "SELLER", rater: { id: seller.user.id } },
+      theirs: { score: 5, comment: "Great seller", raterRole: "WINNER", rater: { id: winner.user.id } },
+    });
+    expect((await getSale(app, sale, winner)).ratings).toMatchObject({ mine: { score: 5 }, theirs: { score: 3 } });
+  });
+
+  it("edits the party's Rating when they rate again within 24 hours", async () => {
+    const app = createTestApp();
+    const { sale, winner } = await givenSale(app);
+    const first = await rate(app, sale, winner, { score: 2, comment: "Slow to reply" }, 201);
+
+    app.clock.advanceBy(23 * HOUR);
+    const edited = await rate(app, sale, winner, { score: 4, comment: "Slow to reply, but fair" }, 200);
+
+    expect(edited.body.ratings.mine).toEqual({
+      ...first.body.ratings.mine,
+      score: 4,
+      comment: "Slow to reply, but fair",
+    });
+    expect(edited.body.ratings.canRate).toBe(true);
+    expect(app.ratingEvents.map((event) => [event.type, event.rating.score])).toEqual([
+      ["RATING_GIVEN", 2],
+      ["RATING_EDITED", 4],
+    ]);
+  });
+
+  it("can't be edited after 24 hours", async () => {
+    const app = createTestApp();
+    const { sale, winner } = await givenSale(app);
+    await rate(app, sale, winner, { score: 2, comment: "Slow to reply" }, 201);
+
+    app.clock.advanceBy(24 * HOUR + MINUTE);
+    const response = await rate(app, sale, winner, { score: 5, comment: "Changed my mind" }, 409);
+
+    expect(response.body.code).toBe("RATING_LOCKED");
+    expect((await getSale(app, sale, winner)).ratings).toMatchObject({
+      mine: { score: 2, comment: "Slow to reply" },
+      canRate: false,
+    });
+    expect(app.ratingEvents.map((event) => event.type)).toEqual(["RATING_GIVEN"]);
+  });
+
+  it("is given only once when the same party submits twice at the same moment", async () => {
+    const app = createTestApp();
+    const { sale, winner } = await givenSale(app);
+    const { auth } = await logInAs(app, winner.user);
+
+    const statuses = await Promise.all(
+      [1, 2].map(async (score) =>
+        (await app.http.put(`/api/v1/sales/${sale.id}/rating`).set(auth).send({ score, comment: "Fine" })).status,
+      ),
+    );
+
+    expect(statuses.sort()).toEqual([200, 201]);
+    expect(app.ratingEvents.map((event) => event.type)).toEqual(["RATING_GIVEN", "RATING_EDITED"]);
+  });
+});
+
+describe("who can rate, and when", () => {
+  it("is refused until the Sale is Completed, and when it Fell Through", async () => {
+    const app = createTestApp();
+    const pending = await givenSale(app, { outcome: "PENDING" });
+    const fellThrough = await givenSale(app, { outcome: "FELL_THROUGH" });
+
+    for (const { sale, winner, seller } of [pending, fellThrough]) {
+      expect((await rate(app, sale, winner, { score: 1, comment: "Never showed" }, 409)).body.code).toBe("SALE_NOT_COMPLETED");
+      expect((await getSale(app, sale, seller)).ratings).toEqual({ mine: null, theirs: null, closesAt: null, canRate: false });
+    }
+    expect(app.ratingEvents).toEqual([]);
+  });
+
+  it("is open to the Sale's two parties only", async () => {
+    const app = createTestApp();
+    const { sale } = await givenSale(app);
+    const stranger = await signIn(app);
+
+    expect((await rate(app, sale, stranger, { score: 5, comment: "Hi" }, 404)).body.code).toBe("SALE_NOT_FOUND");
+    await app.http.put(`/api/v1/sales/not-a-uuid/rating`).set(stranger.auth).send({ score: 5, comment: "Hi" }).expect(404);
+    await app.http.put(`/api/v1/sales/${sale.id}/rating`).send({ score: 5, comment: "Hi" }).expect(401);
+  });
+
+  it("is open for 30 days after the Sale was Completed", async () => {
+    const app = createTestApp();
+    const late = await givenSale(app);
+    const inTime = await givenSale(app);
+
+    app.clock.advanceBy(30 * DAY - MINUTE);
+    await rate(app, inTime.sale, inTime.winner, { score: 5, comment: "Smooth" }, 201);
+    app.clock.advanceBy(2 * MINUTE);
+    const refused = await rate(app, late.sale, late.winner, { score: 5, comment: "Smooth" }, 409);
+
+    expect(refused.body.code).toBe("RATING_WINDOW_CLOSED");
+    expect((await getSale(app, late.sale, late.winner)).ratings).toMatchObject({ mine: null, canRate: false });
+  });
+
+  it("still lets a Rating given near the end of the 30 days be edited for its 24 hours", async () => {
+    const app = createTestApp();
+    const { sale, winner } = await givenSale(app);
+    app.clock.advanceBy(30 * DAY - HOUR);
+    await rate(app, sale, winner, { score: 3, comment: "OK" }, 201);
+
+    app.clock.advanceBy(2 * HOUR);
+    const edited = await rate(app, sale, winner, { score: 4, comment: "Good, in the end" }, 200);
+
+    expect(edited.body.ratings).toMatchObject({ mine: { score: 4 }, canRate: true });
+  });
+
+  it.each([
+    ["a score below 1", { score: 0, comment: "Bad" }],
+    ["a score above 5", { score: 6, comment: "Great" }],
+    ["a fractional score", { score: 4.5, comment: "Great" }],
+    ["no comment", { score: 4 }],
+    ["a blank comment", { score: 4, comment: "   " }],
+    ["a comment over 1000 characters", { score: 4, comment: "a".repeat(1001) }],
+    ["an unknown field", { score: 4, comment: "Fine", raterId: "someone-else" }],
+  ])("is refused with %s", async (_case, body) => {
+    const app = createTestApp();
+    const { sale, winner } = await givenSale(app);
+
+    expect((await rate(app, sale, winner, body, 400)).body.code).toBe("VALIDATION_FAILED");
+    expect((await getSale(app, sale, winner)).ratings.mine).toBeNull();
+  });
+});
+
+describe("the Rating hook", () => {
+  it("announces each new Rating once, for the party who received it", async () => {
+    const app = createTestApp();
+    const { sale, auction, seller, winner } = await givenSale(app);
+
+    await rate(app, sale, winner, { score: 5, comment: "Great seller" }, 201);
+
+    expect(app.ratingEvents).toEqual([
+      {
+        type: "RATING_GIVEN",
+        rating: {
+          id: expect.any(String),
+          saleId: sale.id,
+          auctionId: auction.id,
+          raterId: winner.user.id,
+          raterRole: "WINNER",
+          rateeId: seller.user.id,
+          score: 5,
+          comment: "Great seller",
+        },
+      },
+    ]);
+  });
+
+  it("logs a failing subscriber without undoing the Rating", async () => {
+    const app = createTestApp();
+    const { sale, winner } = await givenSale(app);
+    app.deps.ratingEvents.subscribe(() => {
+      throw new Error("Notifications are down");
+    });
+
+    await rate(app, sale, winner, { score: 5, comment: "Great seller" }, 201);
+
+    expect((await getSale(app, sale, winner)).ratings.mine).toMatchObject({ score: 5 });
+    expect(app.logs.lines).toContainEqual(
+      expect.objectContaining({ msg: "A Rating event subscriber failed", event: "RATING_GIVEN" }),
+    );
+  });
+});
