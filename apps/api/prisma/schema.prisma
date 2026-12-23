@@ -51,6 +51,8 @@ model User {
   messagesSent          Message[]
   ratingsGiven          Rating[]        @relation("RatingRater")
   ratingsReceived       Rating[]        @relation("RatingRatee")
+  notifications           Notification[]
+  notificationPreferences NotificationPreference[]
 
   @@map("users")
 }
@@ -597,4 +599,70 @@ model AiBudgetAlarm {
   raisedAt       DateTime @map("raised_at") @db.Timestamptz(3)
 
   @@map("ai_budget_alarms")
+}
+
+// ---------------------------------------------------------------------------
+// Notifications (#28): the in-app notification centre, with email copies the user can switch off per type.
+// ---------------------------------------------------------------------------
+
+/// What a notification is about. Email preferences are per type.
+enum NotificationType {
+  /// Someone outbid you (repeats on one Auction within a minute are merged).
+  OUTBID
+  /// An Auction on your Watchlist ends in 1 hour (#29).
+  WATCHED_AUCTION_ENDING
+  /// An Auction on your Watchlist closed (#29).
+  WATCHED_AUCTION_CLOSED
+  /// You won an Auction.
+  AUCTION_WON
+  /// Your Auction sold, or went Unsold.
+  AUCTION_ENDED
+  /// A new message in one of your Conversations (merged per Conversation while unread).
+  NEW_MESSAGE
+  /// A Sale changed state or needs your action.
+  SALE_UPDATE
+  /// Someone rated you (#30).
+  RATING_RECEIVED
+}
+
+model Notification {
+  id        String           @id @default(uuid(7)) @db.Uuid
+  userId    String           @map("user_id") @db.Uuid
+  type      NotificationType
+  /// Rendered once, when created (or merged): what the notification centre and the email show.
+  title     String
+  body      String
+  /// Where it leads in the web app, a path such as `/auctions/<id>`.
+  link      String
+  /// How many events it stands for: more than 1 once repeats were merged into it.
+  count     Int              @default(1)
+  /// Makes a notification idempotent: at most one per user per key (e.g. `won:<auctionId>`).
+  dedupeKey String?          @map("dedupe_key")
+  /// Repeats with the same key (e.g. `outbid:<auctionId>`) merge into the latest unread one while it is recent.
+  groupKey  String?          @map("group_key")
+  readAt    DateTime?        @map("read_at") @db.Timestamptz(3)
+  /// Claimed by the email job before it sends, so the copy goes out at most once.
+  emailedAt DateTime?        @map("emailed_at") @db.Timestamptz(3)
+  /// From the app clock. `updatedAt` is the latest event merged into it (list order).
+  createdAt DateTime         @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime         @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, updatedAt(sort: Desc), id(sort: Desc)])
+  @@index([userId, groupKey, createdAt])
+  @@map("notifications")
+}
+
+/// A user's email choice for one notification type. No row = the default (email on).
+model NotificationPreference {
+  userId String           @map("user_id") @db.Uuid
+  type   NotificationType
+  email  Boolean
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, type])
+  @@map("notification_preferences")
 }

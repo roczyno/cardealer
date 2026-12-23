@@ -14,6 +14,7 @@ import { LoginPage } from "@/pages/login-page";
 import { MyAuctionsPage } from "@/pages/my-auctions-page";
 import { MyBidsPage } from "@/pages/my-bids-page";
 import { NotFoundPage } from "@/pages/not-found-page";
+import { NotificationsPage } from "@/pages/notifications-page";
 import { ProfilePage } from "@/pages/profile-page";
 import { ResetPasswordPage } from "@/pages/reset-password-page";
 import { SellPage } from "@/pages/sell-page";
@@ -47,6 +48,7 @@ export const router = createBrowserRouter([
           { path: "my-bids", element: <MyBidsPage /> },
           { path: "sales", element: <SalesPage /> },
           { path: "sales/:id", element: <SalePage /> },
+          { path: "notifications", element: <NotificationsPage /> },
           { path: "conversations", element: <ConversationsPage /> },
           // `?draft=` pre-fills the message box.
           { path: "conversations/:id", element: <ConversationPage /> },
