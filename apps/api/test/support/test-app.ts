@@ -7,10 +7,11 @@ import { SocketIoAuctionEvents } from "../../src/adapters/auction-events/socket-
 import { ControllableClock } from "../../src/adapters/clock/controllable-clock.ts";
 import { RecordingEmailOutbox } from "../../src/adapters/email/recording-email-outbox.ts";
 import { RecordingErrorReporter } from "../../src/adapters/error-reporter/recording-error-reporter.ts";
+import { FAKE_PAYSTACK_PATH, FakePaystack } from "../../src/adapters/payments/fake-paystack.ts";
 import { InMemoryJobQueue } from "../../src/adapters/job-queue/in-memory-job-queue.ts";
 import { InMemoryStorage } from "../../src/adapters/storage/in-memory-storage.ts";
 import { loadConfig } from "../../src/config.ts";
-import { buildContainer, IN_MEMORY_STORAGE_PATH, type Dependencies } from "../../src/container.ts";
+import { buildContainer, IN_MEMORY_STORAGE_PATH, type DependencyOverrides } from "../../src/container.ts";
 import { createDatabaseClient, type Database } from "../../src/db/client.ts";
 import { createLogger } from "../../src/logger.ts";
 import type { RatingEvent } from "../../src/modules/ratings/rating-events.ts";
@@ -18,6 +19,9 @@ import type { SaleEvent } from "../../src/modules/sales/sale-events.ts";
 import { RealtimeServer } from "../../src/realtime/realtime-server.ts";
 
 let sharedDb: Database | undefined;
+
+/** The Paystack secret key test apps are configured with: webhooks must be signed with it. */
+export const TEST_PAYSTACK_SECRET_KEY = "sk_test_0123456789abcdef0123456789abcdef";
 
 /** One Prisma client per test file, pointed at this worker's own database. */
 export function testDatabase(): Database {
@@ -62,13 +66,13 @@ export interface TestAppOptions {
   /** Extra or overriding environment variables for the app's config. */
   env?: Record<string, string>;
   /** Replace any adapter, e.g. a database that cannot be reached. */
-  deps?: Partial<Dependencies>;
+  deps?: DependencyOverrides;
 }
 
 /**
  * Builds the real app through the composition root, with the outside world replaced by
  * test adapters: a recording email outbox, a controllable clock, in-memory photo storage (served by the
- * app, so tests PUT to presigned URLs like the browser), a scriptable AI client, captured logs, recorded Auction events (what
+ * app, so tests PUT to presigned URLs like the browser), a scriptable AI client, a fake Paystack (`paystack`), captured logs, recorded Auction events (what
  * was announced after commit) and an in-memory job queue that runs jobs only when the test says so,
  * against the clock (`app.jobs.runDue()`, `runScheduled()`, `run(name, data)`). `errors` records what would go to Sentry. `saleEvents` records every
  * Sale event published on the real hook (its real subscribers still run); `ratingEvents` likewise for Ratings.
@@ -82,6 +86,8 @@ export function createTestApp(options: TestAppOptions = {}) {
     LOG_LEVEL: "info",
     // Lowest bcrypt cost: hashing stays real but fast.
     PASSWORD_HASH_ROUNDS: "4",
+    // Signs (and checks) Paystack webhooks; Paystack itself is the fake below.
+    PAYSTACK_SECRET_KEY: TEST_PAYSTACK_SECRET_KEY,
     ...options.env,
   });
   const logs = new LogCapture();
@@ -94,6 +100,7 @@ export function createTestApp(options: TestAppOptions = {}) {
   const realtime = new RealtimeServer({ config, logger });
   const auctionEvents = new RecordingAuctionEvents(new SocketIoAuctionEvents({ realtime, clock }));
   const jobs = new InMemoryJobQueue(clock);
+  const paystack = new FakePaystack({ checkoutUrl: `${config.WEB_APP_URL}${FAKE_PAYSTACK_PATH}`, now: () => clock.now() });
   const deps = buildContainer(config, {
     db: testDatabase(),
     email: outbox,
@@ -105,6 +112,7 @@ export function createTestApp(options: TestAppOptions = {}) {
     logger,
     errorReporter: errors,
     realtime,
+    payments: paystack,
     ...options.deps,
   });
   const saleEvents: SaleEvent[] = [];
@@ -116,5 +124,20 @@ export function createTestApp(options: TestAppOptions = {}) {
     ratingEvents.push(event);
   });
   const app = createApp(deps);
-  return { app, http: request(app), deps, outbox, clock, storage, ai, logs, errors, auctionEvents, jobs, saleEvents, ratingEvents };
+  return {
+    app,
+    http: request(app),
+    deps,
+    outbox,
+    clock,
+    storage,
+    ai,
+    logs,
+    errors,
+    auctionEvents,
+    jobs,
+    saleEvents,
+    ratingEvents,
+    paystack,
+  };
 }

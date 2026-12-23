@@ -7,6 +7,8 @@ import { SentryErrorReporter } from "./adapters/error-reporter/sentry-error-repo
 import { ConsoleEmailSender } from "./adapters/email/console-email-sender.ts";
 import { RecordingEmailOutbox } from "./adapters/email/recording-email-outbox.ts";
 import { ResendEmailSender } from "./adapters/email/resend-email-sender.ts";
+import { FAKE_PAYSTACK_PATH, FakePaystack } from "./adapters/payments/fake-paystack.ts";
+import { PaystackGateway } from "./adapters/payments/paystack-gateway.ts";
 import { PgBossJobQueue } from "./adapters/job-queue/pg-boss-job-queue.ts";
 import { FakeGoogleIdTokenVerifier } from "./adapters/google/fake-google-verifier.ts";
 import { GoogleJwtVerifier } from "./adapters/google/google-jwt-verifier.ts";
@@ -16,6 +18,7 @@ import type { Config } from "./config.ts";
 import { createDatabaseClient, type Database } from "./db/client.ts";
 import { jobDefinitions } from "./jobs.ts";
 import { createLogger, type Logger } from "./logger.ts";
+import { AuctionEventBus, auctionEventSubscribers } from "./modules/auctions/auction-event-bus.ts";
 import { auctionJobScheduler } from "./modules/auctions/auction-jobs.ts";
 import { ConversationEventBus, conversationEventSubscribers } from "./modules/conversations/conversation-events.ts";
 import { RatingEventBus, ratingEventSubscribers } from "./modules/ratings/rating-events.ts";
@@ -31,6 +34,7 @@ import type { ErrorReporter } from "./ports/error-reporter.ts";
 import type { JobQueue } from "./ports/job-queue.ts";
 import type { GoogleIdTokenVerifier } from "./ports/google-id-token-verifier.ts";
 import type { ObjectStorage } from "./ports/object-storage.ts";
+import type { PaymentGateway } from "./ports/payment-gateway.ts";
 
 /**
  * Everything the app needs from the outside world. Add each new port here
@@ -54,8 +58,11 @@ export interface Dependencies {
    * `createServer` attaches it to the HTTP server; until then emits reach nobody.
    */
   realtime: RealtimeServer;
-  /** Post-commit announcements of Bids, starts and closes, sent to the Auction's Socket.IO room. */
-  auctionEvents: AuctionEvents;
+  /**
+   * The post-commit Auction hook: Bids, starts and closes, sent to the Auction's Socket.IO room (the
+   * AuctionEvents adapter) and then to `auctionEventSubscribers` (Notifications, ...).
+   */
+  auctionEvents: AuctionEventBus;
   /** Background jobs (pg-boss, ADR-0005). Every job is defined in `src/jobs.ts`; `main.ts` starts it. */
   jobs: JobQueue;
   /** Schedules the Auction lifecycle jobs (on `jobs`) when Auctions are created, extended or closed. */
@@ -77,18 +84,31 @@ export interface Dependencies {
    * in `ratingEventSubscribers` (`modules/ratings/rating-events.ts`).
    */
   ratingEvents: RatingEventBus;
+  /**
+   * Paystack (spec 4.2): starts and verifies Plan purchases. A `FakePaystack` (with its own checkout page,
+   * served by the API) in tests and whenever no secret key is configured.
+   */
+  payments: PaymentGateway;
 }
 
 /**
  * Composition root: picks an adapter for every port and defines every background job on `jobs`
  * (started separately, by `main.ts`). Tests pass overrides.
  */
-export function buildContainer(config: Config, overrides: Partial<Omit<Dependencies, "config">> = {}): Dependencies {
+export type DependencyOverrides = Partial<Omit<Dependencies, "config" | "auctionEvents">> & {
+  /** The AuctionEvents adapter: the Auction hook's first subscriber (default: Socket.IO rooms). */
+  auctionEvents?: AuctionEvents;
+};
+
+export function buildContainer(config: Config, overrides: DependencyOverrides = {}): Dependencies {
   const errorReporter = overrides.errorReporter ?? errorReporterFor(config);
   const logger = overrides.logger ?? createLogger(config, undefined, errorReporter);
   const clock = overrides.clock ?? new SystemClock();
   const jobs = overrides.jobs ?? new PgBossJobQueue({ connectionString: config.DATABASE_URL, logger });
   const realtime = overrides.realtime ?? new RealtimeServer({ config, logger });
+  const auctionEvents = new AuctionEventBus(logger);
+  const auctionEventsAdapter = overrides.auctionEvents ?? new SocketIoAuctionEvents({ realtime, clock });
+  auctionEvents.subscribe((event) => auctionEventsAdapter.publish(event));
   const deps: Dependencies = {
     config,
     logger,
@@ -99,15 +119,17 @@ export function buildContainer(config: Config, overrides: Partial<Omit<Dependenc
     google: overrides.google !== undefined ? overrides.google : googleVerifier(config, clock),
     storage: overrides.storage ?? objectStorage(config, clock),
     realtime,
-    auctionEvents: overrides.auctionEvents ?? new SocketIoAuctionEvents({ realtime, clock }),
+    auctionEvents,
     jobs,
     auctionScheduler: overrides.auctionScheduler ?? auctionJobScheduler(jobs),
     ai: overrides.ai !== undefined ? overrides.ai : aiClient(config),
     saleEvents: overrides.saleEvents ?? new SaleEventBus(logger),
     conversationEvents: overrides.conversationEvents ?? new ConversationEventBus(logger),
     ratingEvents: overrides.ratingEvents ?? new RatingEventBus(logger),
+    payments: overrides.payments ?? paymentGateway(config, clock),
   };
   for (const definition of jobDefinitions(deps)) jobs.define(definition);
+  for (const subscriber of auctionEventSubscribers(deps)) deps.auctionEvents.subscribe(subscriber);
   for (const subscriber of saleEventSubscribers(deps)) deps.saleEvents.subscribe(subscriber);
   for (const subscriber of conversationEventSubscribers(deps)) deps.conversationEvents.subscribe(subscriber);
   for (const subscriber of ratingEventSubscribers(deps)) deps.ratingEvents.subscribe(subscriber);
@@ -144,6 +166,17 @@ function emailSender(config: Config, logger: Logger): EmailSender {
   if (config.NODE_ENV === "test") return new RecordingEmailOutbox();
   if (config.RESEND_API_KEY) return new ResendEmailSender({ apiKey: config.RESEND_API_KEY, from: config.EMAIL_FROM });
   return new ConsoleEmailSender(logger);
+}
+
+/**
+ * Paystack when a secret key is configured (always in production), except on test-mode servers; otherwise
+ * the fake, whose checkout page the API serves at FAKE_PAYSTACK_PATH (reached through the web origin).
+ */
+function paymentGateway(config: Config, clock: Clock): PaymentGateway {
+  if (config.NODE_ENV !== "test" && config.PAYSTACK_SECRET_KEY) {
+    return new PaystackGateway({ secretKey: config.PAYSTACK_SECRET_KEY, baseUrl: config.PAYSTACK_BASE_URL });
+  }
+  return new FakePaystack({ checkoutUrl: `${config.WEB_APP_URL}${FAKE_PAYSTACK_PATH}`, now: () => clock.now() });
 }
 
 /** Where `InMemoryStorage` is served (see `createApp`). */

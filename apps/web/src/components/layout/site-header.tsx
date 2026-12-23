@@ -1,9 +1,11 @@
-import { Handshake, Menu, MessageCircle, UserRound, X } from "lucide-react";
+import { Bell, Handshake, Menu, MessageCircle, UserRound, X } from "lucide-react";
 import { useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router";
 import { useLogout } from "@/api/auth";
 import { useUnreadMessageCount } from "@/api/conversations";
+import { useNotificationUnreadCount } from "@/api/notifications";
 import { useSession } from "@/auth/session";
+import { useUserLive } from "@/realtime/use-user-live";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Logo } from "./logo";
@@ -16,6 +18,8 @@ const navItems = [
 const memberNavItems = [
   { to: "/my-auctions", label: "My Auctions" },
   { to: "/my-bids", label: "My Bids" },
+  { to: "/watchlist", label: "Watchlist" },
+  { to: "/billing", label: "Billing" },
 ];
 
 /** The main navigation for the current session. */
@@ -30,29 +34,65 @@ const navLinkClass = ({ isActive }: { isActive: boolean }) =>
     isActive && "text-brand-ink",
   );
 
-/** "Messages", with the number of unread messages. */
+/**
+ * The unread count: drawn as a badge, spoken as "N unread". Links are named from their content
+ * ("Messages 3 unread"), not aria-label, so the visible text stays part of the accessible name.
+ */
+function UnreadBadge({ count }: { count: number }) {
+  if (count <= 0) return null;
+  return (
+    <>
+      <span
+        className="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1.5 text-xs font-semibold text-accent-foreground"
+        aria-hidden
+      >
+        {count > 99 ? "99+" : count}
+      </span>
+      <span className="sr-only">{count} unread</span>
+    </>
+  );
+}
+
+/** "Messages", with the number of unread messages (live through the user's room). */
 function MessagesLink({ mobile }: { mobile: boolean }) {
   const unread = useUnreadMessageCount().data ?? 0;
   return (
     <Button variant={mobile ? "outline" : "ghost"} asChild>
-      {/* Named from its content ("Messages 3 unread"), so the visible text stays part of the name. */}
       <NavLink to="/conversations">
         <MessageCircle aria-hidden />
         Messages
-        {unread > 0 && (
-          <>
-            <span
-              className="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1.5 text-xs font-semibold text-accent-foreground"
-              aria-hidden
-            >
-              {unread > 99 ? "99+" : unread}
+        <UnreadBadge count={unread} />
+      </NavLink>
+    </Button>
+  );
+}
+
+/** The notification centre, with the number of unread notifications (live through the user's room). */
+function NotificationsLink({ mobile }: { mobile: boolean }) {
+  const unread = useNotificationUnreadCount().data ?? 0;
+  return (
+    <Button variant={mobile ? "outline" : "ghost"} size={mobile ? "default" : "icon"} className="relative" asChild>
+      <NavLink to="/notifications" title="Notifications">
+        <Bell aria-hidden />
+        {mobile ? "Notifications" : <span className="sr-only">Notifications</span>}
+        {mobile ? (
+          <UnreadBadge count={unread} />
+        ) : (
+          unread > 0 && (
+            <span className="absolute -right-1 -top-1">
+              <UnreadBadge count={unread} />
             </span>
-            <span className="sr-only">{unread} unread</span>
-          </>
+          )
         )}
       </NavLink>
     </Button>
   );
+}
+
+/** Keeps the signed-in user's badges and notifications live (follows `user:<id>`). Renders nothing. */
+function UserLive() {
+  useUserLive();
+  return null;
 }
 
 /** Log in / sign up for visitors; the account link and log out for signed-in users. Nothing while restoring. */
@@ -75,6 +115,7 @@ function SessionActions({ mobile = false }: { mobile?: boolean }) {
   }
   return (
     <>
+      <NotificationsLink mobile={mobile} />
       <MessagesLink mobile={mobile} />
       <Button variant={mobile ? "outline" : "ghost"} asChild>
         <NavLink to="/sales">
@@ -112,6 +153,7 @@ export function SiteHeader() {
 
   return (
     <header className="sticky top-0 z-40 border-b bg-background/90 backdrop-blur">
+      <UserLive />
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4">
         <Logo />
 

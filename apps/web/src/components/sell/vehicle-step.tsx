@@ -8,7 +8,7 @@ import { bodyTypeLabel, CONDITION_ISSUE_LABELS, fuelTypeLabel, regionLabel, tran
 import type { AuctionFormValues } from "./auction-form";
 import { StepSection } from "./step-section";
 
-/** Step 1: the Vehicle, its condition and where it can be seen. */
+/** Step 2: the Vehicle, its condition and where it can be seen. */
 export function VehicleStep() {
   const form = useFormContext<AuctionFormValues>();
   const { errors } = form.formState;

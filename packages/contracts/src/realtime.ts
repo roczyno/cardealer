@@ -2,6 +2,7 @@ import { z } from "zod";
 import { AuctionCloseReasonSchema, AuctionOutcomeSchema, PesewasSchema } from "./auctions.ts";
 import { BidSchema } from "./bids.ts";
 import { MessageSchema, type Message } from "./conversations.ts";
+import { NotificationSchema } from "./notifications.ts";
 
 // Real-time updates (spec 2.5, ADR-0003) over Socket.IO. Clients only receive events: every change
 // goes through REST. A client joins rooms with the `join` message and gets every event sent to them,
@@ -18,6 +19,11 @@ export const RealtimeRoom = {
   auction: (auctionId: string) => `auction:${auctionId}`,
   /** Private: only the Conversation's two participants may join. */
   conversation: (conversationId: string) => `conversation:${conversationId}`,
+  /**
+   * Private: only the signed-in user themselves (notifications, unread counts). Their sockets are
+   * disconnected when their session is logged out.
+   */
+  user: (userId: string) => `user:${userId}`,
 } as const;
 
 /** What a socket may send. Both take `{ room }` and answer through the acknowledgement callback. */
@@ -121,4 +127,38 @@ export type ConversationReadMessage = z.infer<typeof ConversationReadMessageSche
 export interface ConversationRoomEvents {
   MESSAGE_SENT: (message: MessageSentMessage) => void;
   CONVERSATION_READ: (message: ConversationReadMessage) => void;
+}
+
+/** Event names sent to a user's own room (`user:<id>`). */
+export const UserRealtimeEvent = {
+  Notification: "NOTIFICATION",
+  NotificationsRead: "NOTIFICATIONS_READ",
+  MessagesUnread: "MESSAGES_UNREAD",
+} as const;
+
+/** A notification was created, or a repeat was merged into it (same id: replace it). */
+export const NotificationMessageSchema = z.object({
+  notification: NotificationSchema,
+  unreadCount: z.number().int().min(0).meta({ description: "Unread notifications after this one" }),
+});
+export type NotificationMessage = z.infer<typeof NotificationMessageSchema>;
+
+/** Notifications were marked read (in any tab or device). */
+export const NotificationsReadMessageSchema = z.object({
+  /** The ones marked read; null when every notification up to `readAt` was ("mark all read"). */
+  ids: z.array(z.uuid()).nullable(),
+  readAt: z.iso.datetime(),
+  unreadCount: z.number().int().min(0),
+});
+export type NotificationsReadMessage = z.infer<typeof NotificationsReadMessageSchema>;
+
+/** The user's unread message total changed (a message arrived, or they read a Conversation). */
+export const MessagesUnreadMessageSchema = z.object({ unreadTotal: z.number().int().min(0) });
+export type MessagesUnreadMessage = z.infer<typeof MessagesUnreadMessageSchema>;
+
+/** Every event a user's room receives, by name. */
+export interface UserRoomEvents {
+  NOTIFICATION: (message: NotificationMessage) => void;
+  NOTIFICATIONS_READ: (message: NotificationsReadMessage) => void;
+  MESSAGES_UNREAD: (message: MessagesUnreadMessage) => void;
 }

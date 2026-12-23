@@ -9,6 +9,7 @@ import { DeleteAccountForm } from "@/components/account/delete-account-form";
 import { ProfileForm } from "@/components/account/profile-form";
 import { SetPasswordForm } from "@/components/account/set-password-form";
 import { VerificationBanner } from "@/components/account/verification-banner";
+import { EmailPreferences } from "@/components/notifications/email-preferences";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 
@@ -139,6 +140,14 @@ export function AccountPage() {
           </AccountSection>
         </>
       )}
+
+      <AccountSection
+        id="notifications"
+        title="Email notifications"
+        description="Choose what we also email you. Everything still appears in your notifications."
+      >
+        <EmailPreferences />
+      </AccountSection>
 
       <AccountSection
         id="sessions"

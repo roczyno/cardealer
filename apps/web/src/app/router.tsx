@@ -4,6 +4,8 @@ import { RootLayout } from "@/components/layout/root-layout";
 import { AccountPage } from "@/pages/account-page";
 import { AskSellerPage } from "@/pages/ask-seller-page";
 import { AuctionPage } from "@/pages/auction-page";
+import { BillingCallbackPage } from "@/pages/billing-callback-page";
+import { BillingPage } from "@/pages/billing-page";
 import { BrowsePage } from "@/pages/browse-page";
 import { CheckInboxPage } from "@/pages/check-inbox-page";
 import { ConversationPage } from "@/pages/conversation-page";
@@ -14,7 +16,9 @@ import { LoginPage } from "@/pages/login-page";
 import { MyAuctionsPage } from "@/pages/my-auctions-page";
 import { MyBidsPage } from "@/pages/my-bids-page";
 import { NotFoundPage } from "@/pages/not-found-page";
+import { NotificationsPage } from "@/pages/notifications-page";
 import { ProfilePage } from "@/pages/profile-page";
+import { ReceiptPage } from "@/pages/receipt-page";
 import { RouteErrorPage } from "@/pages/route-error-page";
 import { ResetPasswordPage } from "@/pages/reset-password-page";
 import { SellPage } from "@/pages/sell-page";
@@ -22,6 +26,7 @@ import { SalePage } from "@/pages/sale-page";
 import { SalesPage } from "@/pages/sales-page";
 import { SignUpPage } from "@/pages/sign-up-page";
 import { VerifyEmailPage } from "@/pages/verify-email-page";
+import { WatchlistPage } from "@/pages/watchlist-page";
 
 /**
  * Every page is a child of the root layout. Add new routes above the catch-all: pages that need a
@@ -48,8 +53,14 @@ export const router = createBrowserRouter([
           { path: "sell", element: <SellPage /> },
           { path: "my-auctions", element: <MyAuctionsPage /> },
           { path: "my-bids", element: <MyBidsPage /> },
+          { path: "watchlist", element: <WatchlistPage /> },
           { path: "sales", element: <SalesPage /> },
           { path: "sales/:id", element: <SalePage /> },
+          { path: "notifications", element: <NotificationsPage /> },
+          // Plan, usage, buying a Plan (Paystack), payment history. Paystack returns to /billing/callback.
+          { path: "billing", element: <BillingPage /> },
+          { path: "billing/callback", element: <BillingCallbackPage /> },
+          { path: "billing/receipts/:reference", element: <ReceiptPage /> },
           { path: "conversations", element: <ConversationsPage /> },
           // `?draft=` pre-fills the message box.
           { path: "conversations/:id", element: <ConversationPage /> },

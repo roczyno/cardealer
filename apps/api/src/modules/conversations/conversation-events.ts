@@ -1,6 +1,7 @@
 import type { Message } from "@cardealer/contracts";
 import type { Dependencies } from "../../container.ts";
 import type { Logger } from "../../logger.ts";
+import { notificationConversationSubscriber } from "../notifications/notification-subscribers.ts";
 
 /**
  * A message was posted and has committed (already pushed to the Conversation's room). For #28
@@ -14,7 +15,14 @@ export interface MessageSentEvent {
   recipientIds: string[];
 }
 
-export type ConversationEvent = MessageSentEvent;
+/** A participant marked the Conversation read (committed; already pushed to its room). */
+export interface ConversationReadEvent {
+  type: "CONVERSATION_READ";
+  conversation: { id: string; auctionId: string; sellerId: string; buyerId: string };
+  userId: string;
+}
+
+export type ConversationEvent = MessageSentEvent | ConversationReadEvent;
 
 /** Reacts to a Conversation event, after the change has committed. */
 export type ConversationEventSubscriber = (event: ConversationEvent) => void | Promise<void>;
@@ -54,8 +62,8 @@ export class ConversationEventBus {
 /**
  * Everything that reacts to Conversation events. Add one line per module:
  *
- * - #28 Notifications: on MESSAGE_SENT, a "New message" notification for each recipient.
+ * - #28 Notifications: "New message" and the unread message badge on MESSAGE_SENT and CONVERSATION_READ.
  */
-export function conversationEventSubscribers(_deps: Dependencies): ConversationEventSubscriber[] {
-  return [];
+export function conversationEventSubscribers(deps: Dependencies): ConversationEventSubscriber[] {
+  return [notificationConversationSubscriber(deps)];
 }

@@ -149,7 +149,8 @@ describe("one Rating per party", () => {
     );
 
     expect(statuses.sort()).toEqual([200, 201]);
-    expect(app.ratingEvents.map((event) => event.type)).toEqual(["RATING_GIVEN", "RATING_EDITED"]);
+    // The two requests publish concurrently (after their subscribers, e.g. Notifications), in either order.
+    expect(app.ratingEvents.map((event) => event.type).sort()).toEqual(["RATING_EDITED", "RATING_GIVEN"]);
   });
 });
 

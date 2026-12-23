@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { fakeGoogleIdToken } from "../src/adapters/google/fake-google-verifier.ts";
 import { createAuction } from "./support/auctions.ts";
 import { bidHistory, buyNow, placeBid } from "./support/bids.ts";
+import { deliverWebhook, startCheckout } from "./support/billing.ts";
 import { givenSubscription } from "./support/plans.ts";
+import { connect, listen } from "./support/realtime.ts";
 import { logInAs, refreshCookie, signIn } from "./support/sessions.ts";
 import { createTestApp } from "./support/test-app.ts";
 
@@ -16,7 +18,7 @@ const deleteAccount = (app: TestApp, session: Session, body: object = { currentP
  * Kwame sells to Esi with Buy Now after Kofi bid; both confirm the Sale and rate each other. Every
  * session comes back fresh.
  */
-async function givenCompletedSale(app: TestApp) {
+async function givenCompletedSale(app: TestApp, options: { kwameRates?: boolean } = {}) {
   const kwame = await signIn(app, { firstName: "Kwame", lastName: "Asante" });
   const esi = await signIn(app, { firstName: "Esi", lastName: "Owusu" });
   const kofi = await signIn(app, { firstName: "Kofi", lastName: "Boateng" });
@@ -29,7 +31,9 @@ async function givenCompletedSale(app: TestApp) {
   await app.http.post(`/api/v1/sales/${sale.id}/confirm`).set(kwame.auth).expect(200);
   await app.http.post(`/api/v1/sales/${sale.id}/confirm`).set(esi.auth).expect(200);
   await app.http.put(`/api/v1/sales/${sale.id}/rating`).set(esi.auth).send({ score: 5, comment: "Honest seller" }).expect(201);
-  await app.http.put(`/api/v1/sales/${sale.id}/rating`).set(kwame.auth).send({ score: 4, comment: "Paid on time" }).expect(201);
+  if (options.kwameRates !== false) {
+    await app.http.put(`/api/v1/sales/${sale.id}/rating`).set(kwame.auth).send({ score: 4, comment: "Paid on time" }).expect(201);
+  }
   return { auction, sale, kwame, esi, kofi };
 }
 
@@ -77,6 +81,18 @@ describe("confirming the deletion", () => {
     const again = await app.http.post("/api/v1/auth/google").send({ credential }).expect(200);
     expect(again.body.user.id).not.toBe(first.body.user.id);
     expect(again.body.user).toMatchObject({ email: "efua@gmail.com", firstName: "Efua" });
+  });
+
+  it("disconnects the account's live connections", async () => {
+    const app = createTestApp();
+    const origin = await listen(app);
+    const ama = await signIn(app);
+    const socket = await connect(origin, { token: ama.accessToken });
+    const closed = new Promise<string>((resolve) => socket.once("disconnect", (reason) => resolve(reason)));
+
+    await deleteAccount(app, ama).expect(204);
+
+    expect(await closed).toBe("io server disconnect");
   });
 
   it("refuses visitors", async () => {
@@ -233,5 +249,35 @@ describe("Conversations with a deleted user", () => {
 
     expect(response.status).toBe(409);
     expect(response.body.code).toBe("PARTICIPANT_DELETED");
+  });
+});
+
+describe("after the deletion", () => {
+  it("sends the deleted user no notifications or email, e.g. when rated afterwards", async () => {
+    const app = createTestApp();
+    const { sale, kwame, esi } = await givenCompletedSale(app, { kwameRates: false });
+    await deleteAccount(app, esi).expect(204);
+
+    const kwameAgain = await logInAs(app, kwame.user);
+    await app.http.put(`/api/v1/sales/${sale.id}/rating`).set(kwameAgain.auth).send({ score: 4, comment: "Paid on time" }).expect(201);
+    await app.jobs.runDue();
+
+    // Emails queued before the deletion (e.g. "You won") are dropped with the deleted user's notifications.
+    expect(app.outbox.sent.filter((email) => email.to.endsWith("@deleted.invalid"))).toEqual([]);
+    expect(app.outbox.sent.some((email) => email.to === kwame.user.email)).toBe(true);
+  });
+
+  it("cancels a checkout left open, so paying it later buys no Plan", async () => {
+    const app = createTestApp();
+    const ama = await signIn(app);
+    const reference = await startCheckout(app, ama, "STANDARD");
+
+    await deleteAccount(app, ama).expect(204);
+    await deliverWebhook(app, app.paystack.pay(reference)).expect(200);
+
+    // Nobody can sign in as the deleted user any more, so this checks the records directly.
+    const payment = await app.deps.db.payment.findUniqueOrThrow({ where: { reference } });
+    expect(payment).toMatchObject({ status: "FAILED", failureReason: "The account was deleted before the payment completed." });
+    expect(await app.deps.db.subscription.findUnique({ where: { userId: ama.user.id } })).toBeNull();
   });
 });

@@ -90,8 +90,18 @@ export function accountDeletion(deps: Dependencies) {
         });
         await tx.externalIdentity.deleteMany({ where: { userId } });
         await tx.oneTimeToken.deleteMany({ where: { userId } });
+        // Their own inbox, settings and Watchlist mean nothing any more (emails still queued go with them).
+        await tx.notification.deleteMany({ where: { userId } });
+        await tx.notificationPreference.deleteMany({ where: { userId } });
+        await tx.watchlistEntry.deleteMany({ where: { userId } });
+        // A checkout left open must not buy a Plan for nobody; paid Payments stay as the record of the sale.
+        await tx.payment.updateMany({
+          where: { userId, status: "PENDING" },
+          data: { status: "FAILED", failureReason: "The account was deleted before the payment completed.", updatedAt: now },
+        });
         await sessions.revokeAll(userId, "ACCOUNT_DELETED", { tx });
       });
+      await deps.realtime.disconnectSessions({ userId });
     },
   };
 }

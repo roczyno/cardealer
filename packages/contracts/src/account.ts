@@ -150,8 +150,10 @@ export function registerAccountPaths(registry: OpenAPIRegistry) {
     tags: ["Account"],
     summary: "Delete your account",
     description:
-      "Anonymises the account to \"Deleted user\" (placeholder email; password, phone and Google sign-in removed) and " +
-      "ends every session. Bids, Sales, Ratings and Messages stay, shown as \"Deleted user\". Refused with 409 while you " +
+      "Anonymises the account to \"Deleted user\" (placeholder email; password, phone and Google sign-in removed), " +
+      "ends every session and live connection, and removes your notifications, email settings and Watchlist; a checkout " +
+      "left open is marked failed. Bids, Sales, Ratings, Messages and paid Payments stay, shown as \"Deleted user\". " +
+      "Conversations with you stay readable but take no new messages. Refused with 409 while you " +
       "sell a Scheduled or Active Auction, hold the Current Bid on an Active Auction, or are a party to a Pending Sale. " +
       "Clears the refresh cookie.",
     security: bearerSecurity,

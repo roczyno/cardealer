@@ -1920,6 +1920,11 @@
           },
           "closeReason": {
             "$ref": "#/components/schemas/AuctionCloseReason"
+          },
+          "watcherCount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How many users have this Auction on their Watchlist"
           }
         },
         "required": [
@@ -1939,7 +1944,8 @@
           "vehicle",
           "coverPhoto",
           "outcome",
-          "closeReason"
+          "closeReason",
+          "watcherCount"
         ]
       },
       "MyBidsPage": {
@@ -2120,6 +2126,161 @@
           "endsAt",
           "auctionLimit",
           "auctionsInUse"
+        ]
+      },
+      "Checkout": {
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string",
+            "description": "The Payment's reference (also Paystack's)",
+            "example": "cd_0196e5a0c1d24c7e9a0b"
+          },
+          "authorizationUrl": {
+            "type": "string",
+            "format": "uri",
+            "description": "Paystack's checkout page: send the browser here"
+          }
+        },
+        "required": [
+          "reference",
+          "authorizationUrl"
+        ]
+      },
+      "CheckoutRequest": {
+        "type": "object",
+        "properties": {
+          "plan": {
+            "$ref": "#/components/schemas/PaidPlan"
+          }
+        },
+        "required": [
+          "plan"
+        ],
+        "additionalProperties": false,
+        "description": "Only the Plan: its price is set on the server"
+      },
+      "PaidPlan": {
+        "type": "string",
+        "enum": [
+          "STANDARD",
+          "PREMIUM"
+        ]
+      },
+      "PaymentList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Payment"
+            },
+            "description": "Your Payments, newest first (at most 100)"
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "Payment": {
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/PaidPlan"
+          },
+          "amount": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "description": "In pesewas, set on the server",
+            "example": 15000
+          },
+          "currency": {
+            "type": "string",
+            "example": "GHS"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PaymentStatus"
+          },
+          "failureReason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why a FAILED payment failed"
+          },
+          "channel": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "How it was paid, from Paystack (e.g. card, mobile_money)"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "paidAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "periodStartsAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Start of the days this purchase paid for (a renewal starts where the previous period ended)"
+          },
+          "periodEndsAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "End of the days this purchase paid for"
+          }
+        },
+        "required": [
+          "reference",
+          "plan",
+          "amount",
+          "currency",
+          "status",
+          "failureReason",
+          "channel",
+          "createdAt",
+          "paidAt",
+          "periodStartsAt",
+          "periodEndsAt"
+        ]
+      },
+      "PaymentStatus": {
+        "type": "string",
+        "enum": [
+          "PENDING",
+          "SUCCEEDED",
+          "FAILED"
+        ],
+        "description": "PENDING: waiting for Paystack. SUCCEEDED: paid and verified; the Plan was applied. FAILED: not paid, or Paystack's amount or currency did not match (no Plan applied)."
+      },
+      "WebhookAck": {
+        "type": "object",
+        "properties": {
+          "received": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          }
+        },
+        "required": [
+          "received"
         ]
       },
       "SaleList": {
@@ -2928,6 +3089,164 @@
         "additionalProperties": false,
         "description": "The sender is always the signed-in user; it cannot be set."
       },
+      "NotificationList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Notification"
+            },
+            "description": "Latest event first"
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "Whether older ones exist (pass the last item's id as `before`)"
+          },
+          "unreadCount": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "items",
+          "hasMore",
+          "unreadCount"
+        ]
+      },
+      "Notification": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "$ref": "#/components/schemas/NotificationType"
+          },
+          "title": {
+            "type": "string",
+            "example": "You were outbid on 2018 Toyota Corolla LE"
+          },
+          "body": {
+            "type": "string",
+            "example": "The Current Bid is now GHS 51,000.00."
+          },
+          "link": {
+            "type": "string",
+            "description": "Where it leads in the web app (a path)",
+            "example": "/auctions/0196e5a0-..."
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "How many events it stands for: repeats within a short window are merged into one"
+          },
+          "readAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the user marked it read; null while unread"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The latest event merged into it (the list is in this order)"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "title",
+          "body",
+          "link",
+          "count",
+          "readAt",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "NotificationType": {
+        "type": "string",
+        "enum": [
+          "OUTBID",
+          "WATCHED_AUCTION_ENDING",
+          "WATCHED_AUCTION_CLOSED",
+          "AUCTION_WON",
+          "AUCTION_ENDED",
+          "NEW_MESSAGE",
+          "SALE_UPDATE",
+          "RATING_RECEIVED",
+          "PLAN_EXPIRING",
+          "PLAN_LAPSED"
+        ],
+        "description": "OUTBID: you were outbid. WATCHED_AUCTION_ENDING / WATCHED_AUCTION_CLOSED: an Auction on your Watchlist ends in 1 hour / closed. AUCTION_WON: you won. AUCTION_ENDED: your Auction sold, or went Unsold. NEW_MESSAGE: a new message. SALE_UPDATE: a Sale changed state or needs your action. RATING_RECEIVED: someone rated you. PLAN_EXPIRING: your paid Plan ends in 3 days. PLAN_LAPSED: your paid Plan ended (you are back on Free)."
+      },
+      "NotificationUnreadCount": {
+        "type": "object",
+        "properties": {
+          "unreadCount": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "unreadCount"
+        ]
+      },
+      "NotificationPreferences": {
+        "type": "object",
+        "properties": {
+          "preferences": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationPreference"
+            },
+            "description": "One per notification type; email is on by default"
+          }
+        },
+        "required": [
+          "preferences"
+        ]
+      },
+      "NotificationPreference": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/NotificationType"
+          },
+          "email": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "type",
+          "email"
+        ]
+      },
+      "UpdateNotificationPreferencesRequest": {
+        "type": "object",
+        "properties": {
+          "preferences": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationPreference"
+            },
+            "minItems": 1,
+            "description": "The types to change; others keep their setting"
+          }
+        },
+        "required": [
+          "preferences"
+        ],
+        "additionalProperties": false
+      },
       "AiFeatures": {
         "type": "object",
         "properties": {
@@ -3495,6 +3814,676 @@
         },
         "required": [
           "question"
+        ]
+      },
+      "WatchStatus": {
+        "type": "object",
+        "properties": {
+          "watching": {
+            "type": "boolean",
+            "description": "Whether the Auction is on the caller's Watchlist"
+          },
+          "watcherCount": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "How many users watch the Auction: only for its Seller, null for everyone else"
+          }
+        },
+        "required": [
+          "watching",
+          "watcherCount"
+        ]
+      },
+      "WatchlistPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WatchlistItem"
+            },
+            "description": "Open Auctions first, ending soonest first; then Closed ones (or past their end time), latest first"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "totalPages": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "serverTime": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The server's clock when this was read, to correct countdowns"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total",
+          "totalPages",
+          "serverTime"
+        ]
+      },
+      "WatchlistItem": {
+        "type": "object",
+        "properties": {
+          "auction": {
+            "$ref": "#/components/schemas/AuctionSummary"
+          },
+          "watchedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the user started watching (or first bid on) the Auction"
+          }
+        },
+        "required": [
+          "auction",
+          "watchedAt"
+        ]
+      },
+      "PriceGuidance": {
+        "type": "object",
+        "properties": {
+          "startingBid": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 1000000000,
+            "description": "Suggested Starting Bid",
+            "example": 5000000
+          },
+          "buyNowPrice": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 1000000000,
+            "description": "Suggested Buy Now Price (above the Starting Bid)",
+            "example": 5000000
+          },
+          "expectedPrice": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 1000000000,
+            "description": "The likely winning price: the comparables' median blended with the model's estimate",
+            "example": 5000000
+          },
+          "reasoning": {
+            "type": "string",
+            "description": "Why: the model's explanation of its estimate, in plain text"
+          },
+          "confidence": {
+            "$ref": "#/components/schemas/PriceConfidence"
+          },
+          "confidenceNote": {
+            "type": "string",
+            "description": "What the confidence rests on; for LOW, why the suggestion is uncertain. Show it with the label.",
+            "example": "Only 2 comparable sales in the last 12 months (at least 5 are needed), so this leans on the AI's estimate."
+          },
+          "estimate": {
+            "type": "object",
+            "properties": {
+              "model": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 1000000000,
+                "description": "The model's own estimate of the winning price",
+                "example": 5000000
+              },
+              "comparablesMedian": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "exclusiveMinimum": 0,
+                "maximum": 1000000000,
+                "description": "Median winning price of the comparables",
+                "example": 5000000
+              },
+              "comparablesWeight": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "Share of `expectedPrice` that comes from the comparables (the rest is the model's estimate)"
+              }
+            },
+            "required": [
+              "model",
+              "comparablesMedian",
+              "comparablesWeight"
+            ]
+          },
+          "comparables": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComparableSale"
+            },
+            "description": "The comparables used, most recent first"
+          },
+          "criteria": {
+            "$ref": "#/components/schemas/ComparableCriteria"
+          },
+          "serverTime": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "startingBid",
+          "buyNowPrice",
+          "expectedPrice",
+          "reasoning",
+          "confidence",
+          "confidenceNote",
+          "estimate",
+          "comparables",
+          "criteria",
+          "serverTime"
+        ]
+      },
+      "PriceConfidence": {
+        "type": "string",
+        "enum": [
+          "LOW",
+          "MEDIUM",
+          "HIGH"
+        ]
+      },
+      "ComparableSale": {
+        "type": "object",
+        "properties": {
+          "auctionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "year": {
+            "type": "integer"
+          },
+          "mileageKm": {
+            "type": "integer"
+          },
+          "price": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 1000000000,
+            "description": "The winning amount (final Current Bid or Buy Now Price)",
+            "example": 5000000
+          },
+          "closedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "auctionId",
+          "title",
+          "year",
+          "mileageKm",
+          "price",
+          "closedAt"
+        ]
+      },
+      "ComparableCriteria": {
+        "type": "object",
+        "properties": {
+          "make": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "yearMin": {
+            "type": "integer"
+          },
+          "yearMax": {
+            "type": "integer"
+          },
+          "mileageMinKm": {
+            "type": "integer"
+          },
+          "mileageMaxKm": {
+            "type": "integer"
+          },
+          "closedFrom": {
+            "type": "string",
+            "format": "date-time",
+            "description": "12 months before `closedTo`"
+          },
+          "closedTo": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the guidance was made (server clock)"
+          }
+        },
+        "required": [
+          "make",
+          "model",
+          "yearMin",
+          "yearMax",
+          "mileageMinKm",
+          "mileageMaxKm",
+          "closedFrom",
+          "closedTo"
+        ]
+      },
+      "PriceGuidanceRequest": {
+        "type": "object",
+        "properties": {
+          "vehicle": {
+            "$ref": "#/components/schemas/PriceGuidanceVehicle"
+          }
+        },
+        "required": [
+          "vehicle"
+        ]
+      },
+      "PriceGuidanceVehicle": {
+        "type": "object",
+        "properties": {
+          "make": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "example": "Toyota"
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "example": "Corolla"
+          },
+          "year": {
+            "type": "integer",
+            "minimum": 1950,
+            "maximum": 2100,
+            "example": 2018
+          },
+          "mileageKm": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2000000,
+            "example": 84000
+          },
+          "engineSizeCc": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 50,
+            "maximum": 10000
+          },
+          "colour": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 40
+          },
+          "transmission": {
+            "$ref": "#/components/schemas/Transmission"
+          },
+          "fuelType": {
+            "$ref": "#/components/schemas/FuelType"
+          },
+          "bodyType": {
+            "$ref": "#/components/schemas/BodyType"
+          },
+          "conditionIssues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConditionIssue"
+            }
+          },
+          "conditionNotes": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 2000
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 5000
+          }
+        },
+        "required": [
+          "make",
+          "model",
+          "year",
+          "mileageKm"
+        ]
+      },
+      "ListingSuggestions": {
+        "type": "object",
+        "properties": {
+          "photosUsed": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "How many of the photos the assistant looked at"
+          },
+          "suggestions": {
+            "type": "object",
+            "properties": {
+              "make": {
+                "$ref": "#/components/schemas/TextSuggestion"
+              },
+              "model": {
+                "$ref": "#/components/schemas/TextSuggestion"
+              },
+              "year": {
+                "$ref": "#/components/schemas/YearSuggestion"
+              },
+              "bodyType": {
+                "$ref": "#/components/schemas/BodyTypeSuggestion"
+              },
+              "colour": {
+                "$ref": "#/components/schemas/TextSuggestion"
+              },
+              "conditionNotes": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "The suggested value; null when the photos don't show it",
+                    "example": "Toyota"
+                  },
+                  "confidence": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "HIGH",
+                      "MEDIUM",
+                      "LOW",
+                      null
+                    ],
+                    "description": "Null when there is no value"
+                  },
+                  "uncertainty": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "What the assistant isn't sure about, in plain words. Always set when `value` is null or confidence is LOW.",
+                    "example": "Can't determine the year from the photos."
+                  }
+                },
+                "required": [
+                  "value",
+                  "confidence",
+                  "uncertainty"
+                ],
+                "description": "Notes on visible condition"
+              },
+              "description": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "The suggested value; null when the photos don't show it",
+                    "example": "Toyota"
+                  },
+                  "confidence": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "HIGH",
+                      "MEDIUM",
+                      "LOW",
+                      null
+                    ],
+                    "description": "Null when there is no value"
+                  },
+                  "uncertainty": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "What the assistant isn't sure about, in plain words. Always set when `value` is null or confidence is LOW.",
+                    "example": "Can't determine the year from the photos."
+                  }
+                },
+                "required": [
+                  "value",
+                  "confidence",
+                  "uncertainty"
+                ],
+                "description": "A drafted description"
+              }
+            },
+            "required": [
+              "make",
+              "model",
+              "year",
+              "bodyType",
+              "colour",
+              "conditionNotes",
+              "description"
+            ]
+          }
+        },
+        "required": [
+          "photosUsed",
+          "suggestions"
+        ]
+      },
+      "TextSuggestion": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The suggested value; null when the photos don't show it",
+            "example": "Toyota"
+          },
+          "confidence": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "HIGH",
+              "MEDIUM",
+              "LOW",
+              null
+            ],
+            "description": "Null when there is no value"
+          },
+          "uncertainty": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What the assistant isn't sure about, in plain words. Always set when `value` is null or confidence is LOW.",
+            "example": "Can't determine the year from the photos."
+          }
+        },
+        "required": [
+          "value",
+          "confidence",
+          "uncertainty"
+        ]
+      },
+      "YearSuggestion": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "from": {
+                "type": "integer"
+              },
+              "to": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "from",
+              "to"
+            ],
+            "description": "The suggested value; null when the photos don't show it",
+            "example": {
+              "from": 2014,
+              "to": 2016
+            }
+          },
+          "confidence": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "HIGH",
+              "MEDIUM",
+              "LOW",
+              null
+            ],
+            "description": "Null when there is no value"
+          },
+          "uncertainty": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What the assistant isn't sure about, in plain words. Always set when `value` is null or confidence is LOW.",
+            "example": "Can't determine the year from the photos."
+          }
+        },
+        "required": [
+          "value",
+          "confidence",
+          "uncertainty"
+        ]
+      },
+      "BodyTypeSuggestion": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "SEDAN",
+              "HATCHBACK",
+              "SUV",
+              "PICKUP",
+              "VAN",
+              "MINIBUS",
+              "COUPE",
+              "CONVERTIBLE",
+              "WAGON",
+              "TRUCK",
+              null
+            ],
+            "description": "The suggested value; null when the photos don't show it",
+            "example": "SEDAN"
+          },
+          "confidence": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "HIGH",
+              "MEDIUM",
+              "LOW",
+              null
+            ],
+            "description": "Null when there is no value"
+          },
+          "uncertainty": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What the assistant isn't sure about, in plain words. Always set when `value` is null or confidence is LOW.",
+            "example": "Can't determine the year from the photos."
+          }
+        },
+        "required": [
+          "value",
+          "confidence",
+          "uncertainty"
+        ]
+      },
+      "ListingSuggestionsRequest": {
+        "type": "object",
+        "properties": {
+          "photoIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "minItems": 1,
+            "maxItems": 20,
+            "description": "Your own uploads from POST /photo-uploads that aren't in an Auction yet, in display order. The assistant looks at the first 8."
+          },
+          "known": {
+            "type": "object",
+            "properties": {
+              "make": {
+                "type": "string",
+                "maxLength": 60
+              },
+              "model": {
+                "type": "string",
+                "maxLength": 60
+              },
+              "year": {
+                "type": "integer",
+                "minimum": 1950,
+                "maximum": 2100
+              },
+              "mileageKm": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2000000
+              },
+              "transmission": {
+                "$ref": "#/components/schemas/Transmission"
+              },
+              "fuelType": {
+                "$ref": "#/components/schemas/FuelType"
+              }
+            },
+            "description": "Details the Seller already entered, so the drafted description agrees with them. Optional; they are never changed by the Suggestions."
+          }
+        },
+        "required": [
+          "photoIds"
         ]
       }
     },
@@ -4144,7 +5133,7 @@
           "Account"
         ],
         "summary": "Delete your account",
-        "description": "Anonymises the account to \"Deleted user\" (placeholder email; password, phone and Google sign-in removed) and ends every session. Bids, Sales, Ratings and Messages stay, shown as \"Deleted user\". Refused with 409 while you sell a Scheduled or Active Auction, hold the Current Bid on an Active Auction, or are a party to a Pending Sale. Clears the refresh cookie.",
+        "description": "Anonymises the account to \"Deleted user\" (placeholder email; password, phone and Google sign-in removed), ends every session and live connection, and removes your notifications, email settings and Watchlist; a checkout left open is marked failed. Bids, Sales, Ratings, Messages and paid Payments stay, shown as \"Deleted user\". Conversations with you stay readable but take no new messages. Refused with 409 while you sell a Scheduled or Active Auction, hold the Current Bid on an Active Auction, or are a party to a Pending Sale. Clears the refresh cookie.",
         "security": [
           {
             "bearerAuth": []
@@ -5629,6 +6618,318 @@
         }
       }
     },
+    "/api/v1/billing/checkout": {
+      "post": {
+        "operationId": "startCheckout",
+        "tags": [
+          "Billing"
+        ],
+        "summary": "Start buying a Plan",
+        "description": "Starts a Paystack transaction for the Plan's configured price and records a PENDING Payment. Send the browser to `authorizationUrl`; Paystack returns it to `/billing/callback?reference=...`. Buying the Plan you are on renews it (from its current end); a higher Plan starts a new period at once, with no proration. A lower Plan can't be bought while a higher one runs.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckoutRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The Paystack checkout to send the browser to",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Checkout"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "EMAIL_NOT_VERIFIED: only Verified Users can do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PLAN_DOWNGRADE_WHILE_ACTIVE: a higher Plan is running",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "PAYMENT_PROVIDER_UNAVAILABLE: Paystack did not answer; try again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/billing/payments": {
+      "get": {
+        "operationId": "listPayments",
+        "tags": [
+          "Billing"
+        ],
+        "summary": "Your payment history",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Your Payments",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/billing/payments/{reference}": {
+      "get": {
+        "operationId": "getPayment",
+        "tags": [
+          "Billing"
+        ],
+        "summary": "A Payment (its status, and its receipt once paid)",
+        "description": "The callback page polls this until the Payment is no longer PENDING.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "required": true,
+            "name": "reference",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Payment",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Payment"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "PAYMENT_NOT_FOUND: not one of yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/billing/payments/{reference}/verify": {
+      "post": {
+        "operationId": "verifyPayment",
+        "tags": [
+          "Billing"
+        ],
+        "summary": "Ask Paystack about a pending Payment",
+        "description": "The fallback for a late webhook: the server asks Paystack for the transaction and applies it exactly as the webhook would (same checks, applied once). Nothing the client sends decides the outcome.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "required": true,
+            "name": "reference",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Payment after the check",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Payment"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "PAYMENT_NOT_FOUND: not one of yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "PAYMENT_PROVIDER_UNAVAILABLE: Paystack did not answer; try again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/billing/paystack/webhook": {
+      "post": {
+        "operationId": "paystackWebhook",
+        "tags": [
+          "Billing"
+        ],
+        "summary": "Paystack webhook",
+        "description": "Called by Paystack, not by the web app. The body must be signed: `x-paystack-signature` is the hex HMAC SHA-512 of the raw body with the Paystack secret key. `charge.success` applies the Payment once per reference, only if its amount and currency match; a mismatch marks the Payment FAILED. Other events are acknowledged and ignored.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "Hex HMAC SHA-512 of the raw body"
+            },
+            "required": true,
+            "description": "Hex HMAC SHA-512 of the raw body",
+            "name": "x-paystack-signature",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "event": {
+                    "type": "string"
+                  },
+                  "data": {}
+                },
+                "required": [
+                  "event"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Received",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookAck"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "PAYSTACK_SIGNATURE_INVALID: missing or wrong signature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/sales": {
       "get": {
         "operationId": "listSales",
@@ -6359,6 +7660,299 @@
         }
       }
     },
+    "/api/v1/notifications": {
+      "get": {
+        "operationId": "listNotifications",
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "My notifications",
+        "description": "The notification centre: latest event first, a page at a time, with the unread count.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "A notification id: return the ones after it in the list (older)"
+            },
+            "required": false,
+            "description": "A notification id: return the ones after it in the list (older)",
+            "name": "before",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of notifications",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/unread-count": {
+      "get": {
+        "operationId": "getNotificationUnreadCount",
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Unread notifications",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "How many are unread",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationUnreadCount"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/{id}/read": {
+      "post": {
+        "operationId": "markNotificationRead",
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Mark a notification read",
+        "description": "Marking it again changes nothing.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Notification id"
+            },
+            "required": true,
+            "description": "Notification id",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The notification, read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Notification"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOTIFICATION_NOT_FOUND: no such notification, or not the caller's",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/read-all": {
+      "post": {
+        "operationId": "markAllNotificationsRead",
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Mark every notification read",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Nothing is unread any more",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationUnreadCount"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/preferences": {
+      "get": {
+        "operationId": "getNotificationPreferences",
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Email preferences",
+        "description": "Whether each notification type is also sent by email. Every type always appears in the notification centre.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One entry per type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPreferences"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateNotificationPreferences",
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Switch email on or off per type",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateNotificationPreferencesRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Every type's setting after the change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPreferences"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/ai/features": {
       "get": {
         "operationId": "getAiFeatures",
@@ -6748,6 +8342,487 @@
           },
           "404": {
             "description": "AUCTION_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AI_DECLINED: the model declined the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "AI_QUOTA_EXCEEDED: daily AI quota used; see Retry-After",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiQuotaExceededError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "AI_INVALID_OUTPUT: the model's reply was unusable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AI_FEATURE_DISABLED or AI_UNAVAILABLE: hide the feature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auctions/{id}/watch": {
+      "get": {
+        "operationId": "watchStatus",
+        "tags": [
+          "Watchlist"
+        ],
+        "summary": "Whether I watch this Auction (and, for its Seller, how many users do)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Auction id"
+            },
+            "required": true,
+            "description": "Auction id",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The caller's watch status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AUCTION_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "watchAuction",
+        "tags": [
+          "Watchlist"
+        ],
+        "summary": "Add the Auction to my Watchlist",
+        "description": "Idempotent. Watchers are notified when the Auction ends in 1 hour and when it closes. Bidding adds the Auction to the Bidder's Watchlist automatically. Not for the Seller, nor once the Auction is Closed.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Auction id"
+            },
+            "required": true,
+            "description": "Auction id",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Watching",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SELLER_CANNOT_WATCH",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AUCTION_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "AUCTION_CLOSED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "unwatchAuction",
+        "tags": [
+          "Watchlist"
+        ],
+        "summary": "Remove the Auction from my Watchlist",
+        "description": "Idempotent; also for Closed Auctions.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Auction id"
+            },
+            "required": true,
+            "description": "Auction id",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Not watching",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AUCTION_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/watchlist": {
+      "get": {
+        "operationId": "myWatchlist",
+        "tags": [
+          "Watchlist"
+        ],
+        "summary": "My Watchlist",
+        "description": "Open Auctions first, ending soonest first; then Closed ones, latest first.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "description": "1-based page number"
+            },
+            "required": false,
+            "description": "1-based page number",
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 48,
+              "default": 20
+            },
+            "required": false,
+            "name": "pageSize",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of the caller's Watchlist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchlistPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auctions/price-guidance": {
+      "post": {
+        "operationId": "getPriceGuidance",
+        "tags": [
+          "Auctions",
+          "AI"
+        ],
+        "summary": "Suggest a Starting Bid and Buy Now Price",
+        "description": "AI feature PRICE_GUIDANCE (counts against the daily AI quota). Finds comparable sales (Closed Auctions with a Winner, same make and model, year ±2, similar mileage, closed in the last 12 months), asks the model for its estimate, and blends the two: the more comparables, the more they weigh. Below 5 comparables the guidance is LOW confidence and `confidenceNote` says why. The prices are Suggestions for the Seller to accept; nothing is stored.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PriceGuidanceRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Suggested prices and what they are based on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceGuidance"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "EMAIL_NOT_VERIFIED: only Verified Users can do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AI_DECLINED: the model declined the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "AI_QUOTA_EXCEEDED: daily AI quota used; see Retry-After",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiQuotaExceededError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "AI_INVALID_OUTPUT: the model's reply was unusable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AI_FEATURE_DISABLED or AI_UNAVAILABLE: hide the feature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/listing-suggestions": {
+      "post": {
+        "operationId": "suggestListing",
+        "tags": [
+          "Auctions",
+          "AI"
+        ],
+        "summary": "Suggest a Vehicle's details from its photos",
+        "description": "AI feature LISTING_ASSISTANT (counts against the daily AI quota). Looks at photos the Seller uploaded for a new Auction and suggests the make, model, likely year range, body type, colour, notes on visible condition and a drafted description. Each field has a confidence, and says so when the photos don't settle it. Nothing is saved: the Seller accepts or dismisses each Suggestion in the wizard, and a field they already filled in is never replaced.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ListingSuggestionsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The Suggestions, one per field",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingSuggestions"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED; a photo that isn't the caller's usable upload is reported at `photoIds.<i>`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "EMAIL_NOT_VERIFIED: only Verified Users can do this",
             "content": {
               "application/json": {
                 "schema": {
