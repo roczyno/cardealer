@@ -43,6 +43,9 @@ export default defineConfig({
         API_PORT: String(apiPort),
         DATABASE_URL: e2eDatabaseUrl(),
         CORS_ORIGINS: webOrigin,
+        WEB_APP_URL: webOrigin,
+        // The e2e database outlives a run, and every journey comes from 127.0.0.1.
+        DISABLE_RATE_LIMITS: "true",
         LOG_LEVEL: "warn",
       },
     },

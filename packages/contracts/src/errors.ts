@@ -19,5 +19,6 @@ export const CommonErrorCode = {
   PayloadTooLarge: "PAYLOAD_TOO_LARGE",
   BadRequest: "BAD_REQUEST",
   NotReady: "NOT_READY",
+  RateLimited: "RATE_LIMITED",
   Internal: "INTERNAL_ERROR",
 } as const;

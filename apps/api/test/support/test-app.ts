@@ -67,6 +67,8 @@ export function createTestApp(options: TestAppOptions = {}) {
     DATABASE_URL: process.env.DATABASE_URL,
     CORS_ORIGINS: "http://localhost:5173",
     LOG_LEVEL: "info",
+    // Lowest bcrypt cost: hashing stays real but fast.
+    PASSWORD_HASH_ROUNDS: "4",
     ...options.env,
   });
   const logs = new LogCapture();
