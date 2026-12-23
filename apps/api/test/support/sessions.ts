@@ -62,14 +62,21 @@ export const refreshCookie = (token: string) => `${REFRESH_COOKIE_NAME}=${token}
  *     await app.http.post("/api/v1/...").set(ama.auth).send(...);
  */
 export async function signIn(app: TestApp, options: UserOptions = {}) {
-  const user = await createUser(app, options);
+  return logInAs(app, await createUser(app, options));
+}
+
+/**
+ * Logs an existing user in again through POST /auth/login, e.g. after moving the clock past their
+ * access token's 15 minutes: `const fresh = await logInAs(app, ama.user)`.
+ */
+export async function logInAs(app: TestApp, user: { email: string; password: string; [key: string]: unknown }) {
   const response = await app.http.post("/api/v1/auth/login").send({ email: user.email, password: user.password });
   if (response.status !== 200) throw new Error(`Log in failed: ${response.status} ${JSON.stringify(response.body)}`);
   const accessToken: string = response.body.accessToken;
   const refreshToken = refreshTokenFrom(response);
   if (!refreshToken) throw new Error("Log in did not set the refresh cookie");
   return {
-    user,
+    user: user as Awaited<ReturnType<typeof createUser>>,
     accessToken,
     refreshToken,
     /** Pass to `.set(...)` on a supertest request. */

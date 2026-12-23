@@ -47,6 +47,10 @@ const SettingsSchema = z.object({
    * (e.g. the web host proxying /api); "none" allows a cross-site API but relies on third-party cookies.
    */
   REFRESH_COOKIE_SAME_SITE: z.enum(["strict", "lax", "none"]).default("strict"),
+  /** Shortest Auction allowed, from its start to its end. */
+  AUCTION_MIN_DURATION_MINUTES: z.coerce.number().int().min(1).default(60),
+  /** Longest Auction allowed, from its start to its end. */
+  AUCTION_MAX_DURATION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
 });
 
 const ConfigSchema = SettingsSchema
@@ -58,6 +62,13 @@ const ConfigSchema = SettingsSchema
       for (const variable of ["WEB_APP_URL", "RESEND_API_KEY", "EMAIL_FROM", "JWT_SECRET"] as const) {
         if (!config[variable]) ctx.addIssue({ code: "custom", path: [variable], message: "is required in production" });
       }
+    }
+    if (config.AUCTION_MIN_DURATION_MINUTES >= config.AUCTION_MAX_DURATION_DAYS * 24 * 60) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["AUCTION_MIN_DURATION_MINUTES"],
+        message: "must be shorter than AUCTION_MAX_DURATION_DAYS",
+      });
     }
   })
   .transform(({ WEB_APP_URL, EMAIL_FROM, JWT_SECRET, ...config }) => ({

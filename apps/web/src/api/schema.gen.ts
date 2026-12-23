@@ -259,6 +259,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auctions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create an Auction for one Vehicle
+         * @description Only Verified Users can sell. With no `startsAt` the Auction is Active at once; a future `startsAt` makes it Scheduled. Timing problems (start in the past, end not after start, duration outside the limits, year in the future) are VALIDATION_FAILED with details naming the field.
+         */
+        post: operations["createAuction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auctions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read an Auction
+         * @description Public. `status` and `timeLeft` are computed from the server's clock on every read.
+         */
+        get: operations["getAuction"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete an Auction
+         * @description Only the Seller, and only while it has no Bids and no Winner.
+         */
+        delete: operations["deleteAuction"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auctions/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close an Auction early, as Unsold
+         * @description Only the Seller, and only before the first Bid. Works on Scheduled and Active Auctions.
+         */
+        post: operations["closeAuction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -399,6 +463,166 @@ export interface components {
             currentPassword: string;
             /** @description 10–128 characters, no composition rules */
             newPassword: string;
+        };
+        Auction: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /**
+             * @description Computed at read time from the clock: Active from `startsAt`, Closed from `endsAt` or once closed early
+             * @enum {string}
+             */
+            status: "SCHEDULED" | "ACTIVE" | "CLOSED";
+            vehicle: components["schemas"]["Vehicle"];
+            location: components["schemas"]["Location"];
+            /**
+             * @description Amount in pesewas (GHS 1 = 100 pesewas)
+             * @example 5000000
+             */
+            startingBid: number;
+            /**
+             * @description Amount in pesewas (GHS 1 = 100 pesewas)
+             * @example 5000000
+             */
+            buyNowPrice: number | null;
+            /**
+             * @description The highest Bid so far; null before the first Bid
+             * @example 5000000
+             */
+            currentBid: number | null;
+            bidCount: number;
+            seller: components["schemas"]["PublicUser"];
+            /** Format: date-time */
+            startsAt: string;
+            /**
+             * Format: date-time
+             * @description Can move later through Extensions
+             */
+            endsAt: string;
+            /**
+             * Format: date-time
+             * @description When the Auction was finalised as Closed
+             */
+            closedAt: string | null;
+            closeReason: components["schemas"]["AuctionCloseReason"];
+            /**
+             * @description Set once the Auction is finalised as Closed
+             * @enum {string|null}
+             */
+            outcome: "WINNER" | "UNSOLD" | null;
+            /**
+             * @description Milliseconds until `endsAt` at `serverTime`; 0 once Closed
+             * @example 86400000
+             */
+            timeLeft: number;
+            /**
+             * Format: date-time
+             * @description The server's clock when this was read, to correct countdowns
+             */
+            serverTime: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        Vehicle: {
+            make: string;
+            model: string;
+            year: number;
+            mileageKm: number;
+            engineSizeCc: number | null;
+            colour: string;
+            transmission: components["schemas"]["Transmission"];
+            fuelType: components["schemas"]["FuelType"];
+            bodyType: components["schemas"]["BodyType"];
+            conditionIssues: components["schemas"]["ConditionIssue"][];
+            conditionNotes: string | null;
+            description: string;
+            vin: string | null;
+        };
+        /** @enum {string} */
+        Transmission: "AUTOMATIC" | "MANUAL" | "CVT";
+        /** @enum {string} */
+        FuelType: "PETROL" | "DIESEL" | "HYBRID" | "ELECTRIC" | "LPG";
+        /** @enum {string} */
+        BodyType: "SEDAN" | "HATCHBACK" | "SUV" | "PICKUP" | "VAN" | "MINIBUS" | "COUPE" | "CONVERTIBLE" | "WAGON" | "TRUCK";
+        /** @enum {string} */
+        ConditionIssue: "ACCIDENT_DAMAGE" | "FLOOD_DAMAGE" | "ENGINE_PROBLEMS" | "TRANSMISSION_PROBLEMS" | "ELECTRICAL_PROBLEMS" | "SUSPENSION_PROBLEMS" | "BRAKE_PROBLEMS" | "AIR_CONDITIONING_FAULTY" | "WARNING_LIGHTS_ON" | "RUST" | "PAINT_DAMAGE" | "INTERIOR_DAMAGE" | "TYRES_WORN";
+        Location: {
+            region: components["schemas"]["GhanaRegion"];
+            /** @example Accra */
+            city: string;
+        };
+        /**
+         * @description One of Ghana's 16 regions
+         * @enum {string}
+         */
+        GhanaRegion: "AHAFO" | "ASHANTI" | "BONO" | "BONO_EAST" | "CENTRAL" | "EASTERN" | "GREATER_ACCRA" | "NORTHERN" | "NORTH_EAST" | "OTI" | "SAVANNAH" | "UPPER_EAST" | "UPPER_WEST" | "VOLTA" | "WESTERN" | "WESTERN_NORTH";
+        PublicUser: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description First name and last initial
+             * @example Ama M.
+             */
+            displayName: string;
+        };
+        /** @enum {string|null} */
+        AuctionCloseReason: "ENDED" | "BUY_NOW" | "SELLER_CLOSED" | null;
+        CreateAuctionRequest: {
+            /** @example 2018 Toyota Corolla LE, one owner */
+            title: string;
+            vehicle: components["schemas"]["VehicleInput"];
+            location: components["schemas"]["Location"];
+            /**
+             * @description Amount in pesewas (GHS 1 = 100 pesewas)
+             * @example 5000000
+             */
+            startingBid: number;
+            /**
+             * @description Optional; must be above the Starting Bid
+             * @example 5000000
+             */
+            buyNowPrice?: number | null;
+            /**
+             * Format: date-time
+             * @description When bidding opens. Omit to start now (Active at once); a future instant makes the Auction Scheduled. Can't be in the past.
+             */
+            startsAt?: string | null;
+            /**
+             * Format: date-time
+             * @description When bidding closes. After the start, within the configured duration limits (default 1 hour to 30 days).
+             */
+            endsAt: string;
+        };
+        VehicleInput: {
+            /** @example Toyota */
+            make: string;
+            /** @example Corolla */
+            model: string;
+            /**
+             * @description Model year; at most next year (checked against the server's clock)
+             * @example 2018
+             */
+            year: number;
+            /** @example 84000 */
+            mileageKm: number;
+            /**
+             * @description Engine displacement in cc. Required unless the fuel type is ELECTRIC.
+             * @example 1800
+             */
+            engineSizeCc?: number | null;
+            /** @example Silver */
+            colour: string;
+            transmission: components["schemas"]["Transmission"];
+            fuelType: components["schemas"]["FuelType"];
+            bodyType: components["schemas"]["BodyType"];
+            /**
+             * @description Known issues from the checklist; empty when there are none
+             * @default []
+             */
+            conditionIssues: components["schemas"]["ConditionIssue"][];
+            conditionNotes?: string | null;
+            description: string;
+            vin?: string | "" | null;
         };
     };
     responses: never;
@@ -938,6 +1162,207 @@ export interface operations {
             };
             /** @description RATE_LIMITED: too many attempts. Wait `Retry-After` seconds. */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    createAuction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CreateAuctionRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    /** @description URL of the new Auction */
+                    Location: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auction"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description EMAIL_NOT_VERIFIED: only Verified Users can do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getAuction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Auction id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Auction */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auction"];
+                };
+            };
+            /** @description AUCTION_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    deleteAuction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Auction id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_SELLER */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description AUCTION_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description AUCTION_HAS_BIDS */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    closeAuction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Auction id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Closed, Unsold */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auction"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_SELLER */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description AUCTION_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description AUCTION_HAS_BIDS or AUCTION_CLOSED */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -36,6 +36,9 @@ model User {
 
   oneTimeTokens   OneTimeToken[]
   sessionFamilies SessionFamily[]
+  auctionsSelling Auction[]       @relation("AuctionSeller")
+  auctionsLeading Auction[]       @relation("AuctionHighBidder")
+  auctionsWon     Auction[]       @relation("AuctionWinner")
 
   @@map("users")
 }
@@ -117,4 +120,146 @@ model RefreshToken {
 
   @@index([familyId])
   @@map("refresh_tokens")
+}
+
+// ---------------------------------------------------------------------------
+// Auctions. An Auction sells exactly one Vehicle; the Vehicle's fields live on the same row
+// (the API nests them under `vehicle`) so full-text search and filters need no join.
+// Check constraints (see the migration): starting_bid > 0, buy_now_price > starting_bid,
+// ends_at > starts_at, bid_count >= 0.
+
+enum Transmission {
+  AUTOMATIC
+  MANUAL
+  CVT
+}
+
+enum FuelType {
+  PETROL
+  DIESEL
+  HYBRID
+  ELECTRIC
+  LPG
+}
+
+enum BodyType {
+  SEDAN
+  HATCHBACK
+  SUV
+  PICKUP
+  VAN
+  MINIBUS
+  COUPE
+  CONVERTIBLE
+  WAGON
+  TRUCK
+}
+
+/// The condition checklist (known issues). Keep in step with ConditionIssueSchema in contracts.
+enum ConditionIssue {
+  ACCIDENT_DAMAGE
+  FLOOD_DAMAGE
+  ENGINE_PROBLEMS
+  TRANSMISSION_PROBLEMS
+  ELECTRICAL_PROBLEMS
+  SUSPENSION_PROBLEMS
+  BRAKE_PROBLEMS
+  AIR_CONDITIONING_FAULTY
+  WARNING_LIGHTS_ON
+  RUST
+  PAINT_DAMAGE
+  INTERIOR_DAMAGE
+  TYRES_WORN
+}
+
+enum GhanaRegion {
+  AHAFO
+  ASHANTI
+  BONO
+  BONO_EAST
+  CENTRAL
+  EASTERN
+  GREATER_ACCRA
+  NORTHERN
+  NORTH_EAST
+  OTI
+  SAVANNAH
+  UPPER_EAST
+  UPPER_WEST
+  VOLTA
+  WESTERN
+  WESTERN_NORTH
+}
+
+/// Stored lifecycle state. Until the lifecycle jobs (#22) run, SCHEDULED rows past starts_at and
+/// non-CLOSED rows past ends_at are only *read* as Active / Closed (see auctionStatusAt).
+enum AuctionStatus {
+  SCHEDULED
+  ACTIVE
+  CLOSED
+}
+
+enum AuctionCloseReason {
+  /// The end time passed (close job).
+  ENDED
+  BUY_NOW
+  /// The Seller closed it before any Bid: Unsold.
+  SELLER_CLOSED
+}
+
+model Auction {
+  id       String @id @default(uuid(7)) @db.Uuid
+  sellerId String @map("seller_id") @db.Uuid
+  title    String
+
+  // The Vehicle
+  make            String
+  model           String
+  year            Int
+  mileageKm       Int              @map("mileage_km")
+  /// Null only for electric vehicles.
+  engineSizeCc    Int?             @map("engine_size_cc")
+  colour          String
+  transmission    Transmission
+  fuelType        FuelType         @map("fuel_type")
+  bodyType        BodyType         @map("body_type")
+  conditionIssues ConditionIssue[] @map("condition_issues")
+  conditionNotes  String?          @map("condition_notes")
+  description     String
+  vin             String?
+
+  // Location
+  region GhanaRegion
+  city   String
+
+  // Pricing, in pesewas
+  startingBid  Int     @map("starting_bid")
+  buyNowPrice  Int?    @map("buy_now_price")
+  /// The highest Bid so far; null before the first Bid. Bids update it atomically (ADR-0004).
+  currentBid   Int?    @map("current_bid")
+  bidCount     Int     @default(0) @map("bid_count")
+  /// Who holds the Current Bid.
+  highBidderId String? @map("high_bidder_id") @db.Uuid
+
+  // Lifecycle
+  status      AuctionStatus
+  startsAt    DateTime            @map("starts_at") @db.Timestamptz(3)
+  /// Moves later with each Extension.
+  endsAt      DateTime            @map("ends_at") @db.Timestamptz(3)
+  closedAt    DateTime?           @map("closed_at") @db.Timestamptz(3)
+  closeReason AuctionCloseReason? @map("close_reason")
+  /// Set on close when there is a Winner (highest Bidder or Buy Now buyer); null when Unsold.
+  winnerId    String?             @map("winner_id") @db.Uuid
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  seller     User  @relation("AuctionSeller", fields: [sellerId], references: [id])
+  highBidder User? @relation("AuctionHighBidder", fields: [highBidderId], references: [id])
+  winner     User? @relation("AuctionWinner", fields: [winnerId], references: [id])
+
+  @@index([sellerId])
+  @@index([status, endsAt])
+  @@index([status, startsAt])
+  @@map("auctions")
 }
