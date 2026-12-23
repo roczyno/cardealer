@@ -1,11 +1,12 @@
 import type { OpenAPIRegistry } from "@asteasolutions/zod-to-openapi";
 import { z } from "zod";
+import { ProfileSchema } from "./account.ts";
 import { AcceptedResponseSchema, EmailSchema, PASSWORD_MAX_LENGTH, PasswordSchema } from "./auth.ts";
 import { ErrorResponseSchema } from "./errors.ts";
 import { jsonContent } from "./http.ts";
 import { bearerSecurity, protectedResponses, REFRESH_COOKIE_NAME, REFRESH_PATH, SessionResponseSchema } from "./sessions.ts";
 
-// Forgot, reset and change password (1.6).
+// Forgot, reset and change password (1.6), and set password for Google-only users (1.7).
 
 export const ForgotPasswordRequestSchema = z.object({ email: EmailSchema }).meta({ id: "ForgotPasswordRequest" });
 export type ForgotPasswordRequest = z.input<typeof ForgotPasswordRequestSchema>;
@@ -45,11 +46,17 @@ export const PasswordResetErrorCode = {
 } as const;
 export type PasswordResetErrorCode = (typeof PasswordResetErrorCode)[keyof typeof PasswordResetErrorCode];
 
+/** A first password for an account that has none (a Google-only user). */
+export const SetPasswordRequestSchema = z.object({ password: PasswordSchema }).meta({ id: "SetPasswordRequest" });
+export type SetPasswordRequest = z.input<typeof SetPasswordRequestSchema>;
+
 export const PasswordErrorCode = {
   /** Change password: the current password does not match. */
   CurrentPasswordIncorrect: "CURRENT_PASSWORD_INCORRECT",
   /** Change password: the account has no password yet (Google-only); it must set one instead. */
   PasswordNotSet: "PASSWORD_NOT_SET",
+  /** Set password: the account already has a password; changing it needs the current one. */
+  PasswordAlreadySet: "PASSWORD_ALREADY_SET",
 } as const;
 export type PasswordErrorCode = (typeof PasswordErrorCode)[keyof typeof PasswordErrorCode];
 
@@ -113,6 +120,25 @@ export function registerPasswordPaths(registry: OpenAPIRegistry) {
       409: jsonContent(ErrorResponseSchema, `${PasswordErrorCode.PasswordNotSet}: the account has no password to change`),
       ...protectedResponses,
       429: rateLimited,
+    },
+  });
+
+  registry.registerPath({
+    method: "post",
+    path: "/api/v1/me/set-password",
+    operationId: "setPassword",
+    tags: ["Account"],
+    summary: "Add a password to an account that has none",
+    description:
+      "For Google-only users: adds email-and-password sign-in. Accounts that already have a password get 409; " +
+      "changing a password needs the current one.",
+    security: bearerSecurity,
+    request: { body: { content: { "application/json": { schema: SetPasswordRequestSchema } } } },
+    responses: {
+      200: jsonContent(ProfileSchema, "Your profile, now listing PASSWORD among your sign-in methods"),
+      400: jsonContent(ErrorResponseSchema, "VALIDATION_FAILED: the password breaks the password policy"),
+      409: jsonContent(ErrorResponseSchema, PasswordErrorCode.PasswordAlreadySet),
+      ...protectedResponses,
     },
   });
 }

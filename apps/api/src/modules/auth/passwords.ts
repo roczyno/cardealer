@@ -11,6 +11,8 @@ import { sessionService } from "./sessions.ts";
 
 export const PASSWORD_RESET_TOKEN_TTL_MS = 30 * 60 * 1000;
 
+const passwordAlreadySet = () =>
+  new AppError(409, PasswordErrorCode.PasswordAlreadySet, "You already have a password. Change it instead.");
 const currentPasswordIncorrect = () =>
   new AppError(400, PasswordErrorCode.CurrentPasswordIncorrect, "Your current password is incorrect.");
 
@@ -27,7 +29,7 @@ const resetFailures: Record<TokenFailure, { code: string; message: string }> = {
   },
 };
 
-/** Forgot, reset and change password. */
+/** Forgot, reset, change and (for Google-only users) set password. */
 export function passwordService(deps: Dependencies) {
   const { db, clock, config } = deps;
   const deliver = emailDelivery(deps);
@@ -38,12 +40,12 @@ export function passwordService(deps: Dependencies) {
    * Replaces a user's password: the one flow behind reset, change and (for Google-only users) set
    * password. Hashes the new password first (slow, so outside the transaction), then in one transaction
    * runs `claim`, which checks the caller may do this and returns the user id (or throws), stores the
-   * hash and ends the user's sessions, keeping `keepSessionId` if given. Finally emails the owner.
+   * hash and ends the user's sessions (if `endSessions` is given), keeping `keepSessionId`. Finally emails the owner.
    */
   async function replacePassword(options: {
     password: string;
     claim: (tx: Transaction) => Promise<string>;
-    endSessions: SessionRevocationReason;
+    endSessions?: SessionRevocationReason;
     keepSessionId?: string;
     notice: PasswordChangeKind;
   }): Promise<User> {
@@ -51,7 +53,7 @@ export function passwordService(deps: Dependencies) {
     const user = await db.$transaction(async (tx) => {
       const userId = await options.claim(tx);
       const user = await tx.user.update({ where: { id: userId }, data: { passwordHash, updatedAt: clock.now() } });
-      await sessions.revokeAll(userId, options.endSessions, { except: options.keepSessionId, tx });
+      if (options.endSessions) await sessions.revokeAll(userId, options.endSessions, { except: options.keepSessionId, tx });
       return user;
     });
     deliver(user.email, passwordChangedTemplate({ firstName: user.firstName, how: options.notice, forgotPasswordUrl: link("/forgot-password") }));
@@ -93,6 +95,23 @@ export function passwordService(deps: Dependencies) {
         },
       });
       return { userId: user.id };
+    },
+
+    /**
+     * Adds a first password to an account that has none (a Google-only user). Sessions are kept: no
+     * credential was replaced. An account that has a password gets 409: replacing one needs the current one.
+     */
+    async setPassword(options: { userId: string; password: string }) {
+      await replacePassword({
+        password: options.password,
+        notice: "set",
+        claim: async (tx) => {
+          // Conditional update: locks the row, so of two concurrent requests only one finds no password.
+          const claimed = await tx.user.updateMany({ where: { id: options.userId, passwordHash: null }, data: { updatedAt: clock.now() } });
+          if (claimed.count === 0) throw passwordAlreadySet();
+          return options.userId;
+        },
+      });
     },
 
     /**

@@ -58,6 +58,15 @@ const SettingsSchema = z.object({
   R2_BUCKET: z.string().min(1).optional(),
   /** Public origin of the bucket (r2.dev subdomain or custom domain) where photos are viewed. */
   R2_PUBLIC_URL: z.url({ protocol: /^https?$/ }).optional(),
+  /**
+   * OAuth client id of the Google Cloud web client. Turns Google sign-in on: the API accepts ID tokens
+   * issued to it and tells the web app to show the button. Unset (or empty) turns Google sign-in off.
+   */
+  GOOGLE_CLIENT_ID: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => value || undefined),
   /** Shortest Auction allowed, from its start to its end. */
   AUCTION_MIN_DURATION_MINUTES: z.coerce.number().int().min(1).default(60),
   /** Longest Auction allowed, from its start to its end. */
