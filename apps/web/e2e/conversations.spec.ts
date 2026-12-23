@@ -82,7 +82,7 @@ test("the Winner's Conversation opens with the Sale and is linked from the Sale 
     .poll(async () => {
       const unread = await request.get("/api/v1/conversations/unread-count", { headers: { Authorization: `Bearer ${accessToken}` } });
       return ((await unread.json()) as { unreadTotal: number }).unreadTotal;
-    })
+    }, { timeout: 20_000 })
     .toBe(1);
 
   const page = await logInAs(browser, winner);

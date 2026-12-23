@@ -23,6 +23,8 @@ test("a buyer searches in their own words on the browse page, sees how it was un
 
   await logIn(page, buyer);
   await page.goto("/auctions");
+  // The page load restores the session first; until then the box can't tell who is searching.
+  await expect(page.getByRole("banner").getByRole("link", { name: "Ama" })).toBeVisible();
 
   await page.getByLabel("Search in your own words").fill(`Toyota saloon ${marker} in Kumasi for my uncle`);
   await page.getByRole("search").filter({ has: page.getByLabel("Search in your own words") }).getByRole("button", { name: "Search" }).click();
