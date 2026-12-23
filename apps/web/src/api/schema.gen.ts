@@ -531,6 +531,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Sales
+         * @description Every Sale the caller is a party to, as Seller or Winner, newest first.
+         */
+        get: operations["listSales"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A Sale
+         * @description Only its two parties can read it; they see each other's phone number.
+         */
+        get: operations["getSale"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/{id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm the Sale went through
+         * @description Records the caller's confirmation. Once both parties have confirmed, the Sale is Completed. Confirming twice changes nothing.
+         */
+        post: operations["confirmSale"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/{id}/fell-through": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark the Sale Fell Through
+         * @description Either party may, with a reason, while the Sale is unresolved (even after confirming). Final.
+         */
+        post: operations["markSaleFellThrough"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ai/features": {
         parameters: {
             query?: never;
@@ -1184,6 +1264,95 @@ export interface components {
             auctionLimit: number | null;
             /** @description The user's Scheduled and Active Auctions */
             auctionsInUse: number;
+        };
+        SaleList: {
+            /** @description Newest first */
+            items: components["schemas"]["Sale"][];
+        };
+        Sale: {
+            /** Format: uuid */
+            id: string;
+            auction: components["schemas"]["SaleAuction"];
+            /**
+             * @description The winning amount (the final Current Bid, or the Buy Now Price)
+             * @example 5000000
+             */
+            amount: number;
+            status: components["schemas"]["SaleStatus"];
+            /**
+             * @description The caller's side of the Sale
+             * @enum {string}
+             */
+            role: "SELLER" | "WINNER";
+            seller: components["schemas"]["SaleParty"];
+            winner: components["schemas"]["SaleParty"];
+            /** @description Set when the Sale Fell Through */
+            fellThrough: {
+                /**
+                 * @description Which party marked it Fell Through
+                 * @enum {string}
+                 */
+                by: "SELLER" | "WINNER";
+                reason: string;
+            } | null;
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description When it became Completed or Fell Through
+             */
+            resolvedAt: string | null;
+        };
+        SaleAuction: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            vehicle: {
+                make: string;
+                model: string;
+                year: number;
+                mileageKm: number;
+                transmission: components["schemas"]["Transmission"];
+                fuelType: components["schemas"]["FuelType"];
+                bodyType: components["schemas"]["BodyType"];
+            };
+            /** @description The Auction's first photo, its Cover Photo */
+            coverPhoto: {
+                /** Format: uuid */
+                id: string;
+                /** @description Public URL of the image */
+                url: string;
+            } | null;
+        };
+        /** @enum {string} */
+        SaleStatus: "PENDING" | "COMPLETED" | "FELL_THROUGH";
+        SaleParty: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description First name and last initial
+             * @example Ama M.
+             */
+            displayName: string;
+            /**
+             * @description Full name
+             * @example Ama Mensah
+             */
+            name: string;
+            /**
+             * @description Shown only to the two parties of the Sale; null when not set
+             * @example +233241234567
+             */
+            phone: string | null;
+            /**
+             * Format: date-time
+             * @description When this party confirmed the Sale went through
+             */
+            confirmedAt: string | null;
+        };
+        MarkFellThroughRequest: {
+            /** @example The buyer did not come to collect the car. */
+            reason: string;
         };
         AiFeatures: {
             features: {
@@ -2507,6 +2676,189 @@ export interface operations {
             };
             /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listSales: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's Sales */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaleList"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getSale: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Sale id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Sale */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sale"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SALE_NOT_FOUND: no such Sale, or the caller is not a party to it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    confirmSale: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Sale id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Sale after the confirmation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sale"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SALE_NOT_FOUND: no such Sale, or the caller is not a party to it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SALE_RESOLVED: already Completed or Fell Through */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    markSaleFellThrough: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Sale id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["MarkFellThroughRequest"];
+            };
+        };
+        responses: {
+            /** @description The Sale, now Fell Through */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sale"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SALE_NOT_FOUND: no such Sale, or the caller is not a party to it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SALE_RESOLVED: already Completed or Fell Through */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

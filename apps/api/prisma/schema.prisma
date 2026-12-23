@@ -44,6 +44,8 @@ model User {
   externalIdentities ExternalIdentity[]
   photoUploads       Photo[]
   aiCalls            AiCall[]
+  salesAsSeller      Sale[]             @relation("SaleSeller")
+  salesAsWinner      Sale[]             @relation("SaleWinner")
 
   @@map("users")
 }
@@ -300,6 +302,7 @@ model Auction {
   winner     User? @relation("AuctionWinner", fields: [winnerId], references: [id])
   photos     Photo[]
   bids       Bid[]
+  sale       Sale?
 
   @@index([sellerId])
   @@index([status, endsAt])
@@ -354,6 +357,57 @@ model Bid {
   @@index([auctionId, placedAt(sort: Desc)])
   @@index([bidderId])
   @@map("bids")
+}
+
+// ---------------------------------------------------------------------------
+// Sales (#26, ADR-0006): the agreement between the Winner and the Seller of a Closed Auction, settled
+// off-platform. Created by the after-close job (or the Sales sweep); one per Auction.
+// ---------------------------------------------------------------------------
+
+/// PENDING until resolved; COMPLETED and FELL_THROUGH are final.
+enum SaleStatus {
+  PENDING
+  COMPLETED
+  FELL_THROUGH
+}
+
+/// Which party of a Sale did something.
+enum SaleParty {
+  SELLER
+  WINNER
+}
+
+model Sale {
+  id        String     @id @default(uuid(7)) @db.Uuid
+  auctionId String     @unique @map("auction_id") @db.Uuid
+  sellerId  String     @map("seller_id") @db.Uuid
+  winnerId  String     @map("winner_id") @db.Uuid
+  /// The winning amount in pesewas (final Current Bid or Buy Now Price).
+  amount    Int
+  status    SaleStatus @default(PENDING)
+
+  sellerConfirmedAt DateTime?  @map("seller_confirmed_at") @db.Timestamptz(3)
+  winnerConfirmedAt DateTime?  @map("winner_confirmed_at") @db.Timestamptz(3)
+  /// Set with FELL_THROUGH.
+  fellThroughBy     SaleParty? @map("fell_through_by")
+  fellThroughReason String?    @map("fell_through_reason")
+  /// When it became COMPLETED or FELL_THROUGH.
+  resolvedAt        DateTime?  @map("resolved_at") @db.Timestamptz(3)
+  /// How many "still unresolved" reminders went out: 1 after 7 days, 2 after 14 (claimed before sending).
+  remindersSent     Int        @default(0) @map("reminders_sent")
+
+  /// From the app clock, so reminders follow the injected clock.
+  createdAt DateTime @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  auction Auction @relation(fields: [auctionId], references: [id], onDelete: Restrict)
+  seller  User    @relation("SaleSeller", fields: [sellerId], references: [id], onDelete: Restrict)
+  winner  User    @relation("SaleWinner", fields: [winnerId], references: [id], onDelete: Restrict)
+
+  @@index([sellerId, createdAt(sort: Desc)])
+  @@index([winnerId, createdAt(sort: Desc)])
+  @@index([status, createdAt])
+  @@map("sales")
 }
 
 /// The tier a Seller is on. FREE is the default and has no Subscription row.

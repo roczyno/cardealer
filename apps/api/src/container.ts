@@ -15,6 +15,8 @@ import { createDatabaseClient, type Database } from "./db/client.ts";
 import { jobDefinitions } from "./jobs.ts";
 import { createLogger, type Logger } from "./logger.ts";
 import { auctionJobScheduler } from "./modules/auctions/auction-jobs.ts";
+import { SaleEventBus } from "./modules/sales/sale-events.ts";
+import { saleEventSubscribers } from "./modules/sales/sale-subscribers.ts";
 import type { AiClient } from "./ports/ai-client.ts";
 import type { AuctionEvents } from "./ports/auction-events.ts";
 import type { AuctionScheduler } from "./ports/auction-scheduler.ts";
@@ -46,6 +48,11 @@ export interface Dependencies {
   auctionScheduler: AuctionScheduler;
   /** Null when AI is not configured: every AI feature is then unavailable (and hidden). */
   ai: AiClient | null;
+  /**
+   * The post-commit Sale hook: "Sale created / Sale state changed / reminder" for Conversations,
+   * Notifications and Ratings. Subscribers are listed in `modules/sales/sale-subscribers.ts`.
+   */
+  saleEvents: SaleEventBus;
 }
 
 /**
@@ -68,8 +75,10 @@ export function buildContainer(config: Config, overrides: Partial<Omit<Dependenc
     jobs,
     auctionScheduler: overrides.auctionScheduler ?? auctionJobScheduler(jobs),
     ai: overrides.ai !== undefined ? overrides.ai : aiClient(config),
+    saleEvents: overrides.saleEvents ?? new SaleEventBus(logger),
   };
   for (const definition of jobDefinitions(deps)) jobs.define(definition);
+  for (const subscriber of saleEventSubscribers(deps)) deps.saleEvents.subscribe(subscriber);
   return deps;
 }
 
