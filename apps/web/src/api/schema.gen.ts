@@ -199,6 +199,66 @@ export interface paths {
         patch: operations["updateProfile"];
         trace?: never;
     };
+    "/api/v1/auth/forgot-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Email a password reset link
+         * @description Emails a single-use reset link, valid 30 minutes, to the account with this email, replacing earlier links. The response is identical whether or not the email is registered.
+         */
+        post: operations["forgotPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/reset-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set a new password with the token from a reset link
+         * @description Sets the password, ends every session of the account, invalidates its other reset links, emails a "password changed" notice, and signs the user in (like log in). Using the emailed link also verifies the email.
+         */
+        post: operations["resetPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change your password
+         * @description Requires the current password. Ends every other session (this one stays signed in) and emails a "password changed" notice.
+         */
+        post: operations["changePassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/photo-uploads": {
         parameters: {
             query?: never;
@@ -226,13 +286,37 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Browse and search Auctions
+         * @description Public. Filters (`AuctionFilters`), full-text search over make, model, title and description, sorting and pagination. List filters accept repeated parameters (`bodyType=SUV&bodyType=PICKUP`) or commas (`bodyType=SUV,PICKUP`); empty parameters are ignored.
+         */
+        get: operations["browseAuctions"];
         put?: never;
         /**
          * Create an Auction for one Vehicle
          * @description Only Verified Users can sell. With no `startsAt` the Auction is Active at once; a future `startsAt` makes it Scheduled. Timing problems (start in the past, end not after start, duration outside the limits, year in the future) are VALIDATION_FAILED with details naming the field, as are photos that are not the Seller's own finished, unused uploads from the last 24 hours (`photoIds.<index>`). The Seller's Plan limits how many of their Auctions can be Scheduled or Active at once (Free 1, Standard 5, Premium unlimited): PLAN_LIMIT_REACHED.
          */
         post: operations["createAuction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auctions/{id}/similar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Similar Auctions
+         * @description Public. Up to 6 Scheduled or Active Auctions of the same make and model, year within 2, and price within 30% of this one's (Current Bid, or Starting Bid), closest price first.
+         */
+        get: operations["similarAuctions"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -277,6 +361,50 @@ export interface paths {
          * @description Only the Seller, and only before the first Bid. Works on Scheduled and Active Auctions.
          */
         post: operations["closeAuction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auctions/{id}/bids": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bid history
+         * @description Public. Amount, Bidder display name and time, newest first.
+         */
+        get: operations["listBids"];
+        put?: never;
+        /**
+         * Place a Bid
+         * @description Only Verified Users, never the Seller, and not while already holding the Current Bid. The Auction must be Active and before its end time (whether or not it has been closed yet). A Bid in the final minutes pushes the end time back (Extension). Bids are binding.
+         */
+        post: operations["placeBid"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auctions/{id}/buy-now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Buy Now
+         * @description Buys the Vehicle at exactly the Buy Now Price: closes the Auction at once and makes the caller its Winner. Only while the Auction is Active and its Current Bid is below the Buy Now Price. Recorded as a Bid.
+         */
+        post: operations["buyNow"];
         delete?: never;
         options?: never;
         head?: never;
@@ -446,6 +574,24 @@ export interface components {
              */
             phone?: string | null;
         };
+        ForgotPasswordRequest: {
+            /**
+             * Format: email
+             * @example ama.mensah@example.com
+             */
+            email: string;
+        };
+        ResetPasswordRequest: {
+            /** @description The token from the reset link */
+            token: string;
+            /** @description 10–128 characters, no composition rules */
+            password: string;
+        };
+        ChangePasswordRequest: {
+            currentPassword: string;
+            /** @description 10–128 characters, no composition rules */
+            newPassword: string;
+        };
         PhotoUpload: {
             /**
              * Format: uuid
@@ -478,6 +624,104 @@ export interface components {
         };
         /** @enum {string} */
         PhotoContentType: "image/jpeg" | "image/png" | "image/webp";
+        AuctionPage: {
+            items: components["schemas"]["AuctionSummary"][];
+            page: number;
+            pageSize: number;
+            /** @description Matching Auctions across every page */
+            total: number;
+            totalPages: number;
+            /**
+             * Format: date-time
+             * @description The server's clock when this was read, to correct countdowns
+             */
+            serverTime: string;
+        };
+        AuctionSummary: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /**
+             * @description Computed at read time from the clock: Active from `startsAt`, Closed from `endsAt` or once closed early
+             * @enum {string}
+             */
+            status: "SCHEDULED" | "ACTIVE" | "CLOSED";
+            location: components["schemas"]["Location"];
+            /**
+             * @description Amount in pesewas (GHS 1 = 100 pesewas)
+             * @example 5000000
+             */
+            startingBid: number;
+            /**
+             * @description Amount in pesewas (GHS 1 = 100 pesewas)
+             * @example 5000000
+             */
+            buyNowPrice: number | null;
+            /**
+             * @description The highest Bid so far; null before the first Bid
+             * @example 5000000
+             */
+            currentBid: number | null;
+            bidCount: number;
+            /** Format: date-time */
+            startsAt: string;
+            /**
+             * Format: date-time
+             * @description Can move later through Extensions
+             */
+            endsAt: string;
+            /**
+             * @description Milliseconds until `endsAt` at `serverTime`; 0 once Closed
+             * @example 86400000
+             */
+            timeLeft: number;
+            /** Format: date-time */
+            createdAt: string;
+            vehicle: {
+                make: string;
+                model: string;
+                year: number;
+                mileageKm: number;
+                transmission: components["schemas"]["Transmission"];
+                fuelType: components["schemas"]["FuelType"];
+                bodyType: components["schemas"]["BodyType"];
+            };
+            /** @description The Auction's first photo, its Cover Photo */
+            coverPhoto: {
+                /** Format: uuid */
+                id: string;
+                /** @description Public URL of the image */
+                url: string;
+            } | null;
+        };
+        Location: {
+            region: components["schemas"]["GhanaRegion"];
+            /** @example Accra */
+            city: string;
+        };
+        /**
+         * @description One of Ghana's 16 regions
+         * @enum {string}
+         */
+        GhanaRegion: "AHAFO" | "ASHANTI" | "BONO" | "BONO_EAST" | "CENTRAL" | "EASTERN" | "GREATER_ACCRA" | "NORTHERN" | "NORTH_EAST" | "OTI" | "SAVANNAH" | "UPPER_EAST" | "UPPER_WEST" | "VOLTA" | "WESTERN" | "WESTERN_NORTH";
+        /** @enum {string} */
+        Transmission: "AUTOMATIC" | "MANUAL" | "CVT";
+        /** @enum {string} */
+        FuelType: "PETROL" | "DIESEL" | "HYBRID" | "ELECTRIC" | "LPG";
+        /** @enum {string} */
+        BodyType: "SEDAN" | "HATCHBACK" | "SUV" | "PICKUP" | "VAN" | "MINIBUS" | "COUPE" | "CONVERTIBLE" | "WAGON" | "TRUCK";
+        /** @enum {string} */
+        AuctionStatus: "SCHEDULED" | "ACTIVE" | "CLOSED";
+        /**
+         * @default ENDING_SOONEST
+         * @enum {string}
+         */
+        AuctionSort: "ENDING_SOONEST" | "NEWEST" | "PRICE_ASC" | "PRICE_DESC";
+        SimilarAuctions: {
+            items: components["schemas"]["AuctionSummary"][];
+            /** Format: date-time */
+            serverTime: string;
+        };
         Auction: {
             /** Format: uuid */
             id: string;
@@ -507,6 +751,13 @@ export interface components {
              */
             currentBid: number | null;
             bidCount: number;
+            /**
+             * @description The lowest amount the next Bid may be: the Starting Bid, or the Current Bid plus the Minimum Increment
+             * @example 5000000
+             */
+            minimumBid: number;
+            /** @description Whether Buy Now can be used now: Active, with a Buy Now Price above the Current Bid */
+            buyNowAvailable: boolean;
             seller: components["schemas"]["PublicUser"];
             /** Format: date-time */
             startsAt: string;
@@ -555,23 +806,7 @@ export interface components {
             vin: string | null;
         };
         /** @enum {string} */
-        Transmission: "AUTOMATIC" | "MANUAL" | "CVT";
-        /** @enum {string} */
-        FuelType: "PETROL" | "DIESEL" | "HYBRID" | "ELECTRIC" | "LPG";
-        /** @enum {string} */
-        BodyType: "SEDAN" | "HATCHBACK" | "SUV" | "PICKUP" | "VAN" | "MINIBUS" | "COUPE" | "CONVERTIBLE" | "WAGON" | "TRUCK";
-        /** @enum {string} */
         ConditionIssue: "ACCIDENT_DAMAGE" | "FLOOD_DAMAGE" | "ENGINE_PROBLEMS" | "TRANSMISSION_PROBLEMS" | "ELECTRICAL_PROBLEMS" | "SUSPENSION_PROBLEMS" | "BRAKE_PROBLEMS" | "AIR_CONDITIONING_FAULTY" | "WARNING_LIGHTS_ON" | "RUST" | "PAINT_DAMAGE" | "INTERIOR_DAMAGE" | "TYRES_WORN";
-        Location: {
-            region: components["schemas"]["GhanaRegion"];
-            /** @example Accra */
-            city: string;
-        };
-        /**
-         * @description One of Ghana's 16 regions
-         * @enum {string}
-         */
-        GhanaRegion: "AHAFO" | "ASHANTI" | "BONO" | "BONO_EAST" | "CENTRAL" | "EASTERN" | "GREATER_ACCRA" | "NORTHERN" | "NORTH_EAST" | "OTI" | "SAVANNAH" | "UPPER_EAST" | "UPPER_WEST" | "VOLTA" | "WESTERN" | "WESTERN_NORTH";
         Photo: {
             /** Format: uuid */
             id: string;
@@ -669,6 +904,105 @@ export interface components {
             conditionNotes?: string | null;
             description: string;
             vin?: string | "" | null;
+        };
+        PlaceBidResponse: {
+            bid: components["schemas"]["Bid"];
+            /** @description The Auction after the Bid, with any Extension applied to `endsAt` */
+            auction: {
+                /** Format: uuid */
+                id: string;
+                title: string;
+                /**
+                 * @description Computed at read time from the clock: Active from `startsAt`, Closed from `endsAt` or once closed early
+                 * @enum {string}
+                 */
+                status: "SCHEDULED" | "ACTIVE" | "CLOSED";
+                vehicle: components["schemas"]["Vehicle"];
+                location: components["schemas"]["Location"];
+                /** @description In display order; the first is the Cover Photo */
+                photos: components["schemas"]["Photo"][];
+                /**
+                 * @description Amount in pesewas (GHS 1 = 100 pesewas)
+                 * @example 5000000
+                 */
+                startingBid: number;
+                /**
+                 * @description Amount in pesewas (GHS 1 = 100 pesewas)
+                 * @example 5000000
+                 */
+                buyNowPrice: number | null;
+                /**
+                 * @description The highest Bid so far; null before the first Bid
+                 * @example 5000000
+                 */
+                currentBid: number | null;
+                bidCount: number;
+                /**
+                 * @description The lowest amount the next Bid may be: the Starting Bid, or the Current Bid plus the Minimum Increment
+                 * @example 5000000
+                 */
+                minimumBid: number;
+                /** @description Whether Buy Now can be used now: Active, with a Buy Now Price above the Current Bid */
+                buyNowAvailable: boolean;
+                seller: components["schemas"]["PublicUser"];
+                /** Format: date-time */
+                startsAt: string;
+                /**
+                 * Format: date-time
+                 * @description Can move later through Extensions
+                 */
+                endsAt: string;
+                /**
+                 * Format: date-time
+                 * @description When the Auction was finalised as Closed
+                 */
+                closedAt: string | null;
+                closeReason: components["schemas"]["AuctionCloseReason"];
+                /**
+                 * @description Set once the Auction is finalised as Closed
+                 * @enum {string|null}
+                 */
+                outcome: "WINNER" | "UNSOLD" | null;
+                /**
+                 * @description Milliseconds until `endsAt` at `serverTime`; 0 once Closed
+                 * @example 86400000
+                 */
+                timeLeft: number;
+                /**
+                 * Format: date-time
+                 * @description The server's clock when this was read, to correct countdowns
+                 */
+                serverTime: string;
+                /** Format: date-time */
+                createdAt: string;
+            };
+            /** @description Whether this Bid, in the final minutes, pushed the end time back */
+            extended: boolean;
+        };
+        Bid: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description Amount in pesewas (GHS 1 = 100 pesewas)
+             * @example 5000000
+             */
+            amount: number;
+            bidder: components["schemas"]["PublicUser"];
+            /** @description True for the Bid recorded when the Bidder used Buy Now */
+            buyNow: boolean;
+            /** Format: date-time */
+            placedAt: string;
+        };
+        PlaceBidRequest: {
+            /**
+             * @description The Bid in pesewas. The first Bid must be at least the Starting Bid; every later Bid at least the Current Bid plus the Minimum Increment (the Auction's `minimumBid`).
+             * @example 5000000
+             */
+            amount: number;
+        };
+        BidHistory: {
+            /** @description Newest first */
+            items: components["schemas"]["Bid"][];
         };
         PlanCatalogue: {
             /** @description Free, Standard, Premium, in that order */
@@ -1108,6 +1442,150 @@ export interface operations {
             };
         };
     };
+    forgotPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ForgotPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted: check the inbox */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcceptedResponse"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED: too many attempts. Wait `Retry-After` seconds. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    resetPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ResetPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Password reset and signed in */
+            200: {
+                headers: {
+                    /** @description Sets the refresh token of the new session: `cardealer_refresh=...; Path=/api/v1/auth/refresh; HttpOnly; Secure; SameSite` */
+                    "Set-Cookie": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionResponse"];
+                };
+            };
+            /** @description The link cannot be used: RESET_TOKEN_INVALID, RESET_TOKEN_EXPIRED, RESET_TOKEN_USED, RESET_TOKEN_SUPERSEDED, or VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED: too many attempts. Wait `Retry-After` seconds. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    changePassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ChangePasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Password changed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description CURRENT_PASSWORD_INCORRECT or VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PASSWORD_NOT_SET: the account has no password to change */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED: too many attempts. Wait `Retry-After` seconds. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     createPhotoUpload: {
         parameters: {
             query?: never;
@@ -1168,6 +1646,64 @@ export interface operations {
             };
         };
     };
+    browseAuctions: {
+        parameters: {
+            query?: {
+                /** @description Words to search for in the make, model, title and description (Postgres full-text search) */
+                q?: string;
+                /** @description Exact make, ignoring case */
+                make?: string;
+                /** @description Exact model, ignoring case */
+                model?: string;
+                /** @description Model year from (inclusive) */
+                yearMin?: number;
+                /** @description Model year up to (inclusive) */
+                yearMax?: number;
+                /** @description Price from, in pesewas (inclusive) */
+                priceMin?: number;
+                /** @description Price up to, in pesewas (inclusive) */
+                priceMax?: number;
+                /** @description Mileage from, in km (inclusive) */
+                mileageMin?: number;
+                /** @description Mileage up to, in km (inclusive) */
+                mileageMax?: number;
+                transmission?: components["schemas"]["Transmission"][];
+                fuelType?: components["schemas"]["FuelType"][];
+                bodyType?: components["schemas"]["BodyType"][];
+                region?: components["schemas"]["GhanaRegion"][];
+                /** @description Status at the time of the request. Omit for every status. */
+                status?: components["schemas"]["AuctionStatus"][];
+                sort?: components["schemas"]["AuctionSort"];
+                /** @description 1-based page number */
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of matching Auctions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuctionPage"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     createAuction: {
         parameters: {
             query?: never;
@@ -1217,6 +1753,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"] | components["schemas"]["PlanLimitReachedError"];
+                };
+            };
+        };
+    };
+    similarAuctions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Auction id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Similar Auctions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimilarAuctions"];
+                };
+            };
+            /** @description AUCTION_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -1360,6 +1928,208 @@ export interface operations {
             };
             /** @description AUCTION_HAS_BIDS or AUCTION_CLOSED */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listBids: {
+        parameters: {
+            query?: {
+                /** @description How many of the newest Bids to return */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Auction id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The newest Bids */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BidHistory"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description AUCTION_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    placeBid: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Auction id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PlaceBidRequest"];
+            };
+        };
+        responses: {
+            /** @description Bid accepted */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceBidResponse"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description EMAIL_NOT_VERIFIED or SELLER_CANNOT_BID */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description AUCTION_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ALREADY_HIGHEST_BIDDER, AUCTION_NOT_STARTED, AUCTION_CLOSED or BID_NOT_ACCEPTED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description BID_BELOW_STARTING_BID or BID_BELOW_MINIMUM_INCREMENT */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED: too many Bids; see Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    buyNow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Auction id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bought: the Auction is Closed with the caller as Winner */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceBidResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description EMAIL_NOT_VERIFIED or SELLER_CANNOT_BID */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description AUCTION_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description BUY_NOW_UNAVAILABLE, AUCTION_NOT_STARTED, AUCTION_CLOSED or BID_NOT_ACCEPTED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED: too many Bids; see Retry-After */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

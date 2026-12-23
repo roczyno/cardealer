@@ -2,7 +2,10 @@ import { OpenAPIRegistry, OpenApiGeneratorV31 } from "@asteasolutions/zod-to-ope
 import { registerAccountPaths } from "./account.ts";
 import { registerAuctionPaths } from "./auctions.ts";
 import { registerAuthPaths } from "./auth.ts";
+import { registerBidPaths } from "./bids.ts";
+import { registerBrowsePaths } from "./browse.ts";
 import { registerHealthPaths } from "./health.ts";
+import { registerPasswordPaths } from "./passwords.ts";
 import { registerPhotoPaths } from "./photos.ts";
 import { registerPlanPaths } from "./plans.ts";
 import { registerSessionPaths } from "./sessions.ts";
@@ -16,8 +19,11 @@ const pathRegistrars: Array<(registry: OpenAPIRegistry) => void> = [
   registerAuthPaths,
   registerSessionPaths,
   registerAccountPaths,
+  registerPasswordPaths,
   registerPhotoPaths,
+  registerBrowsePaths,
   registerAuctionPaths,
+  registerBidPaths,
   registerPlanPaths,
 ];
 

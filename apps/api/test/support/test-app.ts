@@ -1,6 +1,8 @@
 import { Writable } from "node:stream";
 import request from "supertest";
 import { createApp } from "../../src/app.ts";
+import { RecordingAuctionEvents } from "../../src/adapters/auction-events/recording-auction-events.ts";
+import { RecordingAuctionScheduler } from "../../src/adapters/auction-scheduler/recording-auction-scheduler.ts";
 import { ControllableClock } from "../../src/adapters/clock/controllable-clock.ts";
 import { RecordingEmailOutbox } from "../../src/adapters/email/recording-email-outbox.ts";
 import { InMemoryStorage } from "../../src/adapters/storage/in-memory-storage.ts";
@@ -60,7 +62,8 @@ export interface TestAppOptions {
 /**
  * Builds the real app through the composition root, with the outside world replaced by
  * test adapters: a recording email outbox, a controllable clock, in-memory photo storage (served by the
- * app, so tests PUT to presigned URLs like the browser) and captured logs.
+ * app, so tests PUT to presigned URLs like the browser), captured logs, and recording Auction events
+ * and scheduler (what was announced after commit, which close jobs were rescheduled).
  */
 export function createTestApp(options: TestAppOptions = {}) {
   const config = loadConfig({
@@ -77,14 +80,18 @@ export function createTestApp(options: TestAppOptions = {}) {
   const outbox = new RecordingEmailOutbox();
   const clock = new ControllableClock(new Date("2026-01-01T09:00:00.000Z"));
   const storage = new InMemoryStorage({ clock, basePath: IN_MEMORY_STORAGE_PATH });
+  const auctionEvents = new RecordingAuctionEvents();
+  const auctionScheduler = new RecordingAuctionScheduler();
   const deps = buildContainer(config, {
     db: testDatabase(),
     email: outbox,
     clock,
     storage,
+    auctionEvents,
+    auctionScheduler,
     logger: createLogger(config, logs.stream),
     ...options.deps,
   });
   const app = createApp(deps);
-  return { app, http: request(app), deps, outbox, clock, storage, logs };
+  return { app, http: request(app), deps, outbox, clock, storage, logs, auctionEvents, auctionScheduler };
 }

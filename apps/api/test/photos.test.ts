@@ -138,6 +138,8 @@ describe("photos of an Auction", () => {
     const read = await app.http.get(`/api/v1/auctions/${created.body.id}`).expect(200);
     expect(read.body.photos).toEqual(expected);
     expect((await app.http.get(read.body.photos[0].url)).status).toBe(200);
+    const browsed = await app.http.get("/api/v1/auctions").expect(200);
+    expect(browsed.body.items[0].coverPhoto).toEqual(expected[0]);
   });
 
   it("needs 1 to 20 different photos", async () => {

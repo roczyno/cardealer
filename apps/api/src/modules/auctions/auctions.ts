@@ -3,6 +3,7 @@ import type { Dependencies } from "../../container.ts";
 import { AppError } from "../../http/errors.ts";
 import { assertCanAddAuction } from "../plans/plans.ts";
 import { photoService } from "../photos/photos.ts";
+import { afterCommit } from "./after-commit.ts";
 import { auctionViewInclude, toAuctionView } from "./auction-view.ts";
 
 const MINUTE = 60 * 1000;
@@ -40,7 +41,7 @@ function whyRefused(row: { sellerId: string; bidCount: number; winnerId: string 
 }
 
 export function auctionService(deps: Dependencies) {
-  const { db, clock, config, storage } = deps;
+  const { db, clock, config } = deps;
   const photos = photoService(deps);
   const minDuration = config.AUCTION_MIN_DURATION_MINUTES * MINUTE;
   const maxDuration = config.AUCTION_MAX_DURATION_DAYS * DAY;
@@ -112,11 +113,11 @@ export function auctionService(deps: Dependencies) {
         await photos.attach(tx, auction.id, sellerId, input.photoIds, now);
         return tx.auction.findUniqueOrThrow({ where: { id: auction.id }, include: auctionViewInclude });
       });
-      return toAuctionView(row, now, storage);
+      return toAuctionView(row, now, deps);
     },
 
     async get(id: string) {
-      return toAuctionView(await load(id), clock.now(), storage);
+      return toAuctionView(await load(id), clock.now(), deps);
     },
 
     /**
@@ -131,7 +132,19 @@ export function auctionService(deps: Dependencies) {
       });
       const row = await load(id);
       if (count === 0) throw whyRefused(row, userId);
-      return toAuctionView(row, now, storage);
+      await afterCommit(deps, {
+        events: [
+          {
+            type: "AUCTION_CLOSED",
+            auctionId: id,
+            closeReason: "SELLER_CLOSED",
+            winnerId: null,
+            currentBid: null,
+            closedAt: now,
+          },
+        ],
+      });
+      return toAuctionView(row, now, deps);
     },
 
     /** The Seller deletes their Auction: only while it has no Bids and no Winner. */
