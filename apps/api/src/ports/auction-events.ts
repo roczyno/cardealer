@@ -36,7 +36,37 @@ export interface AuctionClosedEvent {
   closedAt: Date;
 }
 
-export type AuctionEvent = AuctionStartedEvent | BidPlacedEvent | AuctionClosedEvent;
+/**
+ * CarDealer removed the Auction (6.1): by an Admin, or because its Seller was suspended. Final: no
+ * Winner, no Sale. Published once per Auction.
+ */
+export interface AuctionRemovedEvent {
+  type: "AUCTION_REMOVED";
+  auctionId: string;
+  /** What the Seller and Bidders are told. */
+  reason: string;
+  removedAt: Date;
+}
+
+/**
+ * A suspended Bidder's Bids on an Active Auction were voided (6.1) and its Current Bid fell back to the
+ * highest remaining valid Bid. The end time is unchanged.
+ */
+export interface BidsVoidedEvent {
+  type: "BIDS_VOIDED";
+  auctionId: string;
+  /** The suspended Bidder whose Bids were voided. */
+  voidedBidderId: string;
+  /** Null when no valid Bid is left. */
+  currentBid: number | null;
+  highBidderId: string | null;
+  bidCount: number;
+  minimumBid: number;
+  buyNowAvailable: boolean;
+  endsAt: Date;
+}
+
+export type AuctionEvent = AuctionStartedEvent | BidPlacedEvent | AuctionClosedEvent | AuctionRemovedEvent | BidsVoidedEvent;
 
 /**
  * Where changes to an Auction are announced, e.g. to Socket.IO rooms (2.5). Only ever called after

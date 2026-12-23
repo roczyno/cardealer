@@ -6,6 +6,7 @@ generator client {
   output              = "../src/generated/prisma"
   moduleFormat        = "esm"
   importFileExtension = "ts"
+  previewFeatures     = ["partialIndexes"]
 }
 
 datasource db {
@@ -20,39 +21,46 @@ enum Role {
 }
 
 model User {
-  id              String    @id @default(uuid(7)) @db.Uuid
-  firstName       String    @map("first_name")
-  lastName        String    @map("last_name")
+  id               String    @id @default(uuid(7)) @db.Uuid
+  firstName        String    @map("first_name")
+  lastName         String    @map("last_name")
   /// Always stored lower-cased (enforced by a check constraint).
-  email           String    @unique
+  email            String    @unique
   /// Null for accounts that only sign in with Google.
-  passwordHash    String?   @map("password_hash")
-  phone           String?
-  role            Role      @default(USER)
+  passwordHash     String?   @map("password_hash")
+  phone            String?
+  role             Role      @default(USER)
   /// Set when the user becomes a Verified User.
-  emailVerifiedAt DateTime? @map("email_verified_at") @db.Timestamptz(3)
-  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  emailVerifiedAt  DateTime? @map("email_verified_at") @db.Timestamptz(3)
+  /// Set while an Admin has suspended the account (6.1): no log in, no sessions. Cleared by unsuspending.
+  suspendedAt      DateTime? @map("suspended_at") @db.Timestamptz(3)
+  /// The Admin's reason, kept with the suspension (shown to Admins only).
+  suspensionReason String?   @map("suspension_reason")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  oneTimeTokens      OneTimeToken[]
-  sessionFamilies    SessionFamily[]
-  auctionsSelling    Auction[]          @relation("AuctionSeller")
-  auctionsLeading    Auction[]          @relation("AuctionHighBidder")
-  auctionsWon        Auction[]          @relation("AuctionWinner")
-  bids               Bid[]
-  subscription       Subscription?
-  externalIdentities ExternalIdentity[]
-  photoUploads       Photo[]
-  aiCalls            AiCall[]
-  salesAsSeller      Sale[]             @relation("SaleSeller")
-  salesAsWinner      Sale[]             @relation("SaleWinner")
-  conversationsAsSeller Conversation[]  @relation("ConversationSeller")
-  conversationsAsBuyer  Conversation[]  @relation("ConversationBuyer")
-  messagesSent          Message[]
-  ratingsGiven          Rating[]        @relation("RatingRater")
-  ratingsReceived       Rating[]        @relation("RatingRatee")
+  oneTimeTokens           OneTimeToken[]
+  sessionFamilies         SessionFamily[]
+  auctionsSelling         Auction[]                @relation("AuctionSeller")
+  auctionsLeading         Auction[]                @relation("AuctionHighBidder")
+  auctionsWon             Auction[]                @relation("AuctionWinner")
+  bids                    Bid[]
+  subscription            Subscription?
+  externalIdentities      ExternalIdentity[]
+  photoUploads            Photo[]
+  aiCalls                 AiCall[]
+  salesAsSeller           Sale[]                   @relation("SaleSeller")
+  salesAsWinner           Sale[]                   @relation("SaleWinner")
+  conversationsAsSeller   Conversation[]           @relation("ConversationSeller")
+  conversationsAsBuyer    Conversation[]           @relation("ConversationBuyer")
+  messagesSent            Message[]
+  ratingsGiven            Rating[]                 @relation("RatingRater")
+  ratingsReceived         Rating[]                 @relation("RatingRatee")
   notifications           Notification[]
   notificationPreferences NotificationPreference[]
+  reportsMade             Report[]                 @relation("ReportReporter")
+  reportsResolved         Report[]                 @relation("ReportResolver")
+  auditLogEntries         AuditLogEntry[]
 
   @@map("users")
 }
@@ -131,6 +139,8 @@ enum SessionRevocationReason {
    * verified: whoever created it (and set its password) may not own the email.
    */
   UNVERIFIED_ACCOUNT_CLAIMED
+  /// An Admin suspended the account: every session ends.
+  SUSPENDED
 }
 
 /// One signed-in device: the chain of refresh tokens that started with one log in.
@@ -242,6 +252,8 @@ enum AuctionStatus {
   SCHEDULED
   ACTIVE
   CLOSED
+  /// Taken down by an Admin (6.1), or because its Seller was suspended: final, no Winner, no Sale, hidden from lists.
+  REMOVED
 }
 
 enum AuctionCloseReason {
@@ -289,14 +301,18 @@ model Auction {
   highBidderId String? @map("high_bidder_id") @db.Uuid
 
   // Lifecycle
-  status      AuctionStatus
-  startsAt    DateTime            @map("starts_at") @db.Timestamptz(3)
+  status        AuctionStatus
+  startsAt      DateTime            @map("starts_at") @db.Timestamptz(3)
   /// Moves later with each Extension.
-  endsAt      DateTime            @map("ends_at") @db.Timestamptz(3)
-  closedAt    DateTime?           @map("closed_at") @db.Timestamptz(3)
-  closeReason AuctionCloseReason? @map("close_reason")
+  endsAt        DateTime            @map("ends_at") @db.Timestamptz(3)
+  closedAt      DateTime?           @map("closed_at") @db.Timestamptz(3)
+  closeReason   AuctionCloseReason? @map("close_reason")
   /// Set on close when there is a Winner (highest Bidder or Buy Now buyer); null when Unsold.
-  winnerId    String?             @map("winner_id") @db.Uuid
+  winnerId      String?             @map("winner_id") @db.Uuid
+  /// Set with status REMOVED.
+  removedAt     DateTime?           @map("removed_at") @db.Timestamptz(3)
+  /// Why it was removed, as its Seller and Bidders are told.
+  removalReason String?             @map("removal_reason")
 
   /// Generated by Postgres from make, model, title and description, for full-text search. Never written.
   searchVector Unsupported("tsvector")? @default(dbgenerated("((setweight(to_tsvector('english'::regconfig, ((COALESCE(make, ''::text) || ' '::text) || COALESCE(model, ''::text))), 'A'::\"char\") || setweight(to_tsvector('english'::regconfig, COALESCE(title, ''::text)), 'B'::\"char\")) || setweight(to_tsvector('english'::regconfig, COALESCE(description, ''::text)), 'C'::\"char\"))")) @map("search_vector")
@@ -304,13 +320,14 @@ model Auction {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  seller     User  @relation("AuctionSeller", fields: [sellerId], references: [id])
-  highBidder User? @relation("AuctionHighBidder", fields: [highBidderId], references: [id])
-  winner     User? @relation("AuctionWinner", fields: [winnerId], references: [id])
-  photos     Photo[]
-  bids       Bid[]
-  sale       Sale?
+  seller        User           @relation("AuctionSeller", fields: [sellerId], references: [id])
+  highBidder    User?          @relation("AuctionHighBidder", fields: [highBidderId], references: [id])
+  winner        User?          @relation("AuctionWinner", fields: [winnerId], references: [id])
+  photos        Photo[]
+  bids          Bid[]
+  sale          Sale?
   conversations Conversation[]
+  reports       Report[]
 
   @@index([sellerId])
   @@index([status, endsAt])
@@ -348,20 +365,24 @@ model Photo {
 /// A binding offer on an Auction. Inserted only when the Auction's conditional update matched exactly
 /// one row (ADR-0004), so each accepted Bid is above the previous one. Buy Now is recorded as a Bid too.
 model Bid {
-  id        String   @id @default(uuid(7)) @db.Uuid
-  auctionId String   @map("auction_id") @db.Uuid
-  bidderId  String   @map("bidder_id") @db.Uuid
+  id        String    @id @default(uuid(7)) @db.Uuid
+  auctionId String    @map("auction_id") @db.Uuid
+  bidderId  String    @map("bidder_id") @db.Uuid
   /// In pesewas.
   amount    Int
   /// True for the Bid recorded when the Bidder used Buy Now (at exactly the Buy Now Price).
-  buyNow    Boolean  @default(false) @map("buy_now")
-  placedAt  DateTime @map("placed_at") @db.Timestamptz(3)
+  buyNow    Boolean   @default(false) @map("buy_now")
+  placedAt  DateTime  @map("placed_at") @db.Timestamptz(3)
+  /// Set when the Bid was voided because its Bidder was suspended (6.1). Voided Bids no longer count:
+  /// the Current Bid, Bid count and history are the valid Bids'.
+  voidedAt  DateTime? @map("voided_at") @db.Timestamptz(3)
 
   auction Auction @relation(fields: [auctionId], references: [id], onDelete: Restrict)
   bidder  User    @relation(fields: [bidderId], references: [id], onDelete: Restrict)
 
-  /// Accepted Bids strictly increase, so no two share an amount: a backstop for the conditional update.
-  @@unique([auctionId, amount])
+  /// Valid Bids strictly increase, so no two share an amount: a backstop for the conditional update.
+  /// Voided Bids are left out, so a new Bid may repeat a voided amount.
+  @@unique([auctionId, amount], where: raw("voided_at IS NULL"))
   @@index([auctionId, placedAt(sort: Desc)])
   @@index([bidderId])
   @@map("bids")
@@ -623,6 +644,10 @@ enum NotificationType {
   SALE_UPDATE
   /// Someone rated you (#30).
   RATING_RECEIVED
+  /// An Admin removed an Auction you sell or bid on, and why (6.1).
+  AUCTION_REMOVED
+  /// A suspended Bidder's Bids on an Auction you sell or bid on were voided; the Current Bid changed (6.1).
+  BIDS_VOIDED
 }
 
 model Notification {
@@ -665,4 +690,102 @@ model NotificationPreference {
 
   @@id([userId, type])
   @@map("notification_preferences")
+}
+
+// ---------------------------------------------------------------------------
+// Moderation (#40, spec 6.1): Reports from users, and the audit log of every admin action.
+// ---------------------------------------------------------------------------
+
+/**
+ * Why a user reported an Auction.
+ */
+enum ReportCategory {
+  FRAUD_OR_SCAM
+  MISLEADING_DESCRIPTION
+  STOLEN_OR_PROHIBITED_VEHICLE
+  DUPLICATE_LISTING
+  OFFENSIVE_CONTENT
+  OTHER
+}
+
+/**
+ * OPEN in the Admin queue until dismissed, or resolved by removing the Auction.
+ */
+enum ReportStatus {
+  OPEN
+  DISMISSED
+  AUCTION_REMOVED
+}
+
+/**
+ * A user's Report of an Auction. One per user per Auction.
+ */
+model Report {
+  id             String         @id @default(uuid(7)) @db.Uuid
+  auctionId      String         @map("auction_id") @db.Uuid
+  reporterId     String         @map("reporter_id") @db.Uuid
+  category       ReportCategory
+  details        String
+  status         ReportStatus   @default(OPEN)
+  /// The Admin who dismissed it or removed the Auction, and when.
+  resolvedById   String?        @map("resolved_by_id") @db.Uuid
+  resolvedAt     DateTime?      @map("resolved_at") @db.Timestamptz(3)
+  /// The Admin's note when dismissing, or the removal reason.
+  resolutionNote String?        @map("resolution_note")
+  /// From the app clock.
+  createdAt      DateTime       @map("created_at") @db.Timestamptz(3)
+
+  /// A Seller may delete an Auction before its first Bid; its Reports go with it.
+  auction    Auction @relation(fields: [auctionId], references: [id], onDelete: Cascade)
+  reporter   User    @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Restrict)
+  resolvedBy User?   @relation("ReportResolver", fields: [resolvedById], references: [id], onDelete: Restrict)
+
+  @@unique([auctionId, reporterId])
+  @@index([status, createdAt])
+  @@map("reports")
+}
+
+/**
+ * What an Admin did.
+ */
+enum AdminAction {
+  REPORT_DISMISSED
+  AUCTION_REMOVED
+  USER_SUSPENDED
+  USER_UNSUSPENDED
+}
+
+/**
+ * What an admin action was done to.
+ */
+enum AuditTargetType {
+  AUCTION
+  USER
+  REPORT
+}
+
+/**
+ * The audit log: one row per admin action, written in the action's transaction. Never updated or
+ * deleted. The target is kept by id and label (no foreign key), so the entry outlives it.
+ */
+model AuditLogEntry {
+  id          String          @id @default(uuid(7)) @db.Uuid
+  adminId     String          @map("admin_id") @db.Uuid
+  action      AdminAction
+  targetType  AuditTargetType @map("target_type")
+  targetId    String          @map("target_id") @db.Uuid
+  /// The Auction's title or the user's email when the action was taken.
+  targetLabel String          @map("target_label")
+  /// The reason or note the Admin gave.
+  reason      String?
+  /// Consequences, e.g. which Auctions were removed and how many Bids were voided.
+  details     Json            @default("{}")
+  /// From the app clock.
+  createdAt   DateTime        @map("created_at") @db.Timestamptz(3)
+
+  admin User @relation(fields: [adminId], references: [id], onDelete: Restrict)
+
+  @@index([createdAt(sort: Desc)])
+  @@index([targetType, targetId])
+  @@map("audit_log")
 }

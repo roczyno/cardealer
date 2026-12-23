@@ -92,6 +92,7 @@ const STATUS_TEXT = {
   SCHEDULED: "SCHEDULED (not open for Bids yet)",
   ACTIVE: "ACTIVE (open for Bids)",
   CLOSED: "CLOSED (no longer accepts Bids)",
+  REMOVED: "REMOVED (taken down by CarDealer)",
 } as const;
 
 /** The fields the marketplace recorded (numbers, fixed choices, times): trusted text, one per line. */
@@ -261,6 +262,9 @@ export async function askAboutAuction(
   if (!row) throw new AppError(404, AuctionErrorCode.NotFound, "There is no such Auction.");
   if (row.sellerId === userId) {
     throw new AppError(403, AskAboutAuctionErrorCode.OwnAuction, "You can't ask about your own Auction.");
+  }
+  if (row.status === "REMOVED") {
+    throw new AppError(409, AuctionErrorCode.Removed, "CarDealer removed this Auction, so it can't be asked about.");
   }
   const now = deps.clock.now();
   const platform = aiPlatform(deps);

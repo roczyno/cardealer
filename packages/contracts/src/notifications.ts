@@ -18,13 +18,17 @@ export const NotificationTypeSchema = z
     "NEW_MESSAGE",
     "SALE_UPDATE",
     "RATING_RECEIVED",
+    "AUCTION_REMOVED",
+    "BIDS_VOIDED",
   ])
   .meta({
     id: "NotificationType",
     description:
       "OUTBID: you were outbid. WATCHED_AUCTION_ENDING / WATCHED_AUCTION_CLOSED: an Auction on your Watchlist ends in " +
       "1 hour / closed. AUCTION_WON: you won. AUCTION_ENDED: your Auction sold, or went Unsold. NEW_MESSAGE: a new " +
-      "message. SALE_UPDATE: a Sale changed state or needs your action. RATING_RECEIVED: someone rated you.",
+      "message. SALE_UPDATE: a Sale changed state or needs your action. RATING_RECEIVED: someone rated you. " +
+      "AUCTION_REMOVED: CarDealer removed an Auction you sell or bid on. BIDS_VOIDED: a suspended Bidder's Bids on an " +
+      "Auction you sell or bid on were voided and the Current Bid changed.",
   });
 export type NotificationType = z.infer<typeof NotificationTypeSchema>;
 export const NOTIFICATION_TYPES = NotificationTypeSchema.options;

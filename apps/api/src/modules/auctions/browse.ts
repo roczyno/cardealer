@@ -8,17 +8,20 @@ import { featuredWhere } from "./featured.ts";
 const { sql, join, empty, raw } = Prisma;
 
 /** Closed at `now`: the same rule as `auctionStatusAt` / `statusAt`, in SQL. */
-const closedAt = (now: Date) => sql`("status" = 'CLOSED' OR "ends_at" <= ${now})`;
+const closedAt = (now: Date) => sql`("status" = 'CLOSED' OR ("status" <> 'REMOVED' AND "ends_at" <= ${now}))`;
+const open = sql`"status" IN ('SCHEDULED', 'ACTIVE')`;
 
 /** `statusAt(status, now)` as SQL, for queries Prisma can't express (full-text search, generated columns). */
 function statusSql(status: AuctionStatus, now: Date): Prisma.Sql {
   switch (status) {
     case "SCHEDULED":
-      return sql`("status" <> 'CLOSED' AND "starts_at" > ${now} AND "ends_at" > ${now})`;
+      return sql`(${open} AND "starts_at" > ${now} AND "ends_at" > ${now})`;
     case "ACTIVE":
-      return sql`("status" <> 'CLOSED' AND "starts_at" <= ${now} AND "ends_at" > ${now})`;
+      return sql`(${open} AND "starts_at" <= ${now} AND "ends_at" > ${now})`;
     case "CLOSED":
       return closedAt(now);
+    case "REMOVED":
+      return sql`"status" = 'REMOVED'`;
   }
 }
 
@@ -28,7 +31,8 @@ const anyOf = (column: string, enumType: string, values: readonly string[]) =>
 
 /** The WHERE conditions for a filter object. Prices compare against the generated `price` column. */
 export function filterConditions(filters: AuctionFilters, now: Date): Prisma.Sql[] {
-  const conditions: Prisma.Sql[] = [];
+  // Removed Auctions are never listed, whatever the filters.
+  const conditions: Prisma.Sql[] = [sql`"status" <> 'REMOVED'`];
   if (filters.q) conditions.push(sql`"search_vector" @@ websearch_to_tsquery('english', ${filters.q})`);
   if (filters.make) conditions.push(sql`lower("make") = lower(${filters.make})`);
   if (filters.model) conditions.push(sql`lower("model") = lower(${filters.model})`);
@@ -131,7 +135,7 @@ export function browseService(deps: Dependencies) {
         sql`lower("model") = lower(${auction.model})`,
         sql`"year" BETWEEN ${auction.year - SIMILAR.years} AND ${auction.year + SIMILAR.years}`,
         sql`"price" BETWEEN ${Math.floor(price * (1 - SIMILAR.priceBand))} AND ${Math.ceil(price * (1 + SIMILAR.priceBand))}`,
-        sql`NOT ${closedAt(now)}`,
+        sql`${open} AND "ends_at" > ${now}`,
       ];
       const ids = await db.$queryRaw<Array<{ id: string }>>`
         SELECT "id" FROM "auctions" ${where(conditions)}

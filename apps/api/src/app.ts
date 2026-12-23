@@ -8,6 +8,7 @@ import { requestContext } from "./http/request-context.ts";
 import { requestLogger } from "./http/request-logger.ts";
 import { accountRoutes } from "./modules/account/account.routes.ts";
 import { aiRoutes } from "./modules/ai/ai.routes.ts";
+import { moderationRoutes } from "./modules/moderation/moderation.routes.ts";
 import { askAboutCarRoutes } from "./modules/ask-about-car/ask-about-car.routes.ts";
 import { auctionRoutes } from "./modules/auctions/auctions.routes.ts";
 import { bidRoutes } from "./modules/bids/bids.routes.ts";
@@ -58,6 +59,7 @@ export function createApp(deps: Dependencies): Express {
   api.use(aiRoutes(deps));
   api.use(searchRoutes(deps));
   api.use(askAboutCarRoutes(deps));
+  api.use(moderationRoutes(deps));
   if (deps.config.NODE_ENV === "test") api.use("/__test__", testingRoutes(deps));
   app.use("/api/v1", api);
   // Without R2 the API plays the storage service itself, so presigned uploads work end to end.

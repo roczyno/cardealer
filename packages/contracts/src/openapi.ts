@@ -9,6 +9,7 @@ import { registerBrowsePaths } from "./browse.ts";
 import { registerConversationPaths } from "./conversations.ts";
 import { registerGooglePaths } from "./google.ts";
 import { registerHealthPaths } from "./health.ts";
+import { registerModerationPaths } from "./moderation.ts";
 import { registerMyListPaths } from "./my-lists.ts";
 import { registerNotificationPaths } from "./notifications.ts";
 import { registerPasswordPaths } from "./passwords.ts";
@@ -43,6 +44,7 @@ const pathRegistrars: Array<(registry: OpenAPIRegistry) => void> = [
   registerSearchPaths,
   registerRatingPaths,
   registerAskAboutCarPaths,
+  registerModerationPaths,
 ];
 
 export function buildOpenApiDocument() {

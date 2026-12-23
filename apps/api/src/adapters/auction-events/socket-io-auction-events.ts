@@ -2,8 +2,10 @@ import {
   AuctionRealtimeEvent,
   RealtimeRoom,
   type AuctionClosedMessage,
+  type AuctionRemovedMessage,
   type AuctionStartedMessage,
   type BidPlacedMessage,
+  type BidsVoidedMessage,
 } from "@cardealer/contracts";
 import type { AuctionEvent, AuctionEvents } from "../../ports/auction-events.ts";
 import type { Clock } from "../../ports/clock.ts";
@@ -56,6 +58,26 @@ export class SocketIoAuctionEvents implements AuctionEvents {
           closedAt: event.closedAt.toISOString(),
           serverTime,
         } satisfies AuctionClosedMessage);
+        return;
+      case "AUCTION_REMOVED":
+        this.#realtime.emit(room, AuctionRealtimeEvent.AuctionRemoved, {
+          auctionId: event.auctionId,
+          status: "REMOVED",
+          reason: event.reason,
+          removedAt: event.removedAt.toISOString(),
+          serverTime,
+        } satisfies AuctionRemovedMessage);
+        return;
+      case "BIDS_VOIDED":
+        this.#realtime.emit(room, AuctionRealtimeEvent.BidsVoided, {
+          auctionId: event.auctionId,
+          currentBid: event.currentBid,
+          bidCount: event.bidCount,
+          minimumBid: event.minimumBid,
+          buyNowAvailable: event.buyNowAvailable,
+          endsAt: event.endsAt.toISOString(),
+          serverTime,
+        } satisfies BidsVoidedMessage);
         return;
     }
   }

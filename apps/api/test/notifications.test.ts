@@ -418,6 +418,8 @@ describe("email preferences", () => {
         "NEW_MESSAGE",
         "SALE_UPDATE",
         "RATING_RECEIVED",
+        "AUCTION_REMOVED",
+        "BIDS_VOIDED",
       ].map((type) => ({ type, email: true })),
     );
   });
