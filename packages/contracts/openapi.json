@@ -3449,6 +3449,314 @@
         "required": [
           "question"
         ]
+      },
+      "PriceGuidance": {
+        "type": "object",
+        "properties": {
+          "startingBid": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 1000000000,
+            "description": "Suggested Starting Bid",
+            "example": 5000000
+          },
+          "buyNowPrice": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 1000000000,
+            "description": "Suggested Buy Now Price (above the Starting Bid)",
+            "example": 5000000
+          },
+          "expectedPrice": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 1000000000,
+            "description": "The likely winning price: the comparables' median blended with the model's estimate",
+            "example": 5000000
+          },
+          "reasoning": {
+            "type": "string",
+            "description": "Why: the model's explanation of its estimate, in plain text"
+          },
+          "confidence": {
+            "$ref": "#/components/schemas/PriceConfidence"
+          },
+          "confidenceNote": {
+            "type": "string",
+            "description": "What the confidence rests on; for LOW, why the suggestion is uncertain. Show it with the label.",
+            "example": "Low confidence: only 2 comparable sales in the last 12 months (at least 5 are needed), so this leans on the AI's estimate."
+          },
+          "estimate": {
+            "type": "object",
+            "properties": {
+              "model": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 1000000000,
+                "description": "The model's own estimate of the winning price",
+                "example": 5000000
+              },
+              "comparablesMedian": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "exclusiveMinimum": 0,
+                "maximum": 1000000000,
+                "description": "Median winning price of the comparables",
+                "example": 5000000
+              },
+              "comparablesWeight": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "Share of `expectedPrice` that comes from the comparables (the rest is the model's estimate)"
+              }
+            },
+            "required": [
+              "model",
+              "comparablesMedian",
+              "comparablesWeight"
+            ]
+          },
+          "comparables": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComparableSale"
+            },
+            "description": "The comparables used, most recent first"
+          },
+          "criteria": {
+            "$ref": "#/components/schemas/ComparableCriteria"
+          },
+          "serverTime": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "startingBid",
+          "buyNowPrice",
+          "expectedPrice",
+          "reasoning",
+          "confidence",
+          "confidenceNote",
+          "estimate",
+          "comparables",
+          "criteria",
+          "serverTime"
+        ]
+      },
+      "PriceConfidence": {
+        "type": "string",
+        "enum": [
+          "LOW",
+          "MEDIUM",
+          "HIGH"
+        ]
+      },
+      "ComparableSale": {
+        "type": "object",
+        "properties": {
+          "auctionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "year": {
+            "type": "integer"
+          },
+          "mileageKm": {
+            "type": "integer"
+          },
+          "price": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 1000000000,
+            "description": "The winning amount (final Current Bid or Buy Now Price)",
+            "example": 5000000
+          },
+          "closedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "auctionId",
+          "title",
+          "year",
+          "mileageKm",
+          "price",
+          "closedAt"
+        ]
+      },
+      "ComparableCriteria": {
+        "type": "object",
+        "properties": {
+          "make": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "yearMin": {
+            "type": "integer"
+          },
+          "yearMax": {
+            "type": "integer"
+          },
+          "mileageMinKm": {
+            "type": "integer"
+          },
+          "mileageMaxKm": {
+            "type": "integer"
+          },
+          "closedFrom": {
+            "type": "string",
+            "format": "date-time",
+            "description": "12 months before `closedTo`"
+          },
+          "closedTo": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the guidance was made (server clock)"
+          }
+        },
+        "required": [
+          "make",
+          "model",
+          "yearMin",
+          "yearMax",
+          "mileageMinKm",
+          "mileageMaxKm",
+          "closedFrom",
+          "closedTo"
+        ]
+      },
+      "PriceGuidanceRequest": {
+        "type": "object",
+        "properties": {
+          "vehicle": {
+            "$ref": "#/components/schemas/PriceGuidanceVehicle"
+          }
+        },
+        "required": [
+          "vehicle"
+        ]
+      },
+      "PriceGuidanceVehicle": {
+        "type": "object",
+        "properties": {
+          "make": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "example": "Toyota"
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "example": "Corolla"
+          },
+          "year": {
+            "type": "integer",
+            "minimum": 1950,
+            "maximum": 2100,
+            "example": 2018
+          },
+          "mileageKm": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2000000,
+            "example": 84000
+          },
+          "engineSizeCc": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 50,
+            "maximum": 10000
+          },
+          "colour": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 40
+          },
+          "transmission": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Transmission"
+              },
+              {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            ]
+          },
+          "fuelType": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FuelType"
+              },
+              {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            ]
+          },
+          "bodyType": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BodyType"
+              },
+              {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            ]
+          },
+          "conditionIssues": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ConditionIssue"
+            }
+          },
+          "conditionNotes": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 2000
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 5000
+          }
+        },
+        "required": [
+          "make",
+          "model",
+          "year",
+          "mileageKm"
+        ]
       }
     },
     "parameters": {}
@@ -6595,6 +6903,113 @@
           },
           "404": {
             "description": "AUCTION_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AI_DECLINED: the model declined the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "AI_QUOTA_EXCEEDED: daily AI quota used; see Retry-After",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiQuotaExceededError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "AI_INVALID_OUTPUT: the model's reply was unusable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AI_FEATURE_DISABLED or AI_UNAVAILABLE: hide the feature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auctions/price-guidance": {
+      "post": {
+        "operationId": "getPriceGuidance",
+        "tags": [
+          "Auctions",
+          "AI"
+        ],
+        "summary": "Suggest a Starting Bid and Buy Now Price",
+        "description": "AI feature PRICE_GUIDANCE (counts against the daily AI quota). Finds comparable sales (Closed Auctions with a Winner, same make and model, year ±2, similar mileage, closed in the last 12 months), asks the model for its estimate, and blends the two: the more comparables, the more they weigh. Below 5 comparables the guidance is LOW confidence and `confidenceNote` says why. The prices are Suggestions for the Seller to accept; nothing is stored.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PriceGuidanceRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Suggested prices and what they are based on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceGuidance"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "EMAIL_NOT_VERIFIED: only Verified Users can do this",
             "content": {
               "application/json": {
                 "schema": {
