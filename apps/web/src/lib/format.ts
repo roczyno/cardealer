@@ -23,6 +23,12 @@ export function formatTimeLeft(ms: number): string {
   return `${minutes}m ${String(seconds % 60).padStart(2, "0")}s`;
 }
 
+/** A whole number typed with optional thousands separators ("84,000"), or null when it isn't one. */
+export function parseWhole(text: string): number | null {
+  const cleaned = text.replaceAll(/[\s,]/g, "");
+  return /^\d+$/.test(cleaned) ? Number(cleaned) : null;
+}
+
 /** A message time: the time today, the weekday this week, else the date. */
 export function formatMessageTime(iso: string, now = Date.now()): string {
   const date = new Date(iso);

@@ -6,8 +6,8 @@ const HOUR = 60 * 60 * 1000;
 test("home page carousel shows Premium Sellers' Auctions, badged as Featured", async ({ page, request }) => {
   const featured = `Featured Land Cruiser ${Date.now()}`;
   const free = `Free Corolla ${Date.now()}`;
-  // The carousel shows the 12 Featured Auctions ending soonest, and the e2e database outlives a run:
-  // end soon enough to stay in it, but after the "Ending soon" journey's Auction so as not to push it out.
+  // The carousel shows the 12 Featured Auctions ending soonest: end after the "Ending soon" journey's
+  // Auction (the two run together) so as not to push it out.
   await listAuction(request, featured, 3 * HOUR, { plan: "PREMIUM" });
   await listAuction(request, free);
 

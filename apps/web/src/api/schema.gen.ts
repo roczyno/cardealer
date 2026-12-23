@@ -491,6 +491,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/auctions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Auctions: the Auctions I am selling or sold
+         * @description Every status, newest first. Closed ones say how they ended (`outcome`, `closeReason`).
+         */
+        get: operations["myAuctions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/bids": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Bids: the Auctions I bid on, and whether I am winning
+         * @description One item per Auction the caller bid on, most recently bid on first, with their highest Bid and their standing: WINNING or OUTBID while it is open, WON or LOST once it has closed.
+         */
+        get: operations["myBids"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/plans": {
         parameters: {
             query?: never;
@@ -1388,6 +1428,114 @@ export interface components {
             /** @description Newest first */
             items: components["schemas"]["Bid"][];
         };
+        MyAuctionsPage: {
+            /** @description Newest first */
+            items: components["schemas"]["MyAuction"][];
+            page: number;
+            pageSize: number;
+            total: number;
+            totalPages: number;
+            /**
+             * Format: date-time
+             * @description The server's clock when this was read, to correct countdowns
+             */
+            serverTime: string;
+        };
+        MyAuction: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /**
+             * @description Computed at read time from the clock: Active from `startsAt`, Closed from `endsAt` or once closed early
+             * @enum {string}
+             */
+            status: "SCHEDULED" | "ACTIVE" | "CLOSED";
+            location: components["schemas"]["Location"];
+            /**
+             * @description Amount in pesewas (GHS 1 = 100 pesewas)
+             * @example 5000000
+             */
+            startingBid: number;
+            /**
+             * @description Amount in pesewas (GHS 1 = 100 pesewas)
+             * @example 5000000
+             */
+            buyNowPrice: number | null;
+            /**
+             * @description The highest Bid so far; null before the first Bid
+             * @example 5000000
+             */
+            currentBid: number | null;
+            bidCount: number;
+            /** @description Whether the Auction is Featured now: Active while its Seller is on Premium. Ends when the Auction closes or the Seller's Premium lapses. */
+            featured: boolean;
+            /** Format: date-time */
+            startsAt: string;
+            /**
+             * Format: date-time
+             * @description Can move later through Extensions
+             */
+            endsAt: string;
+            /**
+             * @description Milliseconds until `endsAt` at `serverTime`; 0 once Closed
+             * @example 86400000
+             */
+            timeLeft: number;
+            /** Format: date-time */
+            createdAt: string;
+            vehicle: {
+                make: string;
+                model: string;
+                year: number;
+                mileageKm: number;
+                transmission: components["schemas"]["Transmission"];
+                fuelType: components["schemas"]["FuelType"];
+                bodyType: components["schemas"]["BodyType"];
+            };
+            /** @description The Auction's first photo, its Cover Photo */
+            coverPhoto: {
+                /** Format: uuid */
+                id: string;
+                /** @description Public URL of the image */
+                url: string;
+            } | null;
+            /**
+             * @description Set once the Auction is finalised as Closed
+             * @enum {string|null}
+             */
+            outcome: "WINNER" | "UNSOLD" | null;
+            closeReason: components["schemas"]["AuctionCloseReason"];
+        };
+        MyBidsPage: {
+            /** @description Most recently bid on first */
+            items: components["schemas"]["MyBid"][];
+            page: number;
+            pageSize: number;
+            total: number;
+            totalPages: number;
+            /**
+             * Format: date-time
+             * @description The server's clock when this was read, to correct countdowns
+             */
+            serverTime: string;
+        };
+        MyBid: {
+            auction: components["schemas"]["AuctionSummary"];
+            /**
+             * @description The user's highest Bid on this Auction
+             * @example 5000000
+             */
+            myHighestBid: number;
+            myBidCount: number;
+            /**
+             * Format: date-time
+             * @description When the user last bid on this Auction
+             */
+            lastBidAt: string;
+            standing: components["schemas"]["BidStanding"];
+        };
+        /** @enum {string} */
+        BidStanding: "WINNING" | "OUTBID" | "WON" | "LOST";
         PlanCatalogue: {
             /** @description Free, Standard, Premium, in that order */
             plans: components["schemas"]["PlanOffer"][];
@@ -3077,6 +3225,90 @@ export interface operations {
             };
             /** @description RATE_LIMITED: too many Bids; see Retry-After */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    myAuctions: {
+        parameters: {
+            query?: {
+                /** @description 1-based page number */
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of the caller's Auctions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyAuctionsPage"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    myBids: {
+        parameters: {
+            query?: {
+                /** @description 1-based page number */
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of the Auctions the caller bid on */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyBidsPage"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

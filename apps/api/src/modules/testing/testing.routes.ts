@@ -108,6 +108,20 @@ export function testingRoutes(deps: Dependencies): Router {
     res.status(204).end();
   });
 
+  /**
+   * Empties every application table (not migrations, not pg-boss's own schema): Playwright's global
+   * setup calls it so each e2e run starts from a clean database. Queued jobs for vanished rows no-op.
+   */
+  router.post("/database/reset", async (_req, res) => {
+    const tables = await db.$queryRaw<Array<{ tablename: string }>>`
+      SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`;
+    if (tables.length > 0) {
+      const list = tables.map(({ tablename }) => `"public"."${tablename}"`).join(", ");
+      await db.$executeRawUnsafe(`TRUNCATE ${list} RESTART IDENTITY CASCADE`);
+    }
+    res.status(204).end();
+  });
+
   // Probes for the auth guards: each answers with the user the request is authenticated as.
   router.get("/auth/signed-in", auth.requireAuth, (req, res) => void res.json(currentUser(req)));
   router.get("/auth/verified", auth.requireVerified, (req, res) => void res.json(currentUser(req)));

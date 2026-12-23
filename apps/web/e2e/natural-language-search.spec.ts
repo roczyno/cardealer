@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { createVerifiedUser } from "./support/accounts";
+import { createVerifiedUser, logIn } from "./support/accounts";
 import { listAuction } from "./support/auctions";
 
-test("a buyer searches in their own words, sees how it was understood, and edits the filters", async ({ page, request }) => {
+test("a buyer searches in their own words on the browse page, sees how it was understood, and edits the filters", async ({ page, request }) => {
   const marker = `nlsearch${Date.now()}`;
   const title = `Corolla ${marker}`;
   await listAuction(request, title);
@@ -22,21 +22,24 @@ test("a buyer searches in their own words, sees how it was understood, and edits
   });
   expect(scripted.status()).toBe(204);
 
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(buyer.email);
-  await page.getByLabel("Password", { exact: true }).fill(buyer.password);
-  await page.getByRole("button", { name: "Log in" }).click();
-  await expect(page).toHaveURL("/");
+  await logIn(page, buyer);
+  await page.goto("/auctions");
+  // The page load restores the session first; until then the box can't tell who is searching.
+  await expect(page.getByRole("banner").getByRole("link", { name: "Ama" })).toBeVisible();
 
   await page.getByLabel("Search in your own words").fill(`Toyota saloon ${marker} in Kumasi for my uncle`);
-  await page.getByRole("search").getByRole("button", { name: "Search" }).click();
+  await page.getByRole("search").filter({ has: page.getByLabel("Search in your own words") }).getByRole("button", { name: "Search" }).click();
 
-  const results = page.getByRole("region", { name: "Search results" });
-  const filters = results.getByRole("list", { name: "Filters" });
+  // The understood filters become the page's URL, so the search can be shared or bookmarked.
+  await expect(page).toHaveURL(/[?&]make=Toyota(&|$)/);
+  await expect(page).toHaveURL(/[?&]region=ASHANTI(&|$)/);
+  const toolbar = page.getByRole("region", { name: "Filters and sorting" });
+  const results = page.getByRole("region", { name: "Results" });
+  const filters = toolbar.getByRole("list", { name: "Filters" });
   await expect(filters.getByRole("button", { name: "Change filter: Make: Toyota" })).toBeVisible();
   await expect(filters.getByRole("button", { name: "Change filter: Sedan" })).toBeVisible();
   await expect(filters.getByRole("button", { name: "Change filter: Ashanti" })).toBeVisible();
-  await expect(results.getByRole("note", { name: "Not understood" })).toContainText("for my uncle");
+  await expect(toolbar.getByRole("note", { name: "Not understood" })).toContainText("for my uncle");
   await expect(results.getByRole("article").filter({ hasText: title })).toBeVisible();
 
   // Removing a chip keeps the rest; editing one runs the new filters.
