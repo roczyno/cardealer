@@ -57,6 +57,12 @@ const SettingsSchema = z.object({
   AUCTION_EXTENSION_WINDOW_MINUTES: z.coerce.number().int().min(0).max(60).default(2),
   /** How far an Extension pushes the end time back. */
   AUCTION_EXTENSION_MINUTES: z.coerce.number().int().min(1).max(60).default(2),
+  /** Price of one Standard Plan purchase, in pesewas (default GHS 150). */
+  PLAN_STANDARD_PRICE_PESEWAS: z.coerce.number().int().positive().default(15_000),
+  /** Price of one Premium Plan purchase, in pesewas (default GHS 400). */
+  PLAN_PREMIUM_PRICE_PESEWAS: z.coerce.number().int().positive().default(40_000),
+  /** Days of Subscription one Standard or Premium purchase gives. */
+  PLAN_DURATION_DAYS: z.coerce.number().int().min(1).max(366).default(30),
 });
 
 const ConfigSchema = SettingsSchema

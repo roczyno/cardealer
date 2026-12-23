@@ -199,6 +199,66 @@ export interface paths {
         patch: operations["updateProfile"];
         trace?: never;
     };
+    "/api/v1/auth/forgot-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Email a password reset link
+         * @description Emails a single-use reset link, valid 30 minutes, to the account with this email, replacing earlier links. The response is identical whether or not the email is registered.
+         */
+        post: operations["forgotPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/reset-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set a new password with the token from a reset link
+         * @description Sets the password, ends every session of the account, invalidates its other reset links, emails a "password changed" notice, and signs the user in (like log in). Using the emailed link also verifies the email.
+         */
+        post: operations["resetPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change your password
+         * @description Requires the current password. Ends every other session (this one stays signed in) and emails a "password changed" notice.
+         */
+        post: operations["changePassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auctions": {
         parameters: {
             query?: never;
@@ -210,7 +270,7 @@ export interface paths {
         put?: never;
         /**
          * Create an Auction for one Vehicle
-         * @description Only Verified Users can sell. With no `startsAt` the Auction is Active at once; a future `startsAt` makes it Scheduled. Timing problems (start in the past, end not after start, duration outside the limits, year in the future) are VALIDATION_FAILED with details naming the field.
+         * @description Only Verified Users can sell. With no `startsAt` the Auction is Active at once; a future `startsAt` makes it Scheduled. Timing problems (start in the past, end not after start, duration outside the limits, year in the future) are VALIDATION_FAILED with details naming the field. The Seller's Plan limits how many of their Auctions can be Scheduled or Active at once (Free 1, Standard 5, Premium unlimited): PLAN_LIMIT_REACHED.
          */
         post: operations["createAuction"];
         delete?: never;
@@ -301,6 +361,46 @@ export interface paths {
          * @description Buys the Vehicle at exactly the Buy Now Price: closes the Auction at once and makes the caller its Winner. Only while the Auction is Active and its Current Bid is below the Buy Now Price. Recorded as a Bid.
          */
         post: operations["buyNow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the Plans
+         * @description Public. Each Plan's Auction limit, and the paid Plans' prices and durations, all set on the server. Bidding is free on every Plan.
+         */
+        get: operations["listPlans"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get your current Plan
+         * @description Your Plan at the server's current time (a Subscription lapses at its end time, back to Free) and how many of your Auctions are Scheduled or Active against its limit. After a lapse you can be over the limit: existing Auctions run to their end, and new ones are refused until you are under it.
+         */
+        get: operations["getMyPlan"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -430,6 +530,24 @@ export interface components {
              */
             phone?: string | null;
         };
+        ForgotPasswordRequest: {
+            /**
+             * Format: email
+             * @example ama.mensah@example.com
+             */
+            email: string;
+        };
+        ResetPasswordRequest: {
+            /** @description The token from the reset link */
+            token: string;
+            /** @description 10–128 characters, no composition rules */
+            password: string;
+        };
+        ChangePasswordRequest: {
+            currentPassword: string;
+            /** @description 10–128 characters, no composition rules */
+            newPassword: string;
+        };
         Auction: {
             /** Format: uuid */
             id: string;
@@ -540,6 +658,28 @@ export interface components {
         };
         /** @enum {string|null} */
         AuctionCloseReason: "ENDED" | "BUY_NOW" | "SELLER_CLOSED" | null;
+        PlanLimitReachedError: {
+            /** @example Route not found */
+            message: string;
+            /** @enum {string} */
+            code: "PLAN_LIMIT_REACHED";
+            details: components["schemas"]["PlanLimitReachedDetails"];
+        };
+        PlanLimitReachedDetails: {
+            plan: components["schemas"]["Plan"];
+            limit: number;
+            /** @description The Seller's Scheduled and Active Auctions */
+            inUse: number;
+            /** @description Plans with a higher limit, cheapest first */
+            upgradeTo: components["schemas"]["Plan"][];
+            /**
+             * @description Web app path where the Seller can upgrade
+             * @example /billing
+             */
+            upgradePath: string;
+        };
+        /** @enum {string} */
+        Plan: "FREE" | "STANDARD" | "PREMIUM";
         CreateAuctionRequest: {
             /** @example 2018 Toyota Corolla LE, one owner */
             title: string;
@@ -693,6 +833,41 @@ export interface components {
         BidHistory: {
             /** @description Newest first */
             items: components["schemas"]["Bid"][];
+        };
+        PlanCatalogue: {
+            /** @description Free, Standard, Premium, in that order */
+            plans: components["schemas"]["PlanOffer"][];
+        };
+        PlanOffer: {
+            plan: components["schemas"]["Plan"];
+            /** @description How many of the Seller's Auctions can be Scheduled or Active at once; null = unlimited */
+            auctionLimit: number | null;
+            /**
+             * @description Price of one purchase in pesewas, set on the server; null for Free
+             * @example 15000
+             */
+            price: number | null;
+            /**
+             * @description Days of Subscription one purchase gives; null for Free
+             * @example 30
+             */
+            durationDays: number | null;
+        };
+        MyPlan: {
+            /**
+             * @description FREE unless a Subscription's paid period is running now
+             * @enum {string}
+             */
+            plan: "FREE" | "STANDARD" | "PREMIUM";
+            /**
+             * Format: date-time
+             * @description When the paid period ends (the Plan lapses); null on Free
+             */
+            endsAt: string | null;
+            /** @description How many of the Seller's Auctions can be Scheduled or Active at once; null = unlimited */
+            auctionLimit: number | null;
+            /** @description The user's Scheduled and Active Auctions */
+            auctionsInUse: number;
         };
     };
     responses: never;
@@ -1097,6 +1272,150 @@ export interface operations {
             };
         };
     };
+    forgotPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ForgotPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted: check the inbox */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcceptedResponse"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED: too many attempts. Wait `Retry-After` seconds. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    resetPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ResetPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Password reset and signed in */
+            200: {
+                headers: {
+                    /** @description Sets the refresh token of the new session: `cardealer_refresh=...; Path=/api/v1/auth/refresh; HttpOnly; Secure; SameSite` */
+                    "Set-Cookie": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionResponse"];
+                };
+            };
+            /** @description The link cannot be used: RESET_TOKEN_INVALID, RESET_TOKEN_EXPIRED, RESET_TOKEN_USED, RESET_TOKEN_SUPERSEDED, or VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED: too many attempts. Wait `Retry-After` seconds. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    changePassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ChangePasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Password changed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description CURRENT_PASSWORD_INCORRECT or VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PASSWORD_NOT_SET: the account has no password to change */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED: too many attempts. Wait `Retry-After` seconds. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     createAuction: {
         parameters: {
             query?: never;
@@ -1139,13 +1458,13 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description EMAIL_NOT_VERIFIED: only Verified Users can do this */
+            /** @description EMAIL_NOT_VERIFIED: only Verified Users can sell; or PLAN_LIMIT_REACHED: the Seller already has as many Scheduled or Active Auctions as their Plan allows (details say the limit and which Plans allow more) */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ErrorResponse"] | components["schemas"]["PlanLimitReachedError"];
                 };
             };
         };
@@ -1491,6 +1810,55 @@ export interface operations {
             };
             /** @description RATE_LIMITED: too many Bids; see Retry-After */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listPlans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Plans */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanCatalogue"];
+                };
+            };
+        };
+    };
+    getMyPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Your Plan */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyPlan"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -94,6 +94,7 @@ All settings come from the environment, loaded from the untracked repo-root `.en
 | `AUCTION_MIN_DURATION_MINUTES`, `AUCTION_MAX_DURATION_DAYS` | Shortest and longest Auction, start to end (default 60 minutes and 30 days). |
 | `MINIMUM_INCREMENT_PESEWAS` | How much every Bid after the first must exceed the Current Bid (default 10000 = GHS 100). |
 | `AUCTION_EXTENSION_WINDOW_MINUTES`, `AUCTION_EXTENSION_MINUTES` | A Bid this close to the end time pushes it back by this much (default 2 and 2). |
+| `PLAN_STANDARD_PRICE_PESEWAS`, `PLAN_PREMIUM_PRICE_PESEWAS`, `PLAN_DURATION_DAYS` | Price of one Standard / Premium purchase in pesewas and the days it lasts (default 15000, 40000, 30). |
 | `LOG_LEVEL`, `NODE_ENV` | Logging; `NODE_ENV=test` also enables test-only routes and the recording email outbox. |
 | `E2E_API_PORT`, `E2E_WEB_PORT`, `E2E_DATABASE_URL` | Optional overrides for Playwright's servers. |
 | `VITE_API_URL` | Web build only: absolute API origin when the web app is not served behind the `/api` proxy. |

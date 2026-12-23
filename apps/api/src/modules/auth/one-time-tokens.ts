@@ -11,7 +11,8 @@ export type ConsumeResult = { ok: true; userId: string } | { ok: false; reason: 
 
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
-function supersedeOutstanding(tx: Transaction, userId: string, purpose: TokenPurpose, now: Date) {
+/** Invalidates a user's outstanding tokens of one purpose (e.g. reset links, once the password is changed). */
+export function supersedeOutstanding(tx: Transaction, userId: string, purpose: TokenPurpose, now: Date) {
   return tx.oneTimeToken.updateMany({
     where: { userId, purpose, usedAt: null, supersededAt: null },
     data: { supersededAt: now },

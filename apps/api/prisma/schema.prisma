@@ -40,13 +40,16 @@ model User {
   auctionsLeading Auction[]       @relation("AuctionHighBidder")
   auctionsWon     Auction[]       @relation("AuctionWinner")
   bids            Bid[]
+  subscription    Subscription?
 
   @@map("users")
 }
 
-/// What a one-time token lets its holder do. Add a value per new kind of emailed link (e.g. PASSWORD_RESET).
+/// What a one-time token lets its holder do. Add a value per new kind of emailed link.
 enum TokenPurpose {
   EMAIL_VERIFICATION
+  /// Valid 30 minutes; using it sets a new password.
+  PASSWORD_RESET
 }
 
 /// A single-use token sent by email. Only its SHA-256 hash is stored.
@@ -76,12 +79,16 @@ model RateLimitBucket {
   @@map("rate_limit_buckets")
 }
 
-/// Why a session family was ended. Add a value per new way of ending sessions (e.g. password reset).
+/// Why a session family was ended. Add a value per new way of ending sessions.
 enum SessionRevocationReason {
   LOGOUT
   LOGOUT_EVERYWHERE
   /// A refresh token that had already been rotated was presented again: assume it was stolen.
   TOKEN_REUSE
+  /// The password was reset with an emailed link: every session ends.
+  PASSWORD_RESET
+  /// The signed-in user changed their password: every other session ends.
+  PASSWORD_CHANGED
 }
 
 /// One signed-in device: the chain of refresh tokens that started with one log in.
@@ -280,4 +287,31 @@ model Bid {
   @@index([auctionId, placedAt(sort: Desc)])
   @@index([bidderId])
   @@map("bids")
+}
+
+/// The tier a Seller is on. FREE is the default and has no Subscription row.
+enum Plan {
+  FREE
+  STANDARD
+  PREMIUM
+}
+
+/// A Seller's paid period on STANDARD or PREMIUM (never FREE: check constraint). One row per user,
+/// extended or replaced by each purchase (#32). The Plan applies while starts_at <= now < ends_at;
+/// once ends_at passes the Subscription has lapsed and the Seller is on FREE (read with the clock,
+/// no job needed). Read it through `currentPlan` / `onPlanAt` in src/modules/plans/plans.ts.
+model Subscription {
+  id       String   @id @default(uuid(7)) @db.Uuid
+  userId   String   @unique @map("user_id") @db.Uuid
+  plan     Plan
+  startsAt DateTime @map("starts_at") @db.Timestamptz(3)
+  endsAt   DateTime @map("ends_at") @db.Timestamptz(3)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([plan, endsAt])
+  @@map("subscriptions")
 }
