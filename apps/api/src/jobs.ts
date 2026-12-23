@@ -7,6 +7,7 @@ import { notificationJobs } from "./modules/notifications/notification-jobs.ts";
 import { photoJobs } from "./modules/photos/orphaned-photos.ts";
 import { saleJobs } from "./modules/sales/sale-jobs.ts";
 import { watchlistJobs } from "./modules/watchlist/watchlist-jobs.ts";
+import { rateLimitJobs } from "./http/rate-limit.ts";
 import type { JobDefinition } from "./ports/job-queue.ts";
 
 /**
@@ -24,5 +25,6 @@ export function jobDefinitions(deps: Dependencies): JobDefinition[] {
     ...watchlistJobs(deps),
     ...auctionViewJobs(deps),
     ...photoJobs(deps),
+    ...rateLimitJobs(deps),
   ];
 }

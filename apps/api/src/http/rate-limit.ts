@@ -1,6 +1,7 @@
 import type { Config } from "../config.ts";
 import type { Database } from "../db/client.ts";
 import type { Clock } from "../ports/clock.ts";
+import type { JobDefinition } from "../ports/job-queue.ts";
 import { RateLimitedError } from "./errors.ts";
 
 /** At most `limit` hits per `windowMs` for each subject (an IP, an email, ...). */
@@ -39,4 +40,15 @@ export function createRateLimiter({ db, clock, config }: { db: Database; clock: 
       throw new RateLimitedError(retryAfterSeconds);
     },
   };
+}
+
+/** Deletes buckets whose window has passed; the next hit would start them afresh anyway. Idempotent. */
+export async function pruneRateLimitBuckets({ db, clock }: { db: Database; clock: Clock }): Promise<number> {
+  const { count } = await db.rateLimitBucket.deleteMany({ where: { resetAt: { lte: clock.now() } } });
+  return count;
+}
+
+/** Hourly, at minute 23: keeps `rate_limit_buckets` from growing with every IP address and email ever limited. */
+export function rateLimitJobs(deps: { db: Database; clock: Clock }): JobDefinition[] {
+  return [{ name: "rate-limits.prune", cron: "23 * * * *", handler: async () => void (await pruneRateLimitBuckets(deps)) }];
 }
