@@ -17,7 +17,7 @@ import { RealtimeServer } from "../../src/realtime/realtime-server.ts";
 let sharedDb: Database | undefined;
 
 /** One Prisma client per test file, pointed at this worker's own database. */
-function testDatabase(): Database {
+export function testDatabase(): Database {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("worker-setup did not set DATABASE_URL");
   sharedDb ??= createDatabaseClient(url);

@@ -85,7 +85,9 @@ export function record(socket: Socket) {
           });
         });
       }
-      return received[taken++]!;
+      const event = received[taken++];
+      if (!event) throw new Error("unreachable: an event was received");
+      return event;
     },
   };
 }
