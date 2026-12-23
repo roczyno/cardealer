@@ -7,7 +7,7 @@ import {
   ResendVerificationRequestSchema,
   VerifyEmailRequestSchema,
   type AcceptedResponse,
-  type AuthProvidersResponse,
+  type AvailableSignInMethods,
   type VerifyEmailResponse,
 } from "@cardealer/contracts";
 import { Router, type CookieOptions, type Request, type Response } from "express";
@@ -112,9 +112,9 @@ export function authRoutes(deps: Dependencies): Router {
     sendSession(res, await sessions.login(email, password));
   });
 
-  router.get("/auth/providers", (_req, res) => {
+  router.get("/auth/sign-in-methods", (_req, res) => {
     const clientId = deps.config.GOOGLE_CLIENT_ID;
-    res.json({ google: deps.google && clientId ? { clientId } : null } satisfies AuthProvidersResponse);
+    res.json({ google: deps.google && clientId ? { clientId } : null } satisfies AvailableSignInMethods);
   });
 
   router.post("/auth/google", async (req, res) => {

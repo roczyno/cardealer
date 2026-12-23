@@ -144,7 +144,7 @@ describe("turning Google sign-in on and off", () => {
   it("offers Google, with its client id, when a client id is configured", async () => {
     const app = createTestApp({ env: { GOOGLE_CLIENT_ID: "123-abc.apps.googleusercontent.com" } });
 
-    const { body } = await app.http.get("/api/v1/auth/providers").expect(200);
+    const { body } = await app.http.get("/api/v1/auth/sign-in-methods").expect(200);
 
     expect(body).toEqual({ google: { clientId: "123-abc.apps.googleusercontent.com" } });
   });
@@ -152,10 +152,10 @@ describe("turning Google sign-in on and off", () => {
   it("hides Google and refuses Google tokens when Google sign-in is off", async () => {
     const app = createTestApp({ env: { GOOGLE_CLIENT_ID: "" }, deps: { google: null } });
 
-    const providers = await app.http.get("/api/v1/auth/providers").expect(200);
+    const methods = await app.http.get("/api/v1/auth/sign-in-methods").expect(200);
     const response = await signInWithGoogle(app, efua);
 
-    expect(providers.body).toEqual({ google: null });
+    expect(methods.body).toEqual({ google: null });
     expect(response.status).toBe(404);
     expect(response.body.code).toBe("GOOGLE_SIGN_IN_UNAVAILABLE");
   });

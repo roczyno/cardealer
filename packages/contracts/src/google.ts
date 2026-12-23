@@ -13,16 +13,16 @@ export const GoogleSignInRequestSchema = z
   .meta({ id: "GoogleSignInRequest" });
 export type GoogleSignInRequest = z.infer<typeof GoogleSignInRequestSchema>;
 
-/** The sign-in options the API offers besides email and password. */
-export const AuthProvidersResponseSchema = z
+/** The Sign-in Methods the API offers besides email and password, and what the web app needs to show them. */
+export const AvailableSignInMethodsSchema = z
   .object({
     google: z
       .object({ clientId: z.string().meta({ description: "OAuth client id to initialise Google Identity Services with" }) })
       .nullable()
       .meta({ description: "Null when Google sign-in is off: hide the button" }),
   })
-  .meta({ id: "AuthProvidersResponse" });
-export type AuthProvidersResponse = z.infer<typeof AuthProvidersResponseSchema>;
+  .meta({ id: "AvailableSignInMethods" });
+export type AvailableSignInMethods = z.infer<typeof AvailableSignInMethodsSchema>;
 
 export const GoogleSignInErrorCode = {
   /** 401: the token is not a valid, current Google ID token for this app. Try again. */
@@ -42,12 +42,12 @@ export type GoogleSignInErrorCode = (typeof GoogleSignInErrorCode)[keyof typeof 
 export function registerGooglePaths(registry: OpenAPIRegistry) {
   registry.registerPath({
     method: "get",
-    path: "/api/v1/auth/providers",
-    operationId: "getAuthProviders",
+    path: "/api/v1/auth/sign-in-methods",
+    operationId: "getAvailableSignInMethods",
     tags: ["Auth"],
     summary: "Sign-in options besides email and password",
     description: "Tells the web app whether to show the Google button, and the client id to use.",
-    responses: { 200: jsonContent(AuthProvidersResponseSchema, "The available providers") },
+    responses: { 200: jsonContent(AvailableSignInMethodsSchema, "The available sign-in methods") },
   });
 
   registry.registerPath({
