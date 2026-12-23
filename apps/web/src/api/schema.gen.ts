@@ -210,7 +210,7 @@ export interface paths {
         put?: never;
         /**
          * Create an Auction for one Vehicle
-         * @description Only Verified Users can sell. With no `startsAt` the Auction is Active at once; a future `startsAt` makes it Scheduled. Timing problems (start in the past, end not after start, duration outside the limits, year in the future) are VALIDATION_FAILED with details naming the field.
+         * @description Only Verified Users can sell. With no `startsAt` the Auction is Active at once; a future `startsAt` makes it Scheduled. Timing problems (start in the past, end not after start, duration outside the limits, year in the future) are VALIDATION_FAILED with details naming the field. The Seller's Plan limits how many of their Auctions can be Scheduled or Active at once (Free 1, Standard 5, Premium unlimited): PLAN_LIMIT_REACHED.
          */
         post: operations["createAuction"];
         delete?: never;
@@ -489,6 +489,28 @@ export interface components {
         };
         /** @enum {string|null} */
         AuctionCloseReason: "ENDED" | "BUY_NOW" | "SELLER_CLOSED" | null;
+        PlanLimitReachedError: {
+            /** @example Route not found */
+            message: string;
+            /** @enum {string} */
+            code: "PLAN_LIMIT_REACHED";
+            details: components["schemas"]["PlanLimitReachedDetails"];
+        };
+        PlanLimitReachedDetails: {
+            plan: components["schemas"]["Plan"];
+            limit: number;
+            /** @description The Seller's Scheduled and Active Auctions */
+            inUse: number;
+            /** @description Plans with a higher limit, cheapest first */
+            upgradeTo: components["schemas"]["Plan"][];
+            /**
+             * @description Web app path where the Seller can upgrade
+             * @example /billing
+             */
+            upgradePath: string;
+        };
+        /** @enum {string} */
+        Plan: "FREE" | "STANDARD" | "PREMIUM";
         CreateAuctionRequest: {
             /** @example 2018 Toyota Corolla LE, one owner */
             title: string;
@@ -991,13 +1013,13 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description EMAIL_NOT_VERIFIED: only Verified Users can do this */
+            /** @description EMAIL_NOT_VERIFIED: only Verified Users can sell; or PLAN_LIMIT_REACHED: the Seller already has as many Scheduled or Active Auctions as their Plan allows (details say the limit and which Plans allow more) */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ErrorResponse"] | components["schemas"]["PlanLimitReachedError"];
                 };
             };
         };

@@ -675,6 +675,73 @@
           null
         ]
       },
+      "PlanLimitReachedError": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "example": "Route not found"
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "PLAN_LIMIT_REACHED"
+            ]
+          },
+          "details": {
+            "$ref": "#/components/schemas/PlanLimitReachedDetails"
+          }
+        },
+        "required": [
+          "message",
+          "code",
+          "details"
+        ]
+      },
+      "PlanLimitReachedDetails": {
+        "type": "object",
+        "properties": {
+          "plan": {
+            "$ref": "#/components/schemas/Plan"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "inUse": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The Seller's Scheduled and Active Auctions"
+          },
+          "upgradeTo": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Plan"
+            },
+            "description": "Plans with a higher limit, cheapest first"
+          },
+          "upgradePath": {
+            "type": "string",
+            "description": "Web app path where the Seller can upgrade",
+            "example": "/billing"
+          }
+        },
+        "required": [
+          "plan",
+          "limit",
+          "inUse",
+          "upgradeTo",
+          "upgradePath"
+        ]
+      },
+      "Plan": {
+        "type": "string",
+        "enum": [
+          "FREE",
+          "STANDARD",
+          "PREMIUM"
+        ]
+      },
       "CreateAuctionRequest": {
         "type": "object",
         "properties": {
@@ -1368,7 +1435,7 @@
           "Auctions"
         ],
         "summary": "Create an Auction for one Vehicle",
-        "description": "Only Verified Users can sell. With no `startsAt` the Auction is Active at once; a future `startsAt` makes it Scheduled. Timing problems (start in the past, end not after start, duration outside the limits, year in the future) are VALIDATION_FAILED with details naming the field.",
+        "description": "Only Verified Users can sell. With no `startsAt` the Auction is Active at once; a future `startsAt` makes it Scheduled. Timing problems (start in the past, end not after start, duration outside the limits, year in the future) are VALIDATION_FAILED with details naming the field. The Seller's Plan limits how many of their Auctions can be Scheduled or Active at once (Free 1, Standard 5, Premium unlimited): PLAN_LIMIT_REACHED.",
         "security": [
           {
             "bearerAuth": []
@@ -1425,11 +1492,18 @@
             }
           },
           "403": {
-            "description": "EMAIL_NOT_VERIFIED: only Verified Users can do this",
+            "description": "EMAIL_NOT_VERIFIED: only Verified Users can sell; or PLAN_LIMIT_REACHED: the Seller already has as many Scheduled or Active Auctions as their Plan allows (details say the limit and which Plans allow more)",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/PlanLimitReachedError"
+                    }
+                  ]
                 }
               }
             }
