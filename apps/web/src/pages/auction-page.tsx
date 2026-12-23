@@ -3,6 +3,7 @@ import { LoaderCircle, Radio } from "lucide-react";
 import { useParams } from "react-router";
 import { ApiError } from "@/api/client";
 import { useAuction, useBidHistory } from "@/api/auctions";
+import { AskSellerButton } from "@/components/conversations/ask-seller-button";
 import { Alert } from "@/components/ui/alert";
 import { formatPesewas, formatTimeLeft } from "@/lib/format";
 import { useNow } from "@/lib/use-now";
@@ -109,6 +110,7 @@ export function AuctionPage() {
       <header className="flex flex-col gap-2">
         <LiveIndicator status={live} />
         <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{auction.data.title}</h1>
+        <AskSellerButton auctionId={auction.data.id} sellerId={auction.data.seller.id} className="self-start" />
       </header>
       <BidPanel auction={auction.data} clockOffset={auction.data.clockOffset} />
       <div className="flex flex-col gap-3">

@@ -1998,7 +1998,70 @@
             "description": "Messages the caller has not read (never their own)"
           },
           "lastMessage": {
-            "$ref": "#/components/schemas/Message"
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "conversationId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "kind": {
+                "$ref": "#/components/schemas/MessageKind"
+              },
+              "sender": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "displayName": {
+                    "type": "string",
+                    "description": "First name and last initial",
+                    "example": "Ama M."
+                  }
+                },
+                "required": [
+                  "id",
+                  "displayName"
+                ],
+                "description": "Who wrote it; null for SYSTEM messages"
+              },
+              "body": {
+                "type": "string"
+              },
+              "saleId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid",
+                "description": "The Sale a SYSTEM message is about, if any"
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "id",
+              "conversationId",
+              "kind",
+              "sender",
+              "body",
+              "saleId",
+              "createdAt"
+            ],
+            "description": "The latest message; null before the first"
           },
           "createdAt": {
             "type": "string",
@@ -2129,71 +2192,6 @@
           "BUYER"
         ]
       },
-      "Message": {
-        "type": [
-          "object",
-          "null"
-        ],
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "conversationId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/MessageKind"
-          },
-          "sender": {
-            "type": [
-              "object",
-              "null"
-            ],
-            "properties": {
-              "id": {
-                "type": "string",
-                "format": "uuid"
-              },
-              "displayName": {
-                "type": "string",
-                "description": "First name and last initial",
-                "example": "Ama M."
-              }
-            },
-            "required": [
-              "id",
-              "displayName"
-            ],
-            "description": "Who wrote it; null for SYSTEM messages"
-          },
-          "body": {
-            "type": "string"
-          },
-          "saleId": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "uuid",
-            "description": "The Sale a SYSTEM message is about, if any"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "required": [
-          "id",
-          "conversationId",
-          "kind",
-          "sender",
-          "body",
-          "saleId",
-          "createdAt"
-        ]
-      },
       "MessageKind": {
         "type": "string",
         "enum": [
@@ -2276,6 +2274,68 @@
         "required": [
           "items",
           "hasMore"
+        ]
+      },
+      "Message": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "conversationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MessageKind"
+          },
+          "sender": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "displayName": {
+                "type": "string",
+                "description": "First name and last initial",
+                "example": "Ama M."
+              }
+            },
+            "required": [
+              "id",
+              "displayName"
+            ],
+            "description": "Who wrote it; null for SYSTEM messages"
+          },
+          "body": {
+            "type": "string"
+          },
+          "saleId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The Sale a SYSTEM message is about, if any"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "conversationId",
+          "kind",
+          "sender",
+          "body",
+          "saleId",
+          "createdAt"
         ]
       },
       "SendMessageRequest": {

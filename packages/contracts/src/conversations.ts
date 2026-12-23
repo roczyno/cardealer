@@ -53,7 +53,7 @@ export const ConversationSchema = z
     buyer: ParticipantSchema,
     otherParty: PublicUserSchema.meta({ description: "The participant who is not the caller" }),
     unreadCount: z.number().int().min(0).meta({ description: "Messages the caller has not read (never their own)" }),
-    lastMessage: MessageSchema.nullable(),
+    lastMessage: MessageSchema.nullable().meta({ description: "The latest message; null before the first" }),
     createdAt: z.iso.datetime(),
   })
   .meta({ id: "Conversation" });

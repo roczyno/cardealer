@@ -1515,7 +1515,32 @@ export interface components {
             };
             /** @description Messages the caller has not read (never their own) */
             unreadCount: number;
-            lastMessage: components["schemas"]["Message"];
+            /** @description The latest message; null before the first */
+            lastMessage: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                conversationId: string;
+                kind: components["schemas"]["MessageKind"];
+                /** @description Who wrote it; null for SYSTEM messages */
+                sender: {
+                    /** Format: uuid */
+                    id: string;
+                    /**
+                     * @description First name and last initial
+                     * @example Ama M.
+                     */
+                    displayName: string;
+                } | null;
+                body: string;
+                /**
+                 * Format: uuid
+                 * @description The Sale a SYSTEM message is about, if any
+                 */
+                saleId: string | null;
+                /** Format: date-time */
+                createdAt: string;
+            } | null;
             /** Format: date-time */
             createdAt: string;
         };
@@ -1557,6 +1582,29 @@ export interface components {
         };
         /** @enum {string} */
         ConversationRole: "SELLER" | "BUYER";
+        /** @enum {string} */
+        MessageKind: "USER" | "SYSTEM";
+        Inbox: {
+            /** @description Grouped by Auction, the group with the latest message first */
+            groups: components["schemas"]["InboxGroup"][];
+            unreadTotal: number;
+        };
+        InboxGroup: {
+            auction: components["schemas"]["ConversationAuction"];
+            unreadCount: number;
+            /** @description Latest message first */
+            conversations: components["schemas"]["Conversation"][];
+        };
+        UnreadCount: {
+            /** @description Unread messages across every Conversation */
+            unreadTotal: number;
+        };
+        MessageList: {
+            /** @description Oldest first */
+            items: components["schemas"]["Message"][];
+            /** @description Whether older messages exist (pass the first item's id as `before`) */
+            hasMore: boolean;
+        };
         Message: {
             /** Format: uuid */
             id: string;
@@ -1581,29 +1629,6 @@ export interface components {
             saleId: string | null;
             /** Format: date-time */
             createdAt: string;
-        } | null;
-        /** @enum {string} */
-        MessageKind: "USER" | "SYSTEM";
-        Inbox: {
-            /** @description Grouped by Auction, the group with the latest message first */
-            groups: components["schemas"]["InboxGroup"][];
-            unreadTotal: number;
-        };
-        InboxGroup: {
-            auction: components["schemas"]["ConversationAuction"];
-            unreadCount: number;
-            /** @description Latest message first */
-            conversations: components["schemas"]["Conversation"][];
-        };
-        UnreadCount: {
-            /** @description Unread messages across every Conversation */
-            unreadTotal: number;
-        };
-        MessageList: {
-            /** @description Oldest first */
-            items: components["schemas"]["Message"][];
-            /** @description Whether older messages exist (pass the first item's id as `before`) */
-            hasMore: boolean;
         };
         /** @description The sender is always the signed-in user; it cannot be set. */
         SendMessageRequest: {
