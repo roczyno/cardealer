@@ -103,11 +103,11 @@ The share of a user's Sales that reached Completed rather than Fell Through.
 ## Selling Plans
 
 **Plan**:
-The tier a Seller is on, setting how many Auctions they may have Active at once: Free, Standard or Premium.
+The tier a Seller is on, setting how many of their Auctions may be Scheduled or Active at once: Free (1), Standard (5) or Premium (unlimited). A Seller without a running Subscription is on Free.
 _Avoid_: Subscription tier, package
 
 **Subscription**:
-A Seller's paid period on a Plan other than Free, starting from a verified payment.
+A Seller's paid period on a Plan other than Free, starting from a verified payment. It **lapses** when the period ends: the Seller is back on Free, their existing Auctions run to their end, and only new ones are held to the Free limit.
 
 **Featured**:
 An Active Auction by a Premium Seller, eligible for prominent placement on the home page.
