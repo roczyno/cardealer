@@ -1,0 +1,114 @@
+name: AI evals
+
+# Runs when a prompt, the AI platform, an AI feature's code or contract, or the evals themselves change.
+# The harness job always runs (offline, no key). The evals job calls Claude: it needs the
+# ANTHROPIC_API_KEY repository secret and skips with a notice when it isn't available (also on
+# pull requests from forks, which get no secrets).
+on:
+  pull_request:
+    paths:
+      - apps/api/src/modules/ai/**
+      - apps/api/src/modules/listing-assistant/**
+      - apps/api/src/modules/search/**
+      - apps/api/src/modules/price-guidance/**
+      - apps/api/src/modules/ask-about-car/**
+      - apps/api/src/adapters/ai/**
+      - apps/api/src/ports/ai-client.ts
+      - apps/api/evals/**
+      - packages/contracts/src/ai.ts
+      - packages/contracts/src/listing-assistant.ts
+      - packages/contracts/src/search.ts
+      - packages/contracts/src/browse.ts
+      - packages/contracts/src/price-guidance.ts
+      - packages/contracts/src/ask-about-car.ts
+      - packages/contracts/src/auctions.ts
+      - packages/contracts/src/locations.ts
+      - .github/workflows/evals.yml
+  push:
+    branches: [main]
+    paths:
+      - apps/api/src/modules/ai/**
+      - apps/api/src/modules/listing-assistant/**
+      - apps/api/src/modules/search/**
+      - apps/api/src/modules/price-guidance/**
+      - apps/api/src/modules/ask-about-car/**
+      - apps/api/src/adapters/ai/**
+      - apps/api/src/ports/ai-client.ts
+      - apps/api/evals/**
+      - packages/contracts/src/ai.ts
+      - packages/contracts/src/listing-assistant.ts
+      - packages/contracts/src/search.ts
+      - packages/contracts/src/browse.ts
+      - packages/contracts/src/price-guidance.ts
+      - packages/contracts/src/ask-about-car.ts
+      - packages/contracts/src/auctions.ts
+      - packages/contracts/src/locations.ts
+      - .github/workflows/evals.yml
+  workflow_dispatch:
+    inputs:
+      model:
+        description: Model under test (e.g. claude-sonnet-5-5 to measure a cheaper model)
+        default: claude-opus-5-5
+      reps:
+        description: Trials per case
+        default: "1"
+
+concurrency:
+  group: evals-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  harness:
+    name: Eval harness (offline)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Graders and runner tests
+        run: pnpm --filter @cardealer/api evals:test
+      - name: Dry run (fake model; every reference reply must pass)
+        run: pnpm --filter @cardealer/api evals --dry-run oracle --out "$RUNNER_TEMP/evals-dry-run"
+
+  evals:
+    name: Evals (Claude)
+    needs: harness
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - name: Skip without an API key
+        if: env.ANTHROPIC_API_KEY == ''
+        run: |
+          message="The ANTHROPIC_API_KEY secret is not available, so the AI evaluation suites were not run. Add the repository secret to run them (pull requests from forks never get it)."
+          echo "::notice title=AI evals skipped::$message"
+          printf '### AI evals skipped\n\n%s\n' "$message" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@v5
+        if: env.ANTHROPIC_API_KEY != ''
+      - uses: pnpm/action-setup@v4
+        if: env.ANTHROPIC_API_KEY != ''
+      - uses: actions/setup-node@v5
+        if: env.ANTHROPIC_API_KEY != ''
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - if: env.ANTHROPIC_API_KEY != ''
+        run: pnpm install --frozen-lockfile
+      - name: Run the evaluation suites (fails below the thresholds)
+        if: env.ANTHROPIC_API_KEY != ''
+        env:
+          MODEL: ${{ inputs.model || 'claude-opus-5-5' }}
+          REPS: ${{ inputs.reps || '1' }}
+        run: pnpm --filter @cardealer/api evals --model "$MODEL" --reps "$REPS" --out "$RUNNER_TEMP/evals-report"
+      - name: Keep the report
+        if: always() && env.ANTHROPIC_API_KEY != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: evals-report
+          path: ${{ runner.temp }}/evals-report/
+          retention-days: 30

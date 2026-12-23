@@ -5,7 +5,7 @@ import type { Config } from "../../config.ts";
 import type { Dependencies } from "../../container.ts";
 import type { AiCallOutcome } from "../../generated/prisma/client.ts";
 import { AppError } from "../../http/errors.ts";
-import type { AiCompletion, AiEffort } from "../../ports/ai-client.ts";
+import type { AiCompletion, AiCompletionRequest, AiEffort } from "../../ports/ai-client.ts";
 import { checkMonthlyBudget } from "./budget.ts";
 import { circuitBreaker, type CircuitBreaker } from "./circuit-breaker.ts";
 import { costMicroUsd, microUsdToUsd } from "./pricing.ts";
@@ -117,8 +117,8 @@ function createAiPlatform(deps: Dependencies, breaker: CircuitBreaker): AiPlatfo
 
     async run(userId, request) {
       const { feature } = request;
-      const settings = AI_FEATURE_SETTINGS[feature];
-      const effort = request.effort ?? settings.effort;
+      const completionRequest = toCompletionRequest(request);
+      const { effort } = completionRequest;
       if (!flagOn(feature)) {
         throw new AppError(503, AiErrorCode.FeatureDisabled, "This AI feature is switched off.", { feature });
       }
@@ -129,15 +129,7 @@ function createAiPlatform(deps: Dependencies, breaker: CircuitBreaker): AiPlatfo
 
       let completion: AiCompletion;
       try {
-        completion = await ai.complete({
-          feature,
-          system: renderSystem(request.system),
-          content: renderContent(request.input),
-          outputSchema: request.output,
-          effort,
-          maxOutputTokens: request.maxOutputTokens ?? settings.maxOutputTokens,
-          onText: request.onText,
-        });
+        completion = await ai.complete(completionRequest);
       } catch (error) {
         breaker.recordFailure();
         await finish(call.id, context, "FAILED");
@@ -167,8 +159,26 @@ function createAiPlatform(deps: Dependencies, breaker: CircuitBreaker): AiPlatfo
   };
 }
 
+/**
+ * What the AI client is sent for a feature's request: the rendered system prompt and input, the output
+ * schema, and the effort and token cap (the feature's defaults unless the request overrides them).
+ * Exported so the evaluation suites call the model exactly as the features do.
+ */
+export function toCompletionRequest<Output extends z.ZodType>(request: AiRequest<Output>): AiCompletionRequest {
+  const settings = AI_FEATURE_SETTINGS[request.feature];
+  return {
+    feature: request.feature,
+    system: renderSystem(request.system),
+    content: renderContent(request.input),
+    outputSchema: request.output,
+    effort: request.effort ?? settings.effort,
+    maxOutputTokens: request.maxOutputTokens ?? settings.maxOutputTokens,
+    onText: request.onText,
+  };
+}
+
 /** Validates the raw reply against the output schema. Never throws (a ZodError would become a 400). */
-function parseOutput<Output extends z.ZodType>(schema: Output, text: string) {
+export function parseOutput<Output extends z.ZodType>(schema: Output, text: string) {
   let json: unknown;
   try {
     json = JSON.parse(text);

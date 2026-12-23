@@ -12,6 +12,8 @@ export interface AnthropicAiClientOptions {
   apiKey: string;
   /** Per attempt; the SDK retries twice. */
   timeoutMs: number;
+  /** Defaults to CLAUDE_MODEL. The evaluation suites set it to measure another model (or a judge). */
+  model?: string;
 }
 
 /**
@@ -22,9 +24,11 @@ export interface AnthropicAiClientOptions {
  */
 export class AnthropicAiClient implements AiClient {
   readonly #client: Anthropic;
+  readonly #model: string;
 
   constructor(options: AnthropicAiClientOptions) {
     this.#client = new Anthropic({ apiKey: options.apiKey, timeout: options.timeoutMs, maxRetries: 2 });
+    this.#model = options.model ?? CLAUDE_MODEL;
   }
 
   async complete(request: AiCompletionRequest): Promise<AiCompletion> {
@@ -32,7 +36,7 @@ export class AnthropicAiClient implements AiClient {
     // SDK returns the raw text: the platform validates it, and a refusal is never masked by a parse error.
     const { parse: _parse, ...format } = betaZodOutputFormat(request.outputSchema);
     const stream = this.#client.beta.messages.stream({
-      model: CLAUDE_MODEL,
+      model: this.#model,
       max_tokens: request.maxOutputTokens,
       betas: [SERVER_SIDE_FALLBACK_BETA],
       fallbacks: "default",
