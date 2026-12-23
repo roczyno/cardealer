@@ -1,7 +1,15 @@
-import { createBrowserRouter } from "react-router";
-import { GuestOnly, RequireAuth } from "@/auth/route-guards";
+import { createBrowserRouter, Navigate } from "react-router";
+import { GuestOnly, RequireAdmin, RequireAuth } from "@/auth/route-guards";
+import { AdminLayout } from "@/components/admin/admin-shell";
 import { RootLayout } from "@/components/layout/root-layout";
 import { AccountPage } from "@/pages/account-page";
+import {
+  AdminAuctionsPage,
+  AdminAuditLogPage,
+  AdminReportsPage,
+  AdminUserPage,
+  AdminUsersPage,
+} from "@/pages/admin-pages";
 import { AskSellerPage } from "@/pages/ask-seller-page";
 import { AuctionPage } from "@/pages/auction-page";
 import { BillingCallbackPage } from "@/pages/billing-callback-page";
@@ -65,6 +73,24 @@ export const router = createBrowserRouter([
           { path: "conversations/:id", element: <ConversationPage /> },
           // "Ask the Seller": opens or reuses the Conversation, then shows it (`?draft=` is passed on).
           { path: "auctions/:id/ask", element: <AskSellerPage /> },
+        ],
+      },
+      {
+        // Admins only (anyone else sees Not found): Reports queue, Auctions, users, audit log.
+        path: "admin",
+        element: <RequireAdmin forbidden={<NotFoundPage />} />,
+        children: [
+          {
+            element: <AdminLayout />,
+            children: [
+              { index: true, element: <Navigate to="reports" replace /> },
+              { path: "reports", element: <AdminReportsPage /> },
+              { path: "auctions", element: <AdminAuctionsPage /> },
+              { path: "users", element: <AdminUsersPage /> },
+              { path: "users/:id", element: <AdminUserPage /> },
+              { path: "audit-log", element: <AdminAuditLogPage /> },
+            ],
+          },
         ],
       },
       { path: "signup/check-inbox", element: <CheckInboxPage /> },

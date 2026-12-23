@@ -52,12 +52,12 @@ export function BidPanel({ auction, clockOffset, bids }: BidPanelProps) {
             <Countdown auction={auction} clockOffset={clockOffset} />
           </p>
           <p className="text-xs text-muted-foreground">
-            {auction.status === "CLOSED" ? "" : `Ends ${dateTime.format(new Date(auction.endsAt))}`}
+            {auction.status === "CLOSED" || auction.status === "REMOVED" ? "" : `Ends ${dateTime.format(new Date(auction.endsAt))}`}
           </p>
         </div>
       </div>
 
-      {auction.status !== "CLOSED" && (
+      {(auction.status === "SCHEDULED" || auction.status === "ACTIVE") && (
         <div className="flex items-baseline justify-between gap-3 rounded-lg bg-secondary px-4 py-3">
           <span className="text-sm text-muted-foreground">Next Bid at least</span>
           <span className="text-lg font-semibold">{formatPesewas(auction.minimumBid)}</span>
@@ -80,6 +80,14 @@ function PanelActions({ auction, userId, isSeller, isLeader }: ActionsProps) {
   const session = useSession();
   const location = useLocation();
 
+  if (auction.status === "REMOVED") {
+    return (
+      <Alert variant="destructive">
+        CarDealer removed this Auction{auction.removal ? `: ${auction.removal.reason}` : "."} It doesn't accept Bids and has no
+        Winner.
+      </Alert>
+    );
+  }
   if (auction.status === "CLOSED") return <ClosedOutcome auction={auction} isLeader={isLeader} isSeller={isSeller} />;
   if (isSeller) return <SellerActions auction={auction} />;
   if (session.status === "loading") return null;

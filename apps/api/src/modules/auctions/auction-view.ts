@@ -99,6 +99,10 @@ function auctionFields(row: AuctionWithSeller, now: Date, { config, storage }: A
     closedAt: row.closedAt?.toISOString() ?? null,
     closeReason: row.closeReason,
     outcome: finalised ? (row.winnerId ? "WINNER" : "UNSOLD") : null,
+    removal:
+      row.status === "REMOVED" && row.removedAt
+        ? { removedAt: row.removedAt.toISOString(), reason: row.removalReason ?? "" }
+        : null,
     timeLeft: timeLeftAt(row, now),
     serverTime: now.toISOString(),
     createdAt: row.createdAt.toISOString(),

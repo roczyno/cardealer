@@ -11,6 +11,7 @@ const label = (value: string) => value.charAt(0) + value.slice(1).toLowerCase().
 function Countdown({ auction, clockOffset }: { auction: AuctionSummary; clockOffset: number }) {
   const now = useNow() + clockOffset;
   if (auction.status === "CLOSED") return <span>Closed</span>;
+  if (auction.status === "REMOVED") return <span>Removed</span>;
   if (auction.status === "SCHEDULED") {
     return <span>Starts in {formatTimeLeft(Date.parse(auction.startsAt) - now)}</span>;
   }

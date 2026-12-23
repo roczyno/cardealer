@@ -23,10 +23,14 @@ const memberNavItems = [
   { to: "/billing", label: "Billing" },
 ];
 
+/** Shown only to Admins. */
+const adminNavItem = { to: "/admin", label: "Admin" };
+
 /** The main navigation for the current session. */
 function useNavItems() {
   const session = useSession();
-  return session.status === "signed-in" ? [...navItems, ...memberNavItems] : navItems;
+  if (session.status !== "signed-in") return navItems;
+  return session.user.role === "ADMIN" ? [...navItems, ...memberNavItems, adminNavItem] : [...navItems, ...memberNavItems];
 }
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>

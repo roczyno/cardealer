@@ -590,7 +590,8 @@
             "enum": [
               "SCHEDULED",
               "ACTIVE",
-              "CLOSED"
+              "CLOSED",
+              "REMOVED"
             ],
             "description": "Computed at read time from the clock: Active from `startsAt`, Closed from `endsAt` or once closed early"
           },
@@ -798,7 +799,7 @@
           "TRUCK"
         ]
       },
-      "AuctionStatus": {
+      "ListedAuctionStatus": {
         "type": "string",
         "enum": [
           "SCHEDULED",
@@ -869,7 +870,8 @@
             "enum": [
               "SCHEDULED",
               "ACTIVE",
-              "CLOSED"
+              "CLOSED",
+              "REMOVED"
             ],
             "description": "Computed at read time from the clock: Active from `startsAt`, Closed from `endsAt` or once closed early"
           },
@@ -967,6 +969,27 @@
             ],
             "description": "Set once the Auction is finalised as Closed"
           },
+          "removal": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "removedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "reason": {
+                "type": "string",
+                "description": "Why CarDealer removed it, as its Seller and Bidders were told"
+              }
+            },
+            "required": [
+              "removedAt",
+              "reason"
+            ],
+            "description": "Set when the Auction is Removed"
+          },
           "timeLeft": {
             "type": "integer",
             "minimum": 0,
@@ -1003,6 +1026,7 @@
           "closedAt",
           "closeReason",
           "outcome",
+          "removal",
           "timeLeft",
           "serverTime",
           "createdAt"
@@ -1453,7 +1477,8 @@
                 "enum": [
                   "SCHEDULED",
                   "ACTIVE",
-                  "CLOSED"
+                  "CLOSED",
+                  "REMOVED"
                 ],
                 "description": "Computed at read time from the clock: Active from `startsAt`, Closed from `endsAt` or once closed early"
               },
@@ -1551,6 +1576,27 @@
                 ],
                 "description": "Set once the Auction is finalised as Closed"
               },
+              "removal": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "removedAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "description": "Why CarDealer removed it, as its Seller and Bidders were told"
+                  }
+                },
+                "required": [
+                  "removedAt",
+                  "reason"
+                ],
+                "description": "Set when the Auction is Removed"
+              },
               "timeLeft": {
                 "type": "integer",
                 "minimum": 0,
@@ -1587,6 +1633,7 @@
               "closedAt",
               "closeReason",
               "outcome",
+              "removal",
               "timeLeft",
               "serverTime",
               "createdAt"
@@ -1742,7 +1789,8 @@
             "enum": [
               "SCHEDULED",
               "ACTIVE",
-              "CLOSED"
+              "CLOSED",
+              "REMOVED"
             ],
             "description": "Computed at read time from the clock: Active from `startsAt`, Closed from `endsAt` or once closed early"
           },
@@ -1982,7 +2030,8 @@
           "WINNING",
           "OUTBID",
           "WON",
-          "LOST"
+          "LOST",
+          "REMOVED"
         ]
       },
       "PlanCatalogue": {
@@ -3136,10 +3185,12 @@
           "NEW_MESSAGE",
           "SALE_UPDATE",
           "RATING_RECEIVED",
+          "AUCTION_REMOVED",
+          "BIDS_VOIDED",
           "PLAN_EXPIRING",
           "PLAN_LAPSED"
         ],
-        "description": "OUTBID: you were outbid. WATCHED_AUCTION_ENDING / WATCHED_AUCTION_CLOSED: an Auction on your Watchlist ends in 1 hour / closed. AUCTION_WON: you won. AUCTION_ENDED: your Auction sold, or went Unsold. NEW_MESSAGE: a new message. SALE_UPDATE: a Sale changed state or needs your action. RATING_RECEIVED: someone rated you. PLAN_EXPIRING: your paid Plan ends in 3 days. PLAN_LAPSED: your paid Plan ended (you are back on Free)."
+        "description": "OUTBID: you were outbid. WATCHED_AUCTION_ENDING / WATCHED_AUCTION_CLOSED: an Auction on your Watchlist ends in 1 hour / closed. AUCTION_WON: you won. AUCTION_ENDED: your Auction sold, or went Unsold. NEW_MESSAGE: a new message. SALE_UPDATE: a Sale changed state or needs your action. RATING_RECEIVED: someone rated you. AUCTION_REMOVED: CarDealer removed an Auction you sell or bid on. BIDS_VOIDED: a suspended Bidder's Bids on an Auction you sell or bid on were voided and the Current Bid changed. PLAN_EXPIRING: your paid Plan ends in 3 days. PLAN_LAPSED: your paid Plan ended (you are back on Free)."
       },
       "NotificationUnreadCount": {
         "type": "object",
@@ -3404,7 +3455,7 @@
           "status": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/AuctionStatus"
+              "$ref": "#/components/schemas/ListedAuctionStatus"
             },
             "minItems": 1,
             "description": "Status at the time of the request. Omit for every status."
@@ -3767,6 +3818,649 @@
         },
         "required": [
           "question"
+        ]
+      },
+      "Report": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "auctionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "category": {
+            "$ref": "#/components/schemas/ReportCategory"
+          },
+          "details": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ReportStatus"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "auctionId",
+          "category",
+          "details",
+          "status",
+          "createdAt"
+        ]
+      },
+      "ReportCategory": {
+        "type": "string",
+        "enum": [
+          "FRAUD_OR_SCAM",
+          "MISLEADING_DESCRIPTION",
+          "STOLEN_OR_PROHIBITED_VEHICLE",
+          "DUPLICATE_LISTING",
+          "OFFENSIVE_CONTENT",
+          "OTHER"
+        ],
+        "description": "Why the Auction is being reported"
+      },
+      "ReportStatus": {
+        "type": "string",
+        "enum": [
+          "OPEN",
+          "DISMISSED",
+          "AUCTION_REMOVED"
+        ]
+      },
+      "CreateReportRequest": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "$ref": "#/components/schemas/ReportCategory"
+          },
+          "details": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "category",
+          "details"
+        ],
+        "additionalProperties": false
+      },
+      "AdminReportPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminReport"
+            },
+            "description": "OPEN: oldest first. Resolved: most recently resolved first."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "totalPages": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total",
+          "totalPages"
+        ]
+      },
+      "AdminReport": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "category": {
+            "$ref": "#/components/schemas/ReportCategory"
+          },
+          "details": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ReportStatus"
+          },
+          "reporter": {
+            "$ref": "#/components/schemas/AdminUserRef"
+          },
+          "auction": {
+            "$ref": "#/components/schemas/AdminAuction"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "resolvedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "resolvedBy": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AdminUserRef"
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ]
+              }
+            ]
+          },
+          "resolutionNote": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The Admin's note when dismissing, or the removal reason"
+          }
+        },
+        "required": [
+          "id",
+          "category",
+          "details",
+          "status",
+          "reporter",
+          "auction",
+          "createdAt",
+          "resolvedAt",
+          "resolvedBy",
+          "resolutionNote"
+        ]
+      },
+      "AdminUserRef": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email"
+        ]
+      },
+      "AdminAuction": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AuctionStatus"
+          },
+          "seller": {
+            "$ref": "#/components/schemas/AdminUserRef"
+          },
+          "startingBid": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 1000000000,
+            "description": "Amount in pesewas (GHS 1 = 100 pesewas)",
+            "example": 5000000
+          },
+          "currentBid": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "maximum": 1000000000,
+            "description": "Amount in pesewas (GHS 1 = 100 pesewas)",
+            "example": 5000000
+          },
+          "bidCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "openReportCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "removedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "removalReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "status",
+          "seller",
+          "startingBid",
+          "currentBid",
+          "bidCount",
+          "startsAt",
+          "endsAt",
+          "createdAt",
+          "openReportCount",
+          "removedAt",
+          "removalReason"
+        ]
+      },
+      "AuctionStatus": {
+        "type": "string",
+        "enum": [
+          "SCHEDULED",
+          "ACTIVE",
+          "CLOSED",
+          "REMOVED"
+        ]
+      },
+      "DismissReportRequest": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Why it was dismissed (Admins only)"
+          }
+        },
+        "additionalProperties": false
+      },
+      "AdminAuctionPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminAuction"
+            },
+            "description": "Newest first"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "totalPages": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total",
+          "totalPages"
+        ]
+      },
+      "RemoveAuctionRequest": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Why it is removed. The Seller and every Bidder are told this.",
+            "example": "The photos are of a different car."
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "AdminUserPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminUser"
+            },
+            "description": "Newest first"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "totalPages": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total",
+          "totalPages"
+        ]
+      },
+      "AdminUser": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "isAdmin": {
+            "type": "boolean"
+          },
+          "verified": {
+            "type": "boolean"
+          },
+          "suspendedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email",
+          "isAdmin",
+          "verified",
+          "suspendedAt",
+          "createdAt"
+        ]
+      },
+      "AdminUserDetail": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "isAdmin": {
+            "type": "boolean"
+          },
+          "verified": {
+            "type": "boolean"
+          },
+          "suspendedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "suspensionReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "auctions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminAuction"
+            },
+            "description": "Their latest Auctions as Seller, newest first (up to 20)"
+          },
+          "auctionCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "bidCount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Bids they placed, voided ones included"
+          },
+          "voidedBidCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "reportsMade": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "openReportsAgainst": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Open Reports on their Auctions"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email",
+          "isAdmin",
+          "verified",
+          "suspendedAt",
+          "createdAt",
+          "phone",
+          "suspensionReason",
+          "auctions",
+          "auctionCount",
+          "bidCount",
+          "voidedBidCount",
+          "reportsMade",
+          "openReportsAgainst"
+        ]
+      },
+      "SuspendUserRequest": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Why (Admins only)",
+            "example": "Shill bidding"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "AuditLogPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuditLogEntry"
+            },
+            "description": "Newest first"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "totalPages": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total",
+          "totalPages"
+        ]
+      },
+      "AuditLogEntry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "action": {
+            "$ref": "#/components/schemas/AdminAction"
+          },
+          "admin": {
+            "$ref": "#/components/schemas/AdminUserRef"
+          },
+          "target": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "$ref": "#/components/schemas/AuditTargetType"
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "label": {
+                "type": "string",
+                "description": "The Auction's title or the user's email at the time"
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "label"
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "details": {
+            "type": "object",
+            "additionalProperties": {},
+            "description": "Consequences, e.g. `removedAuctionIds`, `voidedBidCount`, `recomputedAuctionIds`, `resolvedReportIds`"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "action",
+          "admin",
+          "target",
+          "reason",
+          "details",
+          "createdAt"
+        ]
+      },
+      "AdminAction": {
+        "type": "string",
+        "enum": [
+          "REPORT_DISMISSED",
+          "AUCTION_REMOVED",
+          "USER_SUSPENDED",
+          "USER_UNSUSPENDED"
+        ]
+      },
+      "AuditTargetType": {
+        "type": "string",
+        "enum": [
+          "AUCTION",
+          "USER",
+          "REPORT"
         ]
       },
       "WatchStatus": {
@@ -5049,6 +5743,16 @@
               }
             }
           },
+          "403": {
+            "description": "ACCOUNT_SUSPENDED: an Admin suspended the account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "429": {
             "description": "RATE_LIMITED: too many attempts from this address or for this email",
             "content": {
@@ -5905,7 +6609,7 @@
             "schema": {
               "type": "array",
               "items": {
-                "$ref": "#/components/schemas/AuctionStatus"
+                "$ref": "#/components/schemas/ListedAuctionStatus"
               },
               "minItems": 1,
               "description": "Status at the time of the request. Omit for every status."
@@ -8561,6 +9265,970 @@
           },
           "503": {
             "description": "AI_FEATURE_DISABLED or AI_UNAVAILABLE: hide the feature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auctions/{id}/reports": {
+      "post": {
+        "operationId": "reportAuction",
+        "tags": [
+          "Moderation"
+        ],
+        "summary": "Report an Auction",
+        "description": "Any signed-in user except the Seller, once per Auction. The Report goes to the Admins' queue. Removed Auctions can't be reported.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Auction id"
+            },
+            "required": true,
+            "description": "Auction id",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateReportRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Reported",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Report"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "OWN_AUCTION: the caller is the Seller",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AUCTION_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ALREADY_REPORTED or AUCTION_REMOVED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/reports": {
+      "get": {
+        "operationId": "adminListReports",
+        "tags": [
+          "Admin"
+        ],
+        "summary": "The Reports queue",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "OPEN",
+                "DISMISSED",
+                "AUCTION_REMOVED"
+              ],
+              "default": "OPEN",
+              "description": "OPEN (default): the queue, oldest first"
+            },
+            "required": false,
+            "description": "OPEN (default): the queue, oldest first",
+            "name": "status",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "description": "1-based page number"
+            },
+            "required": false,
+            "description": "1-based page number",
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 48,
+              "default": 20
+            },
+            "required": false,
+            "name": "pageSize",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of Reports",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminReportPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: only Admins can do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/reports/{id}/dismiss": {
+      "post": {
+        "operationId": "adminDismissReport",
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Dismiss a Report",
+        "description": "The Auction stays up. Written to the audit log.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DismissReportRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Dismissed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminReport"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: only Admins can do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "REPORT_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "REPORT_RESOLVED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/auctions": {
+      "get": {
+        "operationId": "adminListAuctions",
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Auctions for moderation (Removed included)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "Words in the title, make or model, or the Seller's email"
+            },
+            "required": false,
+            "description": "Words in the title, make or model, or the Seller's email",
+            "name": "q",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "SCHEDULED",
+                "ACTIVE",
+                "CLOSED",
+                "REMOVED"
+              ],
+              "description": "Status now (Removed included). Omit for every status."
+            },
+            "required": false,
+            "description": "Status now (Removed included). Omit for every status.",
+            "name": "status",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "boolean",
+              "description": "true: only Auctions with an open Report"
+            },
+            "required": false,
+            "description": "true: only Auctions with an open Report",
+            "name": "reported",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "description": "1-based page number"
+            },
+            "required": false,
+            "description": "1-based page number",
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 48,
+              "default": 20
+            },
+            "required": false,
+            "name": "pageSize",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of Auctions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminAuctionPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: only Admins can do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/auctions/{id}/remove": {
+      "post": {
+        "operationId": "adminRemoveAuction",
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Remove an Auction",
+        "description": "Only a Scheduled or Active Auction. It becomes Removed: no Winner, no Sale, hidden from every public list. Its Seller and Bidders are notified with the reason, its open Reports are resolved, and the action is written to the audit log. Closed Auctions can't be removed (their Sale is between the parties).",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoveAuctionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Removed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminAuction"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: only Admins can do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AUCTION_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "AUCTION_CLOSED or AUCTION_REMOVED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/users": {
+      "get": {
+        "operationId": "adminListUsers",
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Search users",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "Part of the email or name"
+            },
+            "required": false,
+            "description": "Part of the email or name",
+            "name": "q",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "boolean",
+              "description": "true: only suspended users; false: only users not suspended"
+            },
+            "required": false,
+            "description": "true: only suspended users; false: only users not suspended",
+            "name": "suspended",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "description": "1-based page number"
+            },
+            "required": false,
+            "description": "1-based page number",
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 48,
+              "default": 20
+            },
+            "required": false,
+            "name": "pageSize",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of users",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: only Admins can do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/users/{id}": {
+      "get": {
+        "operationId": "adminGetUser",
+        "tags": [
+          "Admin"
+        ],
+        "summary": "A user's details",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: only Admins can do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "USER_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/users/{id}/suspend": {
+      "post": {
+        "operationId": "adminSuspendUser",
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Suspend a user",
+        "description": "In one transaction: their sessions are revoked (and their sockets disconnected) and they can't log in; their Scheduled and Active Auctions are Removed; their Bids on Active Auctions become Voided Bids, and each of those Auctions' Current Bid falls back to the highest remaining valid Bid (the end time, including any Extension, is kept). Everyone affected is notified. Written to the audit log.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuspendUserRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Suspended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: only Admins can do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "USER_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "USER_SUSPENDED or CANNOT_SUSPEND_ADMIN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/users/{id}/unsuspend": {
+      "post": {
+        "operationId": "adminUnsuspendUser",
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Unsuspend a user",
+        "description": "Restores access only: removed Auctions and voided Bids stay as they are. Written to the audit log.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Unsuspended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: only Admins can do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "USER_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "USER_NOT_SUSPENDED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/audit-log": {
+      "get": {
+        "operationId": "adminAuditLog",
+        "tags": [
+          "Admin"
+        ],
+        "summary": "The audit log of admin actions",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "$ref": "#/components/schemas/AdminAction"
+            },
+            "required": false,
+            "name": "action",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Only entries about this Auction, user or Report"
+            },
+            "required": false,
+            "description": "Only entries about this Auction, user or Report",
+            "name": "targetId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "description": "1-based page number"
+            },
+            "required": false,
+            "description": "1-based page number",
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 48,
+              "default": 20
+            },
+            "required": false,
+            "name": "pageSize",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of entries",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditLogPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: only Admins can do this",
             "content": {
               "application/json": {
                 "schema": {

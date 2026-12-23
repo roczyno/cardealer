@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createAuction } from "./support/auctions.ts";
+import { logInAs, signIn } from "./support/sessions.ts";
 import { createTestApp } from "./support/test-app.ts";
 
 describe("test-only email inbox", () => {
@@ -23,6 +24,18 @@ describe("test-only email inbox", () => {
 
     expect(response.status).toBe(404);
     expect(response.body.code).toBe("NOT_FOUND");
+  });
+});
+
+describe("test-only Admin promotion", () => {
+  it("makes the signed-in user an Admin, who gets in to admin routes after logging in again", async () => {
+    const app = createTestApp();
+    const ama = await signIn(app);
+
+    await app.http.post("/api/v1/__test__/me/admin").set(ama.auth).expect(204);
+
+    const again = await logInAs(app, ama.user);
+    await app.http.get("/api/v1/admin/reports").set(again.auth).expect(200);
   });
 });
 

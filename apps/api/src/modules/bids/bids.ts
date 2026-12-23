@@ -6,6 +6,8 @@ import type { AuctionEvent } from "../../ports/auction-events.ts";
 import { afterCommit } from "../auctions/after-commit.ts";
 import { auctionStatusAt, statusAt } from "../auctions/auction-status.ts";
 import { auctionViewInclude, buyNowAvailableAt, minimumBidFor, publicUser, toAuctionView } from "../auctions/auction-view.ts";
+import { removed } from "../auctions/auctions.ts";
+import { lockUnlessSuspended } from "../moderation/suspension.ts";
 import { reputationOf } from "../ratings/reputation.ts";
 
 const MINUTE = 60 * 1000;
@@ -50,6 +52,7 @@ function commonRefusal(row: AuctionState | null, userId: string, now: Date): App
     return new AppError(403, BidErrorCode.SellerCannotBid, "You can't bid on your own Auction.");
   }
   const status = auctionStatusAt(row, now);
+  if (status === "REMOVED") return removed();
   if (status === "SCHEDULED") {
     return new AppError(409, BidErrorCode.NotStarted, "This Auction hasn't started yet. Bidding opens at its start time.");
   }
@@ -151,6 +154,9 @@ export function biddingService(deps: Dependencies) {
   /** One attempt at a Bid: the accepted Bid and whether it extended the Auction, or null if no row matched. */
   function attemptBid(auctionId: string, bidderId: string, amount: number, now: Date) {
     return db.$transaction(async (tx) => {
+      // Holds the Bidder's row until commit: a suspension either waits for this Bid (and voids it) or
+      // commits first (and this refuses).
+      await lockUnlessSuspended(tx, bidderId);
       const { count } = await tx.auction.updateMany({
         where: {
           id: auctionId,
@@ -189,6 +195,7 @@ export function biddingService(deps: Dependencies) {
   /** One attempt at Buy Now: the recorded Bid, or null if no row matched. */
   function attemptBuyNow(auctionId: string, buyerId: string, now: Date) {
     return db.$transaction(async (tx) => {
+      await lockUnlessSuspended(tx, buyerId);
       // The Buy Now Price never changes once listed, so it is safe to read before the guarded update.
       const listed = await tx.auction.findUnique({ where: { id: auctionId }, select: { buyNowPrice: true } });
       const price = listed?.buyNowPrice;
@@ -246,12 +253,12 @@ export function biddingService(deps: Dependencies) {
       }
     },
 
-    /** The newest `limit` Bids, newest first. */
+    /** The newest `limit` valid Bids, newest first (Voided Bids are left out). */
     async history(auctionId: string, limit: number): Promise<Bid[]> {
       const auction = await db.auction.findUnique({ where: { id: auctionId }, select: { id: true } });
       if (!auction) throw notFound();
       const rows = await db.bid.findMany({
-        where: { auctionId },
+        where: { auctionId, voidedAt: null },
         // Accepted Bids strictly increase, so amount breaks ties between Bids placed in the same millisecond.
         orderBy: [{ placedAt: "desc" }, { amount: "desc" }],
         take: limit,

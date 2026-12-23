@@ -51,6 +51,8 @@ export const SessionErrorCode = {
   InvalidCredentials: "INVALID_CREDENTIALS",
   /** The refresh cookie is missing, unknown, expired, revoked or reused: log in again. */
   SessionExpired: "SESSION_EXPIRED",
+  /** 403: the right password (or Google account), but an Admin has suspended the account. */
+  AccountSuspended: "ACCOUNT_SUSPENDED",
 } as const;
 export type SessionErrorCode = (typeof SessionErrorCode)[keyof typeof SessionErrorCode];
 
@@ -93,6 +95,7 @@ export function registerSessionPaths(registry: OpenAPIRegistry) {
       200: { ...jsonContent(SessionResponseSchema, "Signed in"), headers: z.object({ "Set-Cookie": setRefreshCookie }) },
       400: jsonContent(ErrorResponseSchema, "VALIDATION_FAILED"),
       401: jsonContent(ErrorResponseSchema, SessionErrorCode.InvalidCredentials),
+      403: jsonContent(ErrorResponseSchema, `${SessionErrorCode.AccountSuspended}: an Admin suspended the account`),
       429: jsonContent(ErrorResponseSchema, "RATE_LIMITED: too many attempts from this address or for this email"),
     },
   });

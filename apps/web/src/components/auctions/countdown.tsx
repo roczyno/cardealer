@@ -13,6 +13,7 @@ interface CountdownProps {
 /** Time left (or until the start), ticking every second on the server's clock; how it ended once Closed. */
 export function Countdown({ auction, clockOffset, className }: CountdownProps) {
   const now = useNow() + clockOffset;
+  if (auction.status === "REMOVED") return <span className={className}>Removed</span>;
   if (auction.status === "CLOSED") {
     const ended = auction.outcome === "WINNER" ? "Sold" : auction.outcome === "UNSOLD" ? "Closed, unsold" : "Closed";
     return <span className={className}>{ended}</span>;

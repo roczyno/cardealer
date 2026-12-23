@@ -28,7 +28,7 @@ The state of an Auction that no longer accepts Bids, because its end time passed
 _Avoid_: Ended, finished, expired
 
 **Removed**:
-The state of an Auction taken down by an Admin; it has no Winner and no Sale, whatever Bids it had.
+The state of an Auction taken down by an Admin, or because its Seller was Suspended; it has no Winner and no Sale, whatever Bids it had, and is hidden from every public list.
 _Avoid_: Deleted, banned
 
 **Location**:
@@ -155,6 +155,14 @@ _Avoid_: Flag, complaint
 **Admin**:
 A platform operator who can suspend users and remove Auctions.
 _Avoid_: Moderator, staff
+
+**Suspended**:
+The state of a user an Admin has locked out: they can't log in, their Scheduled and Active Auctions are Removed and their Bids on Active Auctions are Voided Bids. Unsuspending restores access only.
+_Avoid_: Banned, blocked
+
+**Audit log**:
+The permanent record of every admin action (dismissing a Report, removing an Auction, suspending or unsuspending a user), with who did it, why and what followed.
+_Avoid_: Activity log, history
 
 **Suggestion**:
 AI-generated content (Vehicle details, description, prices, search filters) shown to a user, which takes effect only once that user accepts it.

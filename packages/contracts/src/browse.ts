@@ -4,7 +4,7 @@ import {
   AuctionIdParamsSchema,
   AuctionSchema,
   AuctionErrorCode,
-  AuctionStatusSchema,
+  ListedAuctionStatusSchema,
   BodyTypeSchema,
   FuelTypeSchema,
   TransmissionSchema,
@@ -43,7 +43,7 @@ export const AuctionFiltersSchema = z
     bodyType: z.array(BodyTypeSchema).min(1).optional(),
     region: z.array(GhanaRegionSchema).min(1).optional(),
     status: z
-      .array(AuctionStatusSchema)
+      .array(ListedAuctionStatusSchema)
       .min(1)
       .optional()
       .meta({ description: "Status at the time of the request. Omit for every status." }),

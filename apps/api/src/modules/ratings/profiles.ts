@@ -20,9 +20,10 @@ export function profileService(deps: Dependencies) {
   async function get(userId: string): Promise<PublicProfile> {
     const user = await db.user.findUnique({
       where: { id: userId },
-      select: { id: true, firstName: true, lastName: true, createdAt: true },
+      select: { id: true, firstName: true, lastName: true, createdAt: true, suspendedAt: true },
     });
-    if (!user) throw userNotFound();
+    // Suspended users have no public profile while suspended (6.1).
+    if (!user || user.suspendedAt) throw userNotFound();
     const now = clock.now();
     const [reputation, ratings, auctions] = await Promise.all([
       reputationOf(db, userId),
