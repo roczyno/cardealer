@@ -1,4 +1,4 @@
-import { Outlet } from "react-router";
+import { Outlet, ScrollRestoration } from "react-router";
 import { SiteFooter } from "./site-footer";
 import { SiteHeader } from "./site-header";
 import { UnverifiedBanner } from "./unverified-banner";
@@ -18,6 +18,8 @@ export function RootLayout() {
         <Outlet />
       </main>
       <SiteFooter />
+      {/* New page: back to the top (or the remembered position). Query-only changes, e.g. browse filters, keep it. */}
+      <ScrollRestoration getKey={(location) => location.pathname} />
     </div>
   );
 }

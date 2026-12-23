@@ -33,7 +33,7 @@ test("the Auction page shows new Bids live, and catches up after the connection 
   await page.goto(`/auctions/${auction.id}`);
   await expect(page.getByRole("heading", { name: auction.title })).toBeVisible();
   await expect(page.getByText("No Bids yet.")).toBeVisible();
-  await expect(page.getByRole("status")).toHaveText("Live");
+  await expect(page.getByRole("status", { name: "Live updates" })).toHaveText("Live");
 
   await placeBid(request, auction.id, await bidderToken(request), 5_000_000);
 
@@ -46,11 +46,11 @@ test("the Auction page shows new Bids live, and catches up after the connection 
   // The connection drops; a Bid is placed meanwhile; once back, the page catches up without a reload.
   online = false;
   for (const ws of sockets.splice(0)) await ws.close();
-  await expect(page.getByRole("status")).toHaveText("Reconnecting…");
+  await expect(page.getByRole("status", { name: "Live updates" })).toHaveText("Reconnecting…");
   await placeBid(request, auction.id, await bidderToken(request), 6_000_000);
   online = true;
 
-  await expect(page.getByRole("status")).toHaveText("Live", { timeout: 15_000 });
+  await expect(page.getByRole("status", { name: "Live updates" })).toHaveText("Live", { timeout: 15_000 });
   await expect(panel.getByLabel("Current Bid")).toHaveText("GH₵60,000");
   await expect(panel).toContainText("2 Bids");
   await expect(page.getByRole("list", { name: "Bid history" }).getByRole("listitem")).toHaveCount(2);

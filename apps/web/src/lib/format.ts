@@ -22,3 +22,9 @@ export function formatTimeLeft(ms: number): string {
   if (hours > 0) return `${hours}h ${minutes}m`;
   return `${minutes}m ${String(seconds % 60).padStart(2, "0")}s`;
 }
+
+/** A whole number typed with optional thousands separators ("84,000"), or null when it isn't one. */
+export function parseWhole(text: string): number | null {
+  const cleaned = text.replaceAll(/[\s,]/g, "");
+  return /^\d+$/.test(cleaned) ? Number(cleaned) : null;
+}

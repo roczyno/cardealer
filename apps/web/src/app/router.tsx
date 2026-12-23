@@ -3,12 +3,16 @@ import { GuestOnly, RequireAuth } from "@/auth/route-guards";
 import { RootLayout } from "@/components/layout/root-layout";
 import { AccountPage } from "@/pages/account-page";
 import { AuctionPage } from "@/pages/auction-page";
+import { BrowsePage } from "@/pages/browse-page";
 import { CheckInboxPage } from "@/pages/check-inbox-page";
 import { ForgotPasswordPage } from "@/pages/forgot-password-page";
 import { HomePage } from "@/pages/home-page";
 import { LoginPage } from "@/pages/login-page";
+import { MyAuctionsPage } from "@/pages/my-auctions-page";
+import { MyBidsPage } from "@/pages/my-bids-page";
 import { NotFoundPage } from "@/pages/not-found-page";
 import { ResetPasswordPage } from "@/pages/reset-password-page";
+import { SellPage } from "@/pages/sell-page";
 import { SignUpPage } from "@/pages/sign-up-page";
 import { VerifyEmailPage } from "@/pages/verify-email-page";
 
@@ -30,13 +34,19 @@ export const router = createBrowserRouter([
       },
       {
         element: <RequireAuth />,
-        children: [{ path: "account", element: <AccountPage /> }],
+        children: [
+          { path: "account", element: <AccountPage /> },
+          { path: "sell", element: <SellPage /> },
+          { path: "my-auctions", element: <MyAuctionsPage /> },
+          { path: "my-bids", element: <MyBidsPage /> },
+        ],
       },
       { path: "signup/check-inbox", element: <CheckInboxPage /> },
       { path: "verify-email", element: <VerifyEmailPage /> },
       // Open to everyone: a signed-in user may also follow a reset link.
       { path: "forgot-password", element: <ForgotPasswordPage /> },
       { path: "reset-password", element: <ResetPasswordPage /> },
+      { path: "auctions", element: <BrowsePage /> },
       { path: "auctions/:id", element: <AuctionPage /> },
       { path: "*", element: <NotFoundPage /> },
     ],
