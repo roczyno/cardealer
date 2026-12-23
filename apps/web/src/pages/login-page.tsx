@@ -6,6 +6,7 @@ import { useForm } from "react-hook-form";
 import { Link, useSearchParams } from "react-router";
 import { describeError, useLogin } from "@/api/auth";
 import { AuthCard } from "@/components/auth/auth-card";
+import { GoogleSignIn } from "@/components/auth/google-sign-in";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
@@ -29,6 +30,7 @@ export function LoginPage() {
   return (
     <AuthCard title="Log in">
       {returnTo && <p className="text-muted-foreground">Log in to continue.</p>}
+      <GoogleSignIn text="continue_with" />
       <form onSubmit={onSubmit} noValidate className="grid gap-4">
         <FormField id="email" label="Email" error={errors.email?.message}>
           {(control) => <Input {...control} type="email" autoComplete="email" {...form.register("email")} />}

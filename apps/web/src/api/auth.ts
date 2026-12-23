@@ -6,6 +6,7 @@ import { api, ApiError, unwrap } from "./client";
 
 export const authKeys = {
   verifyEmail: (token: string) => ["auth", "verify-email", token] as const,
+  signInMethods: ["auth", "sign-in-methods"] as const,
 };
 
 export function useRegister() {
@@ -48,6 +49,28 @@ export function useLogin() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: LoginRequest) => unwrap(api.POST("/api/v1/auth/login", { body })),
+    onSuccess: (session) => {
+      setSession(session);
+      void queryClient.resetQueries();
+    },
+  });
+}
+
+/** Sign-in options besides email and password (Google's client id, or null when Google is off). */
+export function useAvailableSignInMethods() {
+  return useQuery({
+    queryKey: authKeys.signInMethods,
+    queryFn: () => unwrap(api.GET("/api/v1/auth/sign-in-methods")),
+    staleTime: Infinity,
+    retry: false,
+  });
+}
+
+/** Signs in with the ID token Google Identity Services returned. On success, like `useLogin`. */
+export function useGoogleSignIn() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (credential: string) => unwrap(api.POST("/api/v1/auth/google", { body: { credential } })),
     onSuccess: (session) => {
       setSession(session);
       void queryClient.resetQueries();

@@ -175,7 +175,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/auth/providers": {
+    "/api/v1/auth/sign-in-methods": {
         parameters: {
             query?: never;
             header?: never;
@@ -186,7 +186,7 @@ export interface paths {
          * Sign-in options besides email and password
          * @description Tells the web app whether to show the Google button, and the client id to use.
          */
-        get: operations["getAuthProviders"];
+        get: operations["getAvailableSignInMethods"];
         put?: never;
         post?: never;
         delete?: never;
@@ -346,7 +346,7 @@ export interface components {
             email: string;
             password: string;
         };
-        AuthProvidersResponse: {
+        AvailableSignInMethods: {
             /** @description Null when Google sign-in is off: hide the button */
             google: {
                 /** @description OAuth client id to initialise Google Identity Services with */
@@ -729,7 +729,7 @@ export interface operations {
             };
         };
     };
-    getAuthProviders: {
+    getAvailableSignInMethods: {
         parameters: {
             query?: never;
             header?: never;
@@ -738,13 +738,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The available providers */
+            /** @description The available sign-in methods */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AuthProvidersResponse"];
+                    "application/json": components["schemas"]["AvailableSignInMethods"];
                 };
             };
         };

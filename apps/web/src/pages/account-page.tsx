@@ -5,6 +5,7 @@ import { useProfile } from "@/api/account";
 import { describeError, useLogout } from "@/api/auth";
 import { AccountSection, StatusBadge } from "@/components/account/account-section";
 import { ProfileForm } from "@/components/account/profile-form";
+import { SetPasswordForm } from "@/components/account/set-password-form";
 import { VerificationBanner } from "@/components/account/verification-banner";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -112,6 +113,12 @@ export function AccountPage() {
           <AccountSection id="sign-in-methods" title="Sign-in methods" description="The ways you can log in to CarDealer.">
             <SignInMethods methods={profile.data.signInMethods} />
           </AccountSection>
+
+          {!profile.data.signInMethods.includes("PASSWORD") && (
+            <AccountSection id="password" title="Password">
+              <SetPasswordForm email={profile.data.email} />
+            </AccountSection>
+          )}
         </>
       )}
 
