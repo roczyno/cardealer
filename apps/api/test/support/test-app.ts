@@ -12,6 +12,7 @@ import { loadConfig } from "../../src/config.ts";
 import { buildContainer, IN_MEMORY_STORAGE_PATH, type Dependencies } from "../../src/container.ts";
 import { createDatabaseClient, type Database } from "../../src/db/client.ts";
 import { createLogger } from "../../src/logger.ts";
+import type { SaleEvent } from "../../src/modules/sales/sale-events.ts";
 import { RealtimeServer } from "../../src/realtime/realtime-server.ts";
 
 let sharedDb: Database | undefined;
@@ -67,7 +68,8 @@ export interface TestAppOptions {
  * test adapters: a recording email outbox, a controllable clock, in-memory photo storage (served by the
  * app, so tests PUT to presigned URLs like the browser), a scriptable AI client, captured logs, recorded Auction events (what
  * was announced after commit) and an in-memory job queue that runs jobs only when the test says so,
- * against the clock (`app.jobs.runDue()`, `runScheduled()`, `run(name, data)`).
+ * against the clock (`app.jobs.runDue()`, `runScheduled()`, `run(name, data)`). `saleEvents` records every
+ * Sale event published on the real hook (its real subscribers still run).
  */
 export function createTestApp(options: TestAppOptions = {}) {
   const config = loadConfig({
@@ -101,6 +103,10 @@ export function createTestApp(options: TestAppOptions = {}) {
     realtime,
     ...options.deps,
   });
+  const saleEvents: SaleEvent[] = [];
+  deps.saleEvents.subscribe((event) => {
+    saleEvents.push(event);
+  });
   const app = createApp(deps);
-  return { app, http: request(app), deps, outbox, clock, storage, ai, logs, auctionEvents, jobs };
+  return { app, http: request(app), deps, outbox, clock, storage, ai, logs, auctionEvents, jobs, saleEvents };
 }

@@ -15,6 +15,7 @@ import { docsRoutes } from "./modules/docs/docs.routes.ts";
 import { healthRoutes } from "./modules/health/health.routes.ts";
 import { photoRoutes } from "./modules/photos/photos.routes.ts";
 import { planRoutes } from "./modules/plans/plans.routes.ts";
+import { saleRoutes } from "./modules/sales/sales.routes.ts";
 import { searchRoutes } from "./modules/search/search.routes.ts";
 import { testingRoutes } from "./modules/testing/testing.routes.ts";
 
@@ -44,6 +45,7 @@ export function createApp(deps: Dependencies): Express {
   api.use(auctionRoutes(deps));
   api.use(bidRoutes(deps));
   api.use(planRoutes(deps));
+  api.use(saleRoutes(deps));
   api.use(aiRoutes(deps));
   api.use(searchRoutes(deps));
   if (deps.config.NODE_ENV === "test") api.use("/__test__", testingRoutes(deps));

@@ -24,9 +24,14 @@ export async function uploadPhoto(request: APIRequestContext, accessToken: strin
 export interface ListAuctionOptions {
   /** Put the new Seller on this paid Plan first (through the test-only route; default: Free). */
   plan?: "STANDARD" | "PREMIUM";
+  /** A Buy Now Price in pesewas (default: none). */
+  buyNowPrice?: number;
 }
 
-/** Lists an Active Auction through the API as a new Verified User (a Free Seller may have one open at a time). */
+/**
+ * Lists an Active Auction through the API as a new Verified User (a Free Seller may have one open at a
+ * time). Returns the Auction and its Seller (credentials and access token).
+ */
 export async function listAuction(request: APIRequestContext, title: string, endsInMs = 24 * HOUR, options: ListAuctionOptions = {}) {
   const seller = await createVerifiedUser(request, "seller");
   const login = await request.post("/api/v1/auth/login", { data: seller });
@@ -58,9 +63,10 @@ export async function listAuction(request: APIRequestContext, title: string, end
       location: { region: "ASHANTI", city: "Kumasi" },
       photoIds: [await uploadPhoto(request, accessToken)],
       startingBid: 5_000_000,
+      ...(options.buyNowPrice ? { buyNowPrice: options.buyNowPrice } : {}),
       endsAt: new Date(Date.now() + endsInMs).toISOString(),
     },
   });
   expect(created.status(), await created.text()).toBe(201);
-  return (await created.json()) as { id: string; title: string };
+  return { ...((await created.json()) as { id: string; title: string }), seller: { ...seller, accessToken } };
 }

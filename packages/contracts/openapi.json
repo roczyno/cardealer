@@ -1711,6 +1711,244 @@
           "auctionsInUse"
         ]
       },
+      "SaleList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Sale"
+            },
+            "description": "Newest first"
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "Sale": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "auction": {
+            "$ref": "#/components/schemas/SaleAuction"
+          },
+          "amount": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 1000000000,
+            "description": "The winning amount (the final Current Bid, or the Buy Now Price)",
+            "example": 5000000
+          },
+          "status": {
+            "$ref": "#/components/schemas/SaleStatus"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "SELLER",
+              "WINNER"
+            ],
+            "description": "The caller's side of the Sale"
+          },
+          "seller": {
+            "$ref": "#/components/schemas/SaleParty"
+          },
+          "winner": {
+            "$ref": "#/components/schemas/SaleParty"
+          },
+          "fellThrough": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "by": {
+                "type": "string",
+                "enum": [
+                  "SELLER",
+                  "WINNER"
+                ],
+                "description": "Which party marked it Fell Through"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "by",
+              "reason"
+            ],
+            "description": "Set when the Sale Fell Through"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "resolvedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When it became Completed or Fell Through"
+          }
+        },
+        "required": [
+          "id",
+          "auction",
+          "amount",
+          "status",
+          "role",
+          "seller",
+          "winner",
+          "fellThrough",
+          "createdAt",
+          "resolvedAt"
+        ]
+      },
+      "SaleAuction": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "vehicle": {
+            "type": "object",
+            "properties": {
+              "make": {
+                "type": "string"
+              },
+              "model": {
+                "type": "string"
+              },
+              "year": {
+                "type": "integer"
+              },
+              "mileageKm": {
+                "type": "integer"
+              },
+              "transmission": {
+                "$ref": "#/components/schemas/Transmission"
+              },
+              "fuelType": {
+                "$ref": "#/components/schemas/FuelType"
+              },
+              "bodyType": {
+                "$ref": "#/components/schemas/BodyType"
+              }
+            },
+            "required": [
+              "make",
+              "model",
+              "year",
+              "mileageKm",
+              "transmission",
+              "fuelType",
+              "bodyType"
+            ]
+          },
+          "coverPhoto": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "url": {
+                "type": "string",
+                "description": "Public URL of the image"
+              }
+            },
+            "required": [
+              "id",
+              "url"
+            ],
+            "description": "The Auction's first photo, its Cover Photo"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "vehicle",
+          "coverPhoto"
+        ]
+      },
+      "SaleStatus": {
+        "type": "string",
+        "enum": [
+          "PENDING",
+          "COMPLETED",
+          "FELL_THROUGH"
+        ]
+      },
+      "SaleParty": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string",
+            "description": "First name and last initial",
+            "example": "Ama M."
+          },
+          "name": {
+            "type": "string",
+            "description": "Full name",
+            "example": "Ama Mensah"
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Shown only to the two parties of the Sale; null when not set",
+            "example": "+233241234567"
+          },
+          "confirmedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When this party confirmed the Sale went through"
+          }
+        },
+        "required": [
+          "id",
+          "displayName",
+          "name",
+          "phone",
+          "confirmedAt"
+        ]
+      },
+      "MarkFellThroughRequest": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "example": "The buyer did not come to collect the car."
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "additionalProperties": false
+      },
       "AiFeatures": {
         "type": "object",
         "properties": {
@@ -3903,6 +4141,262 @@
           },
           "401": {
             "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sales": {
+      "get": {
+        "operationId": "listSales",
+        "tags": [
+          "Sales"
+        ],
+        "summary": "My Sales",
+        "description": "Every Sale the caller is a party to, as Seller or Winner, newest first.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The caller's Sales",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaleList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sales/{id}": {
+      "get": {
+        "operationId": "getSale",
+        "tags": [
+          "Sales"
+        ],
+        "summary": "A Sale",
+        "description": "Only its two parties can read it; they see each other's phone number.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Sale id"
+            },
+            "required": true,
+            "description": "Sale id",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Sale",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sale"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "SALE_NOT_FOUND: no such Sale, or the caller is not a party to it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sales/{id}/confirm": {
+      "post": {
+        "operationId": "confirmSale",
+        "tags": [
+          "Sales"
+        ],
+        "summary": "Confirm the Sale went through",
+        "description": "Records the caller's confirmation. Once both parties have confirmed, the Sale is Completed. Confirming twice changes nothing.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Sale id"
+            },
+            "required": true,
+            "description": "Sale id",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Sale after the confirmation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sale"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "SALE_NOT_FOUND: no such Sale, or the caller is not a party to it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SALE_RESOLVED: already Completed or Fell Through",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sales/{id}/fell-through": {
+      "post": {
+        "operationId": "markSaleFellThrough",
+        "tags": [
+          "Sales"
+        ],
+        "summary": "Mark the Sale Fell Through",
+        "description": "Either party may, with a reason, while the Sale is unresolved (even after confirming). Final.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Sale id"
+            },
+            "required": true,
+            "description": "Sale id",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkFellThroughRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The Sale, now Fell Through",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sale"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "SALE_NOT_FOUND: no such Sale, or the caller is not a party to it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SALE_RESOLVED: already Completed or Fell Through",
             "content": {
               "application/json": {
                 "schema": {

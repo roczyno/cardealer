@@ -9,6 +9,8 @@ import { HomePage } from "@/pages/home-page";
 import { LoginPage } from "@/pages/login-page";
 import { NotFoundPage } from "@/pages/not-found-page";
 import { ResetPasswordPage } from "@/pages/reset-password-page";
+import { SalePage } from "@/pages/sale-page";
+import { SalesPage } from "@/pages/sales-page";
 import { SignUpPage } from "@/pages/sign-up-page";
 import { VerifyEmailPage } from "@/pages/verify-email-page";
 
@@ -30,7 +32,11 @@ export const router = createBrowserRouter([
       },
       {
         element: <RequireAuth />,
-        children: [{ path: "account", element: <AccountPage /> }],
+        children: [
+          { path: "account", element: <AccountPage /> },
+          { path: "sales", element: <SalesPage /> },
+          { path: "sales/:id", element: <SalePage /> },
+        ],
       },
       { path: "signup/check-inbox", element: <CheckInboxPage /> },
       { path: "verify-email", element: <VerifyEmailPage /> },

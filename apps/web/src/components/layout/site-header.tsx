@@ -1,4 +1,4 @@
-import { Menu, UserRound, X } from "lucide-react";
+import { Handshake, Menu, UserRound, X } from "lucide-react";
 import { useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router";
 import { useLogout } from "@/api/auth";
@@ -38,6 +38,12 @@ function SessionActions({ mobile = false }: { mobile?: boolean }) {
   }
   return (
     <>
+      <Button variant={mobile ? "outline" : "ghost"} asChild>
+        <NavLink to="/sales">
+          <Handshake aria-hidden />
+          Sales
+        </NavLink>
+      </Button>
       <Button variant={mobile ? "outline" : "ghost"} asChild>
         <NavLink to="/account">
           <UserRound aria-hidden />
