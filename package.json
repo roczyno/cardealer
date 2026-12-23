@@ -9,6 +9,8 @@
   "scripts": {
     "dev": "pnpm db:up && turbo run dev",
     "db:up": "docker compose up -d --wait postgres",
+    "db:seed": "pnpm --filter @cardealer/api db:seed",
+    "admin:create": "pnpm --filter @cardealer/api admin:create",
     "build": "turbo run build",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",

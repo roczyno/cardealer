@@ -1,7 +1,7 @@
 // Creates an Admin, or promotes an existing user to Admin. The only way to gain admin rights:
 // no API route can set or change a role. Safe to re-run.
 //
-//   pnpm admin:create -- --email <email> [--first-name <name> --last-name <name>]
+//   pnpm admin:create --email <email> [--first-name <name> --last-name <name>]
 //
 // The password for a new account is read from stdin (prompted on a terminal), never from arguments.
 import { EmailSchema, PasswordSchema } from "@cardealer/contracts";
@@ -10,7 +10,7 @@ import { isUniqueViolation } from "../db/client.ts";
 import { hashPassword } from "../modules/auth/password.ts";
 import { CommandError, parseOptions, readSecret, runCommand, type CommandContext } from "./command.ts";
 
-const USAGE = `Usage: pnpm admin:create -- --email <email> [--first-name <name> --last-name <name>]
+const USAGE = `Usage: pnpm admin:create --email <email> [--first-name <name> --last-name <name>]
 
 Promotes the user with that email to Admin. If there is no such user, creates a verified Admin:
 --first-name and --last-name are then required and the password is read from stdin.`;

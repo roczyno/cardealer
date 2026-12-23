@@ -42,8 +42,11 @@ export async function runCommand(command: (context: CommandContext) => Promise<v
 
 /** Parses `--name value` options, reporting unknown or malformed ones with the command's usage. */
 export function parseOptions<T extends ParseArgsOptionsConfig>(options: T, usage: string) {
+  // `pnpm <script> -- --flag` passes the `--` through; accept it.
+  const args = process.argv.slice(2);
+  if (args[0] === "--") args.shift();
   try {
-    return parseArgs({ options, strict: true, allowPositionals: false }).values;
+    return parseArgs({ args, options, strict: true, allowPositionals: false }).values;
   } catch (error) {
     throw new CommandError(`${error instanceof Error ? error.message : String(error)}\n\n${usage}`);
   }
