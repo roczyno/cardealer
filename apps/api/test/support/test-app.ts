@@ -2,9 +2,9 @@ import { Writable } from "node:stream";
 import request from "supertest";
 import { createApp } from "../../src/app.ts";
 import { RecordingAuctionEvents } from "../../src/adapters/auction-events/recording-auction-events.ts";
-import { RecordingAuctionScheduler } from "../../src/adapters/auction-scheduler/recording-auction-scheduler.ts";
 import { ControllableClock } from "../../src/adapters/clock/controllable-clock.ts";
 import { RecordingEmailOutbox } from "../../src/adapters/email/recording-email-outbox.ts";
+import { InMemoryJobQueue } from "../../src/adapters/job-queue/in-memory-job-queue.ts";
 import { loadConfig } from "../../src/config.ts";
 import { buildContainer, type Dependencies } from "../../src/container.ts";
 import { createDatabaseClient, type Database } from "../../src/db/client.ts";
@@ -60,8 +60,9 @@ export interface TestAppOptions {
 
 /**
  * Builds the real app through the composition root, with the outside world replaced by
- * test adapters: a recording email outbox, a controllable clock, captured logs, and recording
- * Auction events and scheduler (what was announced after commit, which close jobs were rescheduled).
+ * test adapters: a recording email outbox, a controllable clock, captured logs, recorded Auction
+ * events (what was announced after commit) and an in-memory job queue that runs jobs only when the
+ * test says so, against the clock (`app.jobs.runDue()`, `runScheduled()`, `run(name, data)`).
  */
 export function createTestApp(options: TestAppOptions = {}) {
   const config = loadConfig({
@@ -78,16 +79,16 @@ export function createTestApp(options: TestAppOptions = {}) {
   const outbox = new RecordingEmailOutbox();
   const clock = new ControllableClock(new Date("2026-01-01T09:00:00.000Z"));
   const auctionEvents = new RecordingAuctionEvents();
-  const auctionScheduler = new RecordingAuctionScheduler();
+  const jobs = new InMemoryJobQueue(clock);
   const deps = buildContainer(config, {
     db: testDatabase(),
     email: outbox,
     clock,
     auctionEvents,
-    auctionScheduler,
+    jobs,
     logger: createLogger(config, logs.stream),
     ...options.deps,
   });
   const app = createApp(deps);
-  return { app, http: request(app), deps, outbox, clock, logs, auctionEvents, auctionScheduler };
+  return { app, http: request(app), deps, outbox, clock, logs, auctionEvents, jobs };
 }

@@ -14,7 +14,18 @@ export interface BidPlacedEvent {
   extended: boolean;
 }
 
-/** The Auction was finalised as Closed (Buy Now, the Seller closing it; the close job from #22). */
+/** A Scheduled Auction reached its start time and now accepts Bids (the start job). */
+export interface AuctionStartedEvent {
+  type: "AUCTION_STARTED";
+  auctionId: string;
+  startsAt: Date;
+  endsAt: Date;
+}
+
+/**
+ * The Auction was finalised as Closed: by the close job at its end time (ENDED, with the highest
+ * Bidder as Winner, or Unsold), by Buy Now, or by the Seller (Unsold). Published once per Auction.
+ */
 export interface AuctionClosedEvent {
   type: "AUCTION_CLOSED";
   auctionId: string;
@@ -25,7 +36,7 @@ export interface AuctionClosedEvent {
   closedAt: Date;
 }
 
-export type AuctionEvent = BidPlacedEvent | AuctionClosedEvent;
+export type AuctionEvent = AuctionStartedEvent | BidPlacedEvent | AuctionClosedEvent;
 
 /**
  * Where changes to an Auction are announced, e.g. to Socket.IO rooms (2.5). Only ever called after

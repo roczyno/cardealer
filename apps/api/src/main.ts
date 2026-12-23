@@ -18,6 +18,10 @@ try {
 const deps = buildContainer(config);
 const app = createApp(deps);
 
+// Background jobs first: the queue must accept jobs before the first request schedules any. Starting
+// also queues the recovery sweep, which finalises Auctions that came due while the API was down.
+await deps.jobs.start();
+
 const server = app.listen(config.API_PORT, () => {
   const { port } = server.address() as AddressInfo;
   deps.logger.info({ port, env: config.NODE_ENV }, "API listening");
@@ -29,6 +33,7 @@ async function shutdown(signal: string) {
   shuttingDown = true;
   deps.logger.info({ signal }, "shutting down");
   server.close();
+  await deps.jobs.stop();
   await deps.db.$disconnect();
   process.exit(0);
 }
