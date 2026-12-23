@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { createAuction } from "./support/auctions.ts";
 import { signIn } from "./support/sessions.ts";
 import { createTestApp } from "./support/test-app.ts";
 
@@ -36,5 +37,20 @@ describe("test-only Plan purchase", () => {
     expect(response.status).toBe(204);
     const plan = await app.http.get("/api/v1/me/plan").set(seller.auth);
     expect(plan.body).toMatchObject({ plan: "PREMIUM", endsAt: "2026-01-31T09:00:00.000Z" });
+  });
+});
+
+describe("test-only database reset", () => {
+  it("empties every table, so each end-to-end run starts from a clean database", async () => {
+    const app = createTestApp();
+    const { auction, seller } = await createAuction(app);
+
+    const response = await app.http.post("/api/v1/__test__/database/reset");
+
+    expect(response.status).toBe(204);
+    await app.http.get(`/api/v1/auctions/${auction.id}`).expect(404);
+    expect((await app.http.get("/api/v1/auctions").expect(200)).body.total).toBe(0);
+    const login = await app.http.post("/api/v1/auth/login").send({ email: seller.user.email, password: seller.user.password });
+    expect(login.status).toBe(401);
   });
 });
