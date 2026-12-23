@@ -6,6 +6,7 @@ import { RecordingAuctionEvents } from "../../src/adapters/auction-events/record
 import { SocketIoAuctionEvents } from "../../src/adapters/auction-events/socket-io-auction-events.ts";
 import { ControllableClock } from "../../src/adapters/clock/controllable-clock.ts";
 import { RecordingEmailOutbox } from "../../src/adapters/email/recording-email-outbox.ts";
+import { RecordingErrorReporter } from "../../src/adapters/error-reporter/recording-error-reporter.ts";
 import { InMemoryJobQueue } from "../../src/adapters/job-queue/in-memory-job-queue.ts";
 import { InMemoryStorage } from "../../src/adapters/storage/in-memory-storage.ts";
 import { loadConfig } from "../../src/config.ts";
@@ -69,7 +70,7 @@ export interface TestAppOptions {
  * test adapters: a recording email outbox, a controllable clock, in-memory photo storage (served by the
  * app, so tests PUT to presigned URLs like the browser), a scriptable AI client, captured logs, recorded Auction events (what
  * was announced after commit) and an in-memory job queue that runs jobs only when the test says so,
- * against the clock (`app.jobs.runDue()`, `runScheduled()`, `run(name, data)`). `saleEvents` records every
+ * against the clock (`app.jobs.runDue()`, `runScheduled()`, `run(name, data)`). `errors` records what would go to Sentry. `saleEvents` records every
  * Sale event published on the real hook (its real subscribers still run); `ratingEvents` likewise for Ratings.
  */
 export function createTestApp(options: TestAppOptions = {}) {
@@ -88,7 +89,8 @@ export function createTestApp(options: TestAppOptions = {}) {
   const clock = new ControllableClock(new Date("2026-01-01T09:00:00.000Z"));
   const ai = new FakeAiClient();
   const storage = new InMemoryStorage({ clock, basePath: IN_MEMORY_STORAGE_PATH });
-  const logger = createLogger(config, logs.stream);
+  const errors = new RecordingErrorReporter();
+  const logger = createLogger(config, logs.stream, errors);
   const realtime = new RealtimeServer({ config, logger });
   const auctionEvents = new RecordingAuctionEvents(new SocketIoAuctionEvents({ realtime, clock }));
   const jobs = new InMemoryJobQueue(clock);
@@ -101,6 +103,7 @@ export function createTestApp(options: TestAppOptions = {}) {
     auctionEvents,
     jobs,
     logger,
+    errorReporter: errors,
     realtime,
     ...options.deps,
   });
@@ -113,5 +116,5 @@ export function createTestApp(options: TestAppOptions = {}) {
     ratingEvents.push(event);
   });
   const app = createApp(deps);
-  return { app, http: request(app), deps, outbox, clock, storage, ai, logs, auctionEvents, jobs, saleEvents, ratingEvents };
+  return { app, http: request(app), deps, outbox, clock, storage, ai, logs, errors, auctionEvents, jobs, saleEvents, ratingEvents };
 }

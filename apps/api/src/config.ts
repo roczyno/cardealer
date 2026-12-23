@@ -94,6 +94,14 @@ const SettingsSchema = z.object({
   AI_FEATURE_NATURAL_LANGUAGE_SEARCH: z.stringbool().default(true),
   AI_FEATURE_PRICE_GUIDANCE: z.stringbool().default(true),
   AI_FEATURE_ASK_ABOUT_CAR: z.stringbool().default(true),
+  /** Sentry project DSN for the API. Unset turns error reporting off (errors are still logged). */
+  SENTRY_DSN: z.url({ protocol: /^https?$/ }).optional(),
+  /** The release events are tagged with, e.g. the git commit. Defaults to RENDER_GIT_COMMIT on Render. */
+  SENTRY_RELEASE: z.string().min(1).max(200).optional(),
+  /** Set by Render on every deploy. */
+  RENDER_GIT_COMMIT: z.string().min(1).optional(),
+  /** Sentry environment, e.g. "production" or "preview". Defaults to NODE_ENV. */
+  SENTRY_ENVIRONMENT: z.string().min(1).max(64).optional(),
 });
 
 const R2_SETTINGS = ["R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET", "R2_PUBLIC_URL"] as const;
@@ -120,8 +128,12 @@ const ConfigSchema = SettingsSchema
       });
     }
   })
-  .transform(({ WEB_APP_URL, EMAIL_FROM, JWT_SECRET, R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET, R2_PUBLIC_URL, ...config }) => ({
+  .transform(({ WEB_APP_URL, EMAIL_FROM, JWT_SECRET, R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET, R2_PUBLIC_URL, SENTRY_DSN, SENTRY_RELEASE, RENDER_GIT_COMMIT, SENTRY_ENVIRONMENT, ...config }) => ({
     ...config,
+    /** Error reporting to Sentry; null when SENTRY_DSN is unset. */
+    sentry: SENTRY_DSN
+      ? { dsn: SENTRY_DSN, release: SENTRY_RELEASE ?? RENDER_GIT_COMMIT, environment: SENTRY_ENVIRONMENT }
+      : null,
     /** Photo storage in Cloudflare R2; null means in-memory storage (never in production). */
     r2:
       R2_ACCOUNT_ID && R2_ACCESS_KEY_ID && R2_SECRET_ACCESS_KEY && R2_BUCKET && R2_PUBLIC_URL

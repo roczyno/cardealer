@@ -2,6 +2,8 @@ import { AnthropicAiClient } from "./adapters/ai/anthropic-ai-client.ts";
 import { FakeAiClient } from "./adapters/ai/fake-ai-client.ts";
 import { SocketIoAuctionEvents } from "./adapters/auction-events/socket-io-auction-events.ts";
 import { SystemClock } from "./adapters/clock/system-clock.ts";
+import { NoopErrorReporter } from "./adapters/error-reporter/noop-error-reporter.ts";
+import { SentryErrorReporter } from "./adapters/error-reporter/sentry-error-reporter.ts";
 import { ConsoleEmailSender } from "./adapters/email/console-email-sender.ts";
 import { RecordingEmailOutbox } from "./adapters/email/recording-email-outbox.ts";
 import { ResendEmailSender } from "./adapters/email/resend-email-sender.ts";
@@ -25,6 +27,7 @@ import type { AuctionEvents } from "./ports/auction-events.ts";
 import type { AuctionScheduler } from "./ports/auction-scheduler.ts";
 import type { Clock } from "./ports/clock.ts";
 import type { EmailSender } from "./ports/email-sender.ts";
+import type { ErrorReporter } from "./ports/error-reporter.ts";
 import type { JobQueue } from "./ports/job-queue.ts";
 import type { GoogleIdTokenVerifier } from "./ports/google-id-token-verifier.ts";
 import type { ObjectStorage } from "./ports/object-storage.ts";
@@ -35,7 +38,10 @@ import type { ObjectStorage } from "./ports/object-storage.ts";
  */
 export interface Dependencies {
   config: Config;
+  /** Error-level lines carrying an `err` also go to `errorReporter`. */
   logger: Logger;
+  /** Sentry when SENTRY_DSN is set; otherwise errors are only logged. */
+  errorReporter: ErrorReporter;
   db: Database;
   email: EmailSender;
   clock: Clock;
@@ -78,13 +84,15 @@ export interface Dependencies {
  * (started separately, by `main.ts`). Tests pass overrides.
  */
 export function buildContainer(config: Config, overrides: Partial<Omit<Dependencies, "config">> = {}): Dependencies {
-  const logger = overrides.logger ?? createLogger(config);
+  const errorReporter = overrides.errorReporter ?? errorReporterFor(config);
+  const logger = overrides.logger ?? createLogger(config, undefined, errorReporter);
   const clock = overrides.clock ?? new SystemClock();
   const jobs = overrides.jobs ?? new PgBossJobQueue({ connectionString: config.DATABASE_URL, logger });
   const realtime = overrides.realtime ?? new RealtimeServer({ config, logger });
   const deps: Dependencies = {
     config,
     logger,
+    errorReporter,
     db: overrides.db ?? createDatabaseClient(config.DATABASE_URL),
     email: overrides.email ?? emailSender(config, logger),
     clock,
@@ -104,6 +112,12 @@ export function buildContainer(config: Config, overrides: Partial<Omit<Dependenc
   for (const subscriber of conversationEventSubscribers(deps)) deps.conversationEvents.subscribe(subscriber);
   for (const subscriber of ratingEventSubscribers(deps)) deps.ratingEvents.subscribe(subscriber);
   return deps;
+}
+
+/** Sentry when a DSN is configured (outside tests), tagged with the release and environment. */
+function errorReporterFor(config: Config): ErrorReporter {
+  if (config.NODE_ENV === "test" || !config.sentry) return new NoopErrorReporter();
+  return new SentryErrorReporter({ ...config.sentry, environment: config.sentry.environment ?? config.NODE_ENV });
 }
 
 /**
