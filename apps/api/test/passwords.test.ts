@@ -46,6 +46,52 @@ describe("forgot password", () => {
     expect(email?.text).toMatch(/30 minutes/);
     expect(resetLink(email).url.startsWith("http://localhost:5173/reset-password?token=")).toBe(true);
   });
+
+  it("answers an unknown email exactly like a registered one, and sends nothing", async () => {
+    const app = createTestApp();
+    await createUser(app, { email: "ama@example.com" });
+    const known = await forgot(app, "ama@example.com");
+    app.outbox.clear();
+
+    const unknown = await forgot(app, "nobody@example.com");
+
+    expect(unknown.status).toBe(known.status);
+    expect(unknown.body).toEqual(known.body);
+    expect(app.outbox.sent).toEqual([]);
+  });
+
+  it("lets a Google-only user set a password through the emailed link", async () => {
+    const app = createTestApp();
+    await createUser(app, { email: "kofi@example.com", withPassword: false });
+    const token = await requestReset(app, "kofi@example.com");
+
+    expect((await reset(app, token)).status).toBe(200);
+    expect((await login(app, "kofi@example.com", NEW_PASSWORD)).status).toBe(200);
+  });
+
+  it("limits requests per email to 5 an hour, for unknown emails too", async () => {
+    const app = createTestApp();
+    for (let attempt = 1; attempt <= 5; attempt++) expect((await forgot(app, "nobody@example.com")).status).toBe(202);
+
+    const limited = await forgot(app, "NOBODY@example.com");
+
+    expect(limited.status).toBe(429);
+    expect(limited.headers["retry-after"]).toBe("3600");
+    expect(limited.body).toMatchObject({ code: "RATE_LIMITED", details: { retryAfterSeconds: 3600 } });
+    expect((await forgot(app, "kofi@example.com")).status).toBe(202);
+    app.clock.advanceBy(60 * MINUTE);
+    expect((await forgot(app, "nobody@example.com")).status).toBe(202);
+  });
+
+  it("limits requests per IP address to 20 an hour", async () => {
+    const app = createTestApp({ env: { TRUST_PROXY: "1" } });
+    const from = (ip: string, n: number) =>
+      app.http.post("/api/v1/auth/forgot-password").set("X-Forwarded-For", ip).send({ email: `user${n}@example.com` });
+    for (let n = 1; n <= 20; n++) expect((await from("203.0.113.7", n)).status).toBe(202);
+
+    expect((await from("203.0.113.7", 21)).status).toBe(429);
+    expect((await from("198.51.100.9", 22)).status).toBe(202);
+  });
 });
 
 describe("reset password", () => {
@@ -73,6 +119,18 @@ describe("reset password", () => {
 
     expect((await login(app, "ama@example.com", laptop.user.password)).status).toBe(401);
     expect((await login(app, "ama@example.com", NEW_PASSWORD)).status).toBe(200);
+  });
+
+  it("emails the owner that their password was changed", async () => {
+    const app = createTestApp();
+    await createUser(app, { email: "ama@example.com" });
+    const token = await requestReset(app, "ama@example.com");
+    app.outbox.clear();
+
+    await reset(app, token);
+
+    expect(app.outbox.sent).toHaveLength(1);
+    expect(app.outbox.lastTo("ama@example.com")?.subject).toMatch(/password was changed/i);
   });
 
   it("makes an unverified user verified, since the link proves they own the inbox", async () => {

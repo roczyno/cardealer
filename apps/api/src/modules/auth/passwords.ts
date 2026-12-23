@@ -2,8 +2,8 @@ import { PasswordResetErrorCode } from "@cardealer/contracts";
 import type { Dependencies } from "../../container.ts";
 import type { Transaction } from "../../db/client.ts";
 import { emailDelivery } from "../../emails/deliver.ts";
-import { passwordResetTemplate } from "../../emails/templates.ts";
-import type { SessionRevocationReason } from "../../generated/prisma/client.ts";
+import { passwordChangedTemplate, passwordResetTemplate, type PasswordChangeKind } from "../../emails/templates.ts";
+import type { SessionRevocationReason, User } from "../../generated/prisma/client.ts";
 import { AppError } from "../../http/errors.ts";
 import { consumeToken, issueToken, type TokenFailure } from "./one-time-tokens.ts";
 import { hashPassword } from "./password.ts";
@@ -32,20 +32,31 @@ export function passwordService(deps: Dependencies) {
   const link = (path: string) => `${config.WEB_APP_URL}${path}`;
 
   /**
-   * Stores a new password for a user and ends their sessions, all in `tx`: the one step shared by
-   * reset, change and (for Google-only users) set password. `keepSessionId` keeps the caller's session.
+   * Replaces a user's password: the one flow behind reset, change and (for Google-only users) set
+   * password. Hashes the new password first (slow, so outside the transaction), then in one transaction
+   * runs `claim`, which checks the caller may do this and returns the user id (or throws), stores the
+   * hash and ends the user's sessions, keeping `keepSessionId` if given. Finally emails the owner.
    */
-  async function storeNewPassword(
-    tx: Transaction,
-    options: { userId: string; password: string; endSessions: SessionRevocationReason; keepSessionId?: string },
-  ) {
+  async function replacePassword(options: {
+    password: string;
+    claim: (tx: Transaction) => Promise<string>;
+    endSessions: SessionRevocationReason;
+    keepSessionId?: string;
+    notice: PasswordChangeKind;
+  }): Promise<User> {
     const passwordHash = await hashPassword(options.password, config.PASSWORD_HASH_ROUNDS);
-    await tx.user.update({ where: { id: options.userId }, data: { passwordHash, updatedAt: clock.now() } });
-    await sessions.revokeAll(options.userId, options.endSessions, { except: options.keepSessionId, tx });
+    const user = await db.$transaction(async (tx) => {
+      const userId = await options.claim(tx);
+      const user = await tx.user.update({ where: { id: userId }, data: { passwordHash, updatedAt: clock.now() } });
+      await sessions.revokeAll(userId, options.endSessions, { except: options.keepSessionId, tx });
+      return user;
+    });
+    deliver(user.email, passwordChangedTemplate({ firstName: user.firstName, how: options.notice, forgotPasswordUrl: link("/forgot-password") }));
+    return user;
   }
 
   return {
-    storeNewPassword,
+    replacePassword,
 
     /** Emails a reset link if the email belongs to an account; otherwise does nothing. */
     async requestReset(address: string): Promise<void> {
@@ -62,17 +73,23 @@ export function passwordService(deps: Dependencies) {
      * to sign in. Throws a distinct 400 for each kind of unusable token.
      */
     async resetPassword(token: string, password: string): Promise<{ userId: string }> {
-      return db.$transaction(async (tx) => {
-        const result = await consumeToken(tx, { token, purpose: "PASSWORD_RESET", now: clock.now() });
-        if (!result.ok) {
-          const failure = resetFailures[result.reason];
-          throw new AppError(400, failure.code, failure.message);
-        }
-        await storeNewPassword(tx, { userId: result.userId, password, endSessions: "PASSWORD_RESET" });
-        // The link reached the inbox, which is all verification proves.
-        await tx.user.updateMany({ where: { id: result.userId, emailVerifiedAt: null }, data: { emailVerifiedAt: clock.now() } });
-        return { userId: result.userId };
+      const user = await replacePassword({
+        password,
+        endSessions: "PASSWORD_RESET",
+        notice: "reset",
+        claim: async (tx) => {
+          const now = clock.now();
+          const result = await consumeToken(tx, { token, purpose: "PASSWORD_RESET", now });
+          if (!result.ok) {
+            const failure = resetFailures[result.reason];
+            throw new AppError(400, failure.code, failure.message);
+          }
+          // The link reached the inbox, which is all verification proves.
+          await tx.user.updateMany({ where: { id: result.userId, emailVerifiedAt: null }, data: { emailVerifiedAt: now } });
+          return result.userId;
+        },
       });
+      return { userId: user.id };
     },
   };
 }
