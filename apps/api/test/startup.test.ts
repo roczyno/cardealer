@@ -57,7 +57,7 @@ describe("startup", () => {
     expect(api.output()).toMatch(/DATABASE_URL.*is required/);
   });
 
-  it("refuses to start in production without email and web app settings", async () => {
+  it("refuses to start in production without email, web app and token-signing settings", async () => {
     const api = startApi({
       NODE_ENV: "production",
       API_PORT: "0",
@@ -69,7 +69,7 @@ describe("startup", () => {
     expect(await api.exited).toBe(1);
     const output = api.output();
     expect(output).toMatch(/DISABLE_RATE_LIMITS.*cannot be used in production/);
-    for (const variable of ["WEB_APP_URL", "RESEND_API_KEY", "EMAIL_FROM"]) {
+    for (const variable of ["WEB_APP_URL", "RESEND_API_KEY", "EMAIL_FROM", "JWT_SECRET"]) {
       expect(output).toMatch(new RegExp(`${variable}.*is required in production`));
     }
   });

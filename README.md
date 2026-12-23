@@ -88,6 +88,9 @@ All settings come from the environment, loaded from the untracked repo-root `.en
 | `RESEND_API_KEY`, `EMAIL_FROM` | Send email through Resend. Without a key, email is written to the log (tests record it instead). Required in production. |
 | `DISABLE_RATE_LIMITS` | Turns rate limiting off; only the Playwright API server sets it. Refused in production. |
 | `PASSWORD_HASH_ROUNDS` | bcrypt cost factor (default 12; tests use 4). |
+| `JWT_SECRET` | Signs access tokens (at least 32 characters). Required in production; elsewhere a random one is made at startup. |
+| `ACCESS_TOKEN_TTL_SECONDS`, `REFRESH_TOKEN_TTL_DAYS` | Session lifetimes (default 15 minutes and 30 days). |
+| `REFRESH_COOKIE_SAME_SITE` | `strict` (default), `lax` or `none`. `strict` needs the web app and API on one site, e.g. the web host proxying `/api`. |
 | `LOG_LEVEL`, `NODE_ENV` | Logging; `NODE_ENV=test` also enables test-only routes and the recording email outbox. |
 | `E2E_API_PORT`, `E2E_WEB_PORT`, `E2E_DATABASE_URL` | Optional overrides for Playwright's servers. |
 | `VITE_API_URL` | Web build only: absolute API origin when the web app is not served behind the `/api` proxy. |
@@ -98,6 +101,7 @@ All settings come from the environment, loaded from the untracked repo-root `.en
 - Every response has `X-Request-Id` (an incoming well-formed id is kept). Every log line written while handling a request carries `requestId`; credentials are redacted.
 - The app is assembled in `src/container.ts` (composition root) from ports in `src/ports/` and adapters in `src/adapters/`. Code never calls `new Date()` or sends email directly: it uses the `clock` and `email` dependencies.
 - Emails are rendered by functions in `apps/api/src/emails/templates.ts` (shared layout, HTML-escaped) and sent through the `email` port.
+- Authentication: protect a route with a guard from `authGuards(deps)` (`requireAuth`, `requireVerified`, `requireAdmin`; in `src/modules/auth/authenticate.ts`) and read the user with `currentUser(req)`. Tests get a signed-in user with `signIn(app, { verified, role })` from `test/support/sessions.ts`.
 - Rate limits: `createRateLimiter(deps).hit(rule, subject)` throws a 429 `RATE_LIMITED` with `Retry-After`. Counters live in Postgres and follow the injected clock.
 - Tests call the real app over HTTP (`createTestApp()`); only the outside world is replaced (recording email outbox, controllable clock). No unit tests of internal modules.
 

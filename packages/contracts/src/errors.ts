@@ -20,5 +20,11 @@ export const CommonErrorCode = {
   BadRequest: "BAD_REQUEST",
   NotReady: "NOT_READY",
   RateLimited: "RATE_LIMITED",
+  /** 401: no valid access token (missing, malformed, expired, or its session has ended). Refresh, then log in. */
+  Unauthenticated: "UNAUTHENTICATED",
+  /** 403: signed in, but only Verified Users may do this. */
+  EmailNotVerified: "EMAIL_NOT_VERIFIED",
+  /** 403: signed in, but not allowed (e.g. not an Admin). */
+  Forbidden: "FORBIDDEN",
   Internal: "INTERNAL_ERROR",
 } as const;

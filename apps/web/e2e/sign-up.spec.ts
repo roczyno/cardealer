@@ -1,16 +1,5 @@
-import { expect, test, type APIRequestContext } from "@playwright/test";
-
-/** The verification link in the last email sent to `address` (read from the test-only outbox endpoint). */
-async function lastVerificationLink(request: APIRequestContext, address: string): Promise<string> {
-  const response = await request.get("/api/v1/__test__/emails/last", { params: { to: address } });
-  expect(response.ok()).toBe(true);
-  const { text } = (await response.json()) as { text: string };
-  const link = text.match(/https?:\/\/\S+\/verify-email\?token=[\w-]+/)?.[0];
-  if (!link) throw new Error(`No verification link in: ${text}`);
-  return link;
-}
-
-const uniqueEmail = (name: string) => `${name}.${Date.now()}.${Math.floor(Math.random() * 1e6)}@example.com`;
+import { expect, test } from "@playwright/test";
+import { lastVerificationLink, uniqueEmail } from "./support/accounts";
 
 test("a visitor signs up, resends the email and verifies through the newest link", async ({ page, request }) => {
   const email = uniqueEmail("ama");

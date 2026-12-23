@@ -4,6 +4,7 @@ import { z } from "zod";
 import { RecordingEmailOutbox } from "../../adapters/email/recording-email-outbox.ts";
 import type { Dependencies } from "../../container.ts";
 import { AppError } from "../../http/errors.ts";
+import { authGuards, currentUser } from "../auth/authenticate.ts";
 
 const ProbeBody = z.object({ name: z.string() });
 const LastEmailQuery = z.object({ to: z.string().min(1) });
@@ -12,8 +13,10 @@ const LastEmailQuery = z.object({ to: z.string().min(1) });
  * Routes that exist only when NODE_ENV is "test", mounted at /api/v1/__test__.
  * Test-only helpers (e.g. reading the email outbox) belong here, never in the OpenAPI document.
  */
-export function testingRoutes({ email }: Dependencies): Router {
+export function testingRoutes(deps: Dependencies): Router {
+  const { email } = deps;
   const router = Router();
+  const auth = authGuards(deps);
 
   router.get("/error", () => {
     throw new Error("kaboom");
@@ -30,6 +33,11 @@ export function testingRoutes({ email }: Dependencies): Router {
     if (!last) throw new AppError(404, CommonErrorCode.NotFound, "No email has been sent to that address");
     res.json(last);
   });
+
+  // Probes for the auth guards: each answers with the user the request is authenticated as.
+  router.get("/auth/signed-in", auth.requireAuth, (req, res) => void res.json(currentUser(req)));
+  router.get("/auth/verified", auth.requireVerified, (req, res) => void res.json(currentUser(req)));
+  router.get("/auth/admin", auth.requireAdmin, (req, res) => void res.json(currentUser(req)));
 
   return router;
 }

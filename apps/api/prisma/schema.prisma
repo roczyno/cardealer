@@ -34,7 +34,8 @@ model User {
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  oneTimeTokens OneTimeToken[]
+  oneTimeTokens   OneTimeToken[]
+  sessionFamilies SessionFamily[]
 
   @@map("users")
 }
@@ -69,4 +70,45 @@ model RateLimitBucket {
   resetAt DateTime @map("reset_at") @db.Timestamptz(3)
 
   @@map("rate_limit_buckets")
+}
+
+/// Why a session family was ended. Add a value per new way of ending sessions (e.g. password reset).
+enum SessionRevocationReason {
+  LOGOUT
+  LOGOUT_EVERYWHERE
+  /// A refresh token that had already been rotated was presented again: assume it was stolen.
+  TOKEN_REUSE
+}
+
+/// One signed-in device: the chain of refresh tokens that started with one log in.
+model SessionFamily {
+  id            String                   @id @default(uuid(7)) @db.Uuid
+  userId        String                   @map("user_id") @db.Uuid
+  createdAt     DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// When the family last issued a refresh token (log in or refresh).
+  lastUsedAt    DateTime                 @default(now()) @map("last_used_at") @db.Timestamptz(3)
+  revokedAt     DateTime?                @map("revoked_at") @db.Timestamptz(3)
+  revokedReason SessionRevocationReason? @map("revoked_reason")
+
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  refreshTokens RefreshToken[]
+
+  @@index([userId])
+  @@map("session_families")
+}
+
+/// A refresh token in a session family. Only its SHA-256 hash is stored. Each is used once: refreshing
+/// rotates it (sets rotatedAt) and issues the next one in the same family.
+model RefreshToken {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  familyId  String    @map("family_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  rotatedAt DateTime? @map("rotated_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  family SessionFamily @relation(fields: [familyId], references: [id], onDelete: Cascade)
+
+  @@index([familyId])
+  @@map("refresh_tokens")
 }
