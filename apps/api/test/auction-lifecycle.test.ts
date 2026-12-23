@@ -26,6 +26,33 @@ describe("start job", () => {
     ]);
     expect((await app.http.get(`/api/v1/auctions/${auction.id}`)).body).toMatchObject({ status: "ACTIVE" });
   });
+
+  it("changes nothing when it runs again, early, or for an Auction that started Active", async () => {
+    const app = createTestApp();
+    const { auction: scheduled } = await createAuction(app, { status: "SCHEDULED" });
+    const { auction: active } = await createAuction(app);
+
+    await app.jobs.run(AuctionJob.start, { auctionId: scheduled.id });
+    await app.jobs.run(AuctionJob.start, { auctionId: active.id });
+    expect(app.auctionEvents.published).toEqual([]);
+
+    startAuction(app, scheduled);
+    await app.jobs.runDue();
+    await app.jobs.run(AuctionJob.start, { auctionId: scheduled.id });
+
+    expect(eventTypes(app)).toEqual(["AUCTION_STARTED"]);
+  });
+
+  it("does not start an Auction whose end time has already passed; the close job marks it Unsold", async () => {
+    const app = createTestApp();
+    const { auction } = await createAuction(app, { status: "SCHEDULED" });
+
+    reachEndTime(app, auction);
+    await app.jobs.runDue();
+
+    expect(eventTypes(app)).toEqual(["AUCTION_CLOSED"]);
+    expect((await app.http.get(`/api/v1/auctions/${auction.id}`)).body).toMatchObject({ status: "CLOSED", outcome: "UNSOLD" });
+  });
 });
 
 describe("close job", () => {
@@ -157,5 +184,93 @@ describe("close job", () => {
     expect((await app.http.get(`/api/v1/auctions/${bought.id}`)).body).toMatchObject({ closeReason: "BUY_NOW", outcome: "WINNER" });
     expect((await app.http.get(`/api/v1/auctions/${withdrawn.id}`)).body).toMatchObject({ closeReason: "SELLER_CLOSED", outcome: "UNSOLD" });
     expect(eventTypes(app).filter((type) => type === "AUCTION_CLOSED")).toHaveLength(2);
+  });
+});
+
+describe("recovery sweep", () => {
+  /** As if the API had been down, or the jobs were lost: nothing is queued any more. */
+  const loseAllJobs = (app: TestApp) => app.jobs.discard(() => true);
+
+  it("every minute, starts and closes the Auctions whose jobs were lost", async () => {
+    const app = createTestApp();
+    const { auction: scheduled } = await createAuction(app, { status: "SCHEDULED" });
+    const { auction: ending } = await createAuction(app, { input: { startingBid: 5_000_000 } });
+    const { auction: unsold } = await createAuction(app);
+    const kofi = await signIn(app);
+    await placeBid(app, ending, kofi, 5_000_000).expect(201);
+    loseAllJobs(app);
+
+    startAuction(app, scheduled);
+    await app.jobs.runScheduled();
+    expect(eventTypes(app)).toEqual(["BID_PLACED", "AUCTION_STARTED"]);
+
+    reachEndTime(app, ending);
+    await app.jobs.runScheduled();
+
+    expect((await app.http.get(`/api/v1/auctions/${ending.id}`)).body).toMatchObject({
+      status: "CLOSED",
+      closeReason: "ENDED",
+      closedAt: ending.endsAt,
+      outcome: "WINNER",
+    });
+    expect((await app.http.get(`/api/v1/auctions/${unsold.id}`)).body).toMatchObject({ status: "CLOSED", outcome: "UNSOLD" });
+    expect((await app.http.get(`/api/v1/auctions/${scheduled.id}`)).body).toMatchObject({ status: "ACTIVE" });
+    expect(app.logs.lines).toContainEqual(expect.objectContaining({ msg: "Recovery sweep finalised overdue Auctions", closed: 2 }));
+  });
+
+  it("runs at startup, finalising Auctions that came due while the API was down", async () => {
+    const app = createTestApp();
+    const { auction } = await createAuction(app);
+    loseAllJobs(app);
+    reachEndTime(app, auction);
+    app.clock.advanceBy(3 * 60 * MINUTE);
+
+    await app.jobs.start();
+    await app.jobs.runDue();
+
+    expect((await app.http.get(`/api/v1/auctions/${auction.id}`)).body).toMatchObject({
+      status: "CLOSED",
+      closedAt: auction.endsAt,
+      outcome: "UNSOLD",
+    });
+  });
+
+  it("leaves Auctions that are not yet due alone, and finds nothing to do the second time", async () => {
+    const app = createTestApp();
+    const { auction } = await createAuction(app);
+    await createAuction(app, { status: "SCHEDULED" });
+    reachEndTime(app, auction);
+
+    await app.jobs.runScheduled();
+    await app.jobs.runScheduled();
+
+    expect(eventTypes(app)).toEqual(["AUCTION_STARTED", "AUCTION_CLOSED"]);
+    expect(app.logs.lines.filter((line) => line.msg === "Recovery sweep finalised overdue Auctions")).toHaveLength(1);
+  });
+});
+
+describe("after-close job", () => {
+  it("is queued once for every close, whatever closed it", async () => {
+    const app = createTestApp();
+    const { auction: ended } = await createAuction(app);
+    const { auction: bought } = await createAuction(app, { input: { startingBid: 5_000_000, buyNowPrice: 9_000_000 } });
+    const { auction: withdrawn, seller } = await createAuction(app);
+    const kofi = await signIn(app);
+    await buyNow(app, bought, kofi).expect(200);
+    await app.http.post(`/api/v1/auctions/${withdrawn.id}/close`).set(seller.auth).expect(200);
+
+    reachEndTime(app, ended);
+    await app.jobs.runDue();
+    await app.jobs.run(AuctionJob.close, { auctionId: ended.id });
+
+    const closes = app.logs.lines.filter((line) => line.msg === "Auction closed");
+    expect(closes).toHaveLength(3);
+    expect(closes).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ auctionId: ended.id, closeReason: "ENDED", outcome: "UNSOLD" }),
+        expect.objectContaining({ auctionId: bought.id, closeReason: "BUY_NOW", outcome: "WINNER" }),
+        expect.objectContaining({ auctionId: withdrawn.id, closeReason: "SELLER_CLOSED", outcome: "UNSOLD" }),
+      ]),
+    );
   });
 });
