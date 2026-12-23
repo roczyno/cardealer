@@ -10,9 +10,8 @@ import { newMessageGroupKey, type SaleChange } from "./notification-content.ts";
 import { notificationService } from "./notifications.ts";
 
 // Notifications react to the other modules' post-commit hooks; those modules never call Notifications.
-// Each subscriber is listed with its hook: `auctionEventSubscribers` (auctions/auction-event-bus.ts),
-// `saleEventSubscribers` (sales/sale-subscribers.ts), `conversationEventSubscribers`
-// (conversations/conversation-events.ts).
+// Each subscriber is listed with its hook in `<module>/<module>-subscribers.ts` (auctions, sales,
+// conversations, ratings).
 
 /**
  * BID_PLACED: "You were outbid" to whoever held the Current Bid before (Bids strictly increase, so it

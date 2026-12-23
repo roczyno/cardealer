@@ -1,3 +1,4 @@
+import { EventBus } from "../../events/event-bus.ts";
 import type { Logger } from "../../logger.ts";
 
 /** What every Sale event carries: the Sale as it is after the change. */
@@ -53,35 +54,11 @@ export type SaleStateChangedEvent = SaleConfirmedEvent | SaleCompletedEvent | Sa
 
 export type SaleEvent = SaleCreatedEvent | SaleStateChangedEvent | SaleReminderEvent;
 
-/** Reacts to a Sale event, after the change has committed. Should be idempotent where it can. */
-export type SaleEventSubscriber = (event: SaleEvent) => void | Promise<void>;
+/** The post-commit Sale hook. Its subscribers are listed in `saleEventSubscribers` (`sale-subscribers.ts`). */
+export type SaleEvents = EventBus<SaleEvent>;
 
-/**
- * The post-commit Sale hook (see notes/sales.md). Other modules subscribe in `saleEventSubscribers`
- * (`sale-subscribers.ts`): Conversations (#27) on SALE_CREATED, Notifications (#28) on every event,
- * Ratings (#30) on SALE_COMPLETED. Subscribers run in order; one failing is logged and does not stop
- * the others or undo the change, which has already committed.
- */
-export class SaleEventBus {
-  readonly #subscribers: SaleEventSubscriber[] = [];
-  readonly #logger: Logger;
-
-  constructor(logger: Logger) {
-    this.#logger = logger;
-  }
-
-  subscribe(subscriber: SaleEventSubscriber): void {
-    this.#subscribers.push(subscriber);
-  }
-
-  /** Call only after the change has committed. Never throws. */
-  async publish(event: SaleEvent): Promise<void> {
-    for (const subscriber of this.#subscribers) {
-      try {
-        await subscriber(event);
-      } catch (error) {
-        this.#logger.error({ err: error, saleId: event.sale.id, event: event.type }, "A Sale event subscriber failed");
-      }
-    }
-  }
-}
+export const createSaleEvents = (logger: Logger): SaleEvents =>
+  new EventBus<SaleEvent>(logger, {
+    failureMessage: "A Sale event subscriber failed",
+    logContext: (event) => ({ saleId: event.sale.id }),
+  });
