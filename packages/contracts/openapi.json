@@ -929,7 +929,7 @@
             "description": "Whether Buy Now can be used now: Active, with a Buy Now Price above the Current Bid"
           },
           "seller": {
-            "$ref": "#/components/schemas/PublicUser"
+            "$ref": "#/components/schemas/AuctionSeller"
           },
           "featured": {
             "type": "boolean",
@@ -1114,7 +1114,7 @@
           "url"
         ]
       },
-      "PublicUser": {
+      "AuctionSeller": {
         "type": "object",
         "properties": {
           "id": {
@@ -1125,11 +1125,64 @@
             "type": "string",
             "description": "First name and last initial",
             "example": "Ama M."
+          },
+          "reputation": {
+            "$ref": "#/components/schemas/Reputation"
           }
         },
         "required": [
           "id",
-          "displayName"
+          "displayName",
+          "reputation"
+        ]
+      },
+      "Reputation": {
+        "type": "object",
+        "properties": {
+          "averageRating": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 5,
+            "description": "Average score of the Ratings received, to 2 decimal places; null with no Ratings",
+            "example": 4.67
+          },
+          "ratingCount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How many Ratings they received",
+            "example": 3
+          },
+          "completionRate": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Completed Sales as a whole percentage of resolved (Completed or Fell Through) Sales; null with none",
+            "example": 75
+          },
+          "completedSales": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 3
+          },
+          "resolvedSales": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Completed plus Fell Through",
+            "example": 4
+          }
+        },
+        "required": [
+          "averageRating",
+          "ratingCount",
+          "completionRate",
+          "completedSales",
+          "resolvedSales"
         ]
       },
       "AuctionCloseReason": {
@@ -1460,7 +1513,7 @@
                 "description": "Whether Buy Now can be used now: Active, with a Buy Now Price above the Current Bid"
               },
               "seller": {
-                "$ref": "#/components/schemas/PublicUser"
+                "$ref": "#/components/schemas/AuctionSeller"
               },
               "featured": {
                 "type": "boolean",
@@ -1583,6 +1636,24 @@
           "bidder",
           "buyNow",
           "placedAt"
+        ]
+      },
+      "PublicUser": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string",
+            "description": "First name and last initial",
+            "example": "Ama M."
+          }
+        },
+        "required": [
+          "id",
+          "displayName"
         ]
       },
       "PlaceBidRequest": {
@@ -2875,55 +2946,6 @@
           "reputation",
           "recentRatings",
           "activeAuctions"
-        ]
-      },
-      "Reputation": {
-        "type": "object",
-        "properties": {
-          "averageRating": {
-            "type": [
-              "number",
-              "null"
-            ],
-            "minimum": 1,
-            "maximum": 5,
-            "description": "Average score of the Ratings received, to 2 decimal places; null with no Ratings",
-            "example": 4.67
-          },
-          "ratingCount": {
-            "type": "integer",
-            "minimum": 0,
-            "description": "How many Ratings they received",
-            "example": 3
-          },
-          "completionRate": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "minimum": 0,
-            "maximum": 100,
-            "description": "Completed Sales as a whole percentage of resolved (Completed or Fell Through) Sales; null with none",
-            "example": 75
-          },
-          "completedSales": {
-            "type": "integer",
-            "minimum": 0,
-            "example": 3
-          },
-          "resolvedSales": {
-            "type": "integer",
-            "minimum": 0,
-            "description": "Completed plus Fell Through",
-            "example": 4
-          }
-        },
-        "required": [
-          "averageRating",
-          "ratingCount",
-          "completionRate",
-          "completedSales",
-          "resolvedSales"
         ]
       },
       "ProfileRating": {

@@ -7,8 +7,8 @@ import type { SalePartyRole, SaleSnapshot } from "./sale-events.ts";
 
 const partySelect = { id: true, firstName: true, lastName: true, phone: true } as const;
 
-/** Include this when loading a Sale for `toSaleView`. */
-export const saleViewInclude = {
+/** The parties and the Auction, without the Ratings (e.g. for `updateManyAndReturn`, which can't include them). */
+export const salePartiesInclude = {
   seller: { select: partySelect },
   winner: { select: partySelect },
   auction: {
@@ -25,8 +25,10 @@ export const saleViewInclude = {
       photos: { select: { id: true, key: true }, orderBy: { position: "asc" }, take: 1 },
     },
   },
-  ratings: { include: { rater: raterSelect } },
 } as const;
+
+/** Include this when loading a Sale for `toSaleView`. */
+export const saleViewInclude = { ...salePartiesInclude, ratings: { include: { rater: raterSelect } } } as const;
 
 type Party = Pick<User, "id" | "firstName" | "lastName" | "phone">;
 

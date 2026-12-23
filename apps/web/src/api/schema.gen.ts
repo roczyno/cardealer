@@ -1158,7 +1158,7 @@ export interface components {
             minimumBid: number;
             /** @description Whether Buy Now can be used now: Active, with a Buy Now Price above the Current Bid */
             buyNowAvailable: boolean;
-            seller: components["schemas"]["PublicUser"];
+            seller: components["schemas"]["AuctionSeller"];
             /** @description Whether the Auction is Featured now: Active while its Seller is on Premium. Ends when the Auction closes or the Seller's Premium lapses. */
             featured: boolean;
             /** Format: date-time */
@@ -1215,7 +1215,7 @@ export interface components {
             /** @description Public URL of the image */
             url: string;
         };
-        PublicUser: {
+        AuctionSeller: {
             /** Format: uuid */
             id: string;
             /**
@@ -1223,6 +1223,31 @@ export interface components {
              * @example Ama M.
              */
             displayName: string;
+            reputation: components["schemas"]["Reputation"];
+        };
+        Reputation: {
+            /**
+             * @description Average score of the Ratings received, to 2 decimal places; null with no Ratings
+             * @example 4.67
+             */
+            averageRating: number | null;
+            /**
+             * @description How many Ratings they received
+             * @example 3
+             */
+            ratingCount: number;
+            /**
+             * @description Completed Sales as a whole percentage of resolved (Completed or Fell Through) Sales; null with none
+             * @example 75
+             */
+            completionRate: number | null;
+            /** @example 3 */
+            completedSales: number;
+            /**
+             * @description Completed plus Fell Through
+             * @example 4
+             */
+            resolvedSales: number;
         };
         /** @enum {string|null} */
         AuctionCloseReason: "ENDED" | "BUY_NOW" | "SELLER_CLOSED" | null;
@@ -1346,7 +1371,7 @@ export interface components {
                 minimumBid: number;
                 /** @description Whether Buy Now can be used now: Active, with a Buy Now Price above the Current Bid */
                 buyNowAvailable: boolean;
-                seller: components["schemas"]["PublicUser"];
+                seller: components["schemas"]["AuctionSeller"];
                 /** @description Whether the Auction is Featured now: Active while its Seller is on Premium. Ends when the Auction closes or the Seller's Premium lapses. */
                 featured: boolean;
                 /** Format: date-time */
@@ -1396,6 +1421,15 @@ export interface components {
             buyNow: boolean;
             /** Format: date-time */
             placedAt: string;
+        };
+        PublicUser: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description First name and last initial
+             * @example Ama M.
+             */
+            displayName: string;
         };
         PlaceBidRequest: {
             /**
@@ -1901,30 +1935,6 @@ export interface components {
             recentRatings: components["schemas"]["ProfileRating"][];
             /** @description Up to 24 of their Active Auctions, ending soonest first */
             activeAuctions: components["schemas"]["AuctionSummary"][];
-        };
-        Reputation: {
-            /**
-             * @description Average score of the Ratings received, to 2 decimal places; null with no Ratings
-             * @example 4.67
-             */
-            averageRating: number | null;
-            /**
-             * @description How many Ratings they received
-             * @example 3
-             */
-            ratingCount: number;
-            /**
-             * @description Completed Sales as a whole percentage of resolved (Completed or Fell Through) Sales; null with none
-             * @example 75
-             */
-            completionRate: number | null;
-            /** @example 3 */
-            completedSales: number;
-            /**
-             * @description Completed plus Fell Through
-             * @example 4
-             */
-            resolvedSales: number;
         };
         ProfileRating: {
             /** Format: uuid */

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { ProfileRating } from "@cardealer/contracts";
 import { createAuction } from "./support/auctions.ts";
 import { buyNow } from "./support/bids.ts";
 import { logInAs, signIn } from "./support/sessions.ts";
@@ -290,7 +291,7 @@ describe("Reputation on the public profile", () => {
       resolvedSales: 4,
     });
     expect(
-      profile.recentRatings.map((rating: Record<string, any>) => [rating.score, rating.raterRole, rating.auction.title]),
+      profile.recentRatings.map((rating: ProfileRating) => [rating.score, rating.raterRole, rating.auction.title]),
     ).toEqual([
       [4, "SELLER", "Bought C"],
       [4, "WINNER", "Sold B"],
@@ -384,5 +385,33 @@ describe("Reputation on the public profile", () => {
       "USER_NOT_FOUND",
     );
     expect((await app.http.get("/api/v1/users/not-a-uuid/profile").expect(404)).body.code).toBe("USER_NOT_FOUND");
+  });
+});
+
+describe("Reputation on the Seller card", () => {
+  it("comes with every Auction, for its Seller", async () => {
+    const app = createTestApp();
+    const { sale, seller, winner } = await givenSale(app);
+    await rate(app, sale, winner, { score: 4, comment: "Good" }, 201);
+    const created = await createAuction(app, { seller: await logInAs(app, seller.user) });
+
+    const { body: auction } = await app.http.get(`/api/v1/auctions/${created.auction.id}`).expect(200);
+
+    const reputation = { averageRating: 4, ratingCount: 1, completionRate: 100, completedSales: 1, resolvedSales: 1 };
+    expect(auction.seller).toEqual({ id: seller.user.id, displayName: "Kwame A.", reputation });
+    expect(created.auction).toMatchObject({ seller: { reputation } });
+  });
+
+  it("is empty for a new Seller", async () => {
+    const app = createTestApp();
+    const { auction } = await createAuction(app);
+
+    expect((await app.http.get(`/api/v1/auctions/${auction.id}`).expect(200)).body.seller.reputation).toEqual({
+      averageRating: null,
+      ratingCount: 0,
+      completionRate: null,
+      completedSales: 0,
+      resolvedSales: 0,
+    });
   });
 });
