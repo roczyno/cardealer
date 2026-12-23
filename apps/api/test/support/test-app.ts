@@ -1,0 +1,84 @@
+import { Writable } from "node:stream";
+import request from "supertest";
+import { createApp } from "../../src/app.ts";
+import { ControllableClock } from "../../src/adapters/clock/controllable-clock.ts";
+import { RecordingEmailOutbox } from "../../src/adapters/email/recording-email-outbox.ts";
+import { loadConfig } from "../../src/config.ts";
+import { buildContainer, type Dependencies } from "../../src/container.ts";
+import { createDatabaseClient, type Database } from "../../src/db/client.ts";
+import { createLogger } from "../../src/logger.ts";
+
+let sharedDb: Database | undefined;
+
+/** One Prisma client per test file, pointed at this worker's own database. */
+function testDatabase(): Database {
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error("worker-setup did not set DATABASE_URL");
+  sharedDb ??= createDatabaseClient(url);
+  return sharedDb;
+}
+
+/** Empties every table (keeping the schema) so each test starts from a clean database. */
+export async function resetTestDatabase() {
+  const db = testDatabase();
+  const tables = await db.$queryRaw<Array<{ tablename: string }>>`
+    SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`;
+  if (tables.length === 0) return;
+  const list = tables.map(({ tablename }) => `"public"."${tablename}"`).join(", ");
+  await db.$executeRawUnsafe(`TRUNCATE ${list} RESTART IDENTITY CASCADE`);
+}
+
+export async function closeTestDatabase() {
+  await sharedDb?.$disconnect();
+  sharedDb = undefined;
+}
+
+/** Captures every pino line the app writes, parsed as JSON. */
+export class LogCapture {
+  readonly lines: Array<Record<string, unknown>> = [];
+  readonly stream = new Writable({
+    write: (chunk: Buffer, _encoding, done) => {
+      for (const line of chunk.toString().split("\n")) {
+        if (line.trim()) this.lines.push(JSON.parse(line) as Record<string, unknown>);
+      }
+      done();
+    },
+  });
+  get raw() {
+    return this.lines.map((line) => JSON.stringify(line)).join("\n");
+  }
+}
+
+export interface TestAppOptions {
+  /** Extra or overriding environment variables for the app's config. */
+  env?: Record<string, string>;
+  /** Replace any adapter, e.g. a database that cannot be reached. */
+  deps?: Partial<Dependencies>;
+}
+
+/**
+ * Builds the real app through the composition root, with the outside world replaced by
+ * test adapters: a recording email outbox, a controllable clock and captured logs.
+ */
+export function createTestApp(options: TestAppOptions = {}) {
+  const config = loadConfig({
+    NODE_ENV: "test",
+    API_PORT: "0",
+    DATABASE_URL: process.env.DATABASE_URL,
+    CORS_ORIGINS: "http://localhost:5173",
+    LOG_LEVEL: "info",
+    ...options.env,
+  });
+  const logs = new LogCapture();
+  const outbox = new RecordingEmailOutbox();
+  const clock = new ControllableClock(new Date("2026-01-01T09:00:00.000Z"));
+  const deps = buildContainer(config, {
+    db: testDatabase(),
+    email: outbox,
+    clock,
+    logger: createLogger(config, logs.stream),
+    ...options.deps,
+  });
+  const app = createApp(deps);
+  return { app, http: request(app), deps, outbox, clock, logs };
+}
