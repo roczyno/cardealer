@@ -5,6 +5,7 @@ import { useProfile } from "@/api/account";
 import { describeError, useLogout } from "@/api/auth";
 import { AccountSection, StatusBadge } from "@/components/account/account-section";
 import { ChangePasswordForm } from "@/components/account/change-password-form";
+import { DeleteAccountForm } from "@/components/account/delete-account-form";
 import { ProfileForm } from "@/components/account/profile-form";
 import { SetPasswordForm } from "@/components/account/set-password-form";
 import { VerificationBanner } from "@/components/account/verification-banner";
@@ -146,6 +147,12 @@ export function AccountPage() {
       >
         <Sessions />
       </AccountSection>
+
+      {profile.isSuccess && (
+        <AccountSection id="delete-account" title="Delete account" description="Leave CarDealer for good.">
+          <DeleteAccountForm profile={profile.data} />
+        </AccountSection>
+      )}
     </div>
   );
 }
