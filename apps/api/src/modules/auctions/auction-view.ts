@@ -1,4 +1,4 @@
-import type { Auction, PublicUser } from "@cardealer/contracts";
+import type { Auction, AuctionSummary, PublicUser } from "@cardealer/contracts";
 import type { Config } from "../../config.ts";
 import type { Auction as AuctionRow, User } from "../../generated/prisma/client.ts";
 import { auctionStatusAt, timeLeftAt } from "./auction-status.ts";
@@ -77,5 +77,26 @@ export function toAuctionView(row: AuctionWithSeller, now: Date, config: Auction
     timeLeft: timeLeftAt(row, now),
     serverTime: now.toISOString(),
     createdAt: row.createdAt.toISOString(),
+  };
+}
+
+/** An Auction as a result card (browse, home page, Similar Auctions): the fields of `toAuctionView` a card shows. */
+export function toAuctionSummary(row: AuctionWithSeller, now: Date, config: AuctionViewConfig): AuctionSummary {
+  const view = toAuctionView(row, now, config);
+  const { make, model, year, mileageKm, transmission, fuelType, bodyType } = view.vehicle;
+  return {
+    id: view.id,
+    title: view.title,
+    status: view.status,
+    vehicle: { make, model, year, mileageKm, transmission, fuelType, bodyType },
+    location: view.location,
+    startingBid: view.startingBid,
+    buyNowPrice: view.buyNowPrice,
+    currentBid: view.currentBid,
+    bidCount: view.bidCount,
+    startsAt: view.startsAt,
+    endsAt: view.endsAt,
+    timeLeft: view.timeLeft,
+    createdAt: view.createdAt,
   };
 }

@@ -326,13 +326,37 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Browse and search Auctions
+         * @description Public. Filters (`AuctionFilters`), full-text search over make, model, title and description, sorting and pagination. List filters accept repeated parameters (`bodyType=SUV&bodyType=PICKUP`) or commas (`bodyType=SUV,PICKUP`); empty parameters are ignored.
+         */
+        get: operations["browseAuctions"];
         put?: never;
         /**
          * Create an Auction for one Vehicle
          * @description Only Verified Users can sell. With no `startsAt` the Auction is Active at once; a future `startsAt` makes it Scheduled. Timing problems (start in the past, end not after start, duration outside the limits, year in the future) are VALIDATION_FAILED with details naming the field. The Seller's Plan limits how many of their Auctions can be Scheduled or Active at once (Free 1, Standard 5, Premium unlimited): PLAN_LIMIT_REACHED.
          */
         post: operations["createAuction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auctions/{id}/similar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Similar Auctions
+         * @description Public. Up to 6 Scheduled or Active Auctions of the same make and model, year within 2, and price within 30% of this one's (Current Bid, or Starting Bid), closest price first.
+         */
+        get: operations["similarAuctions"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -623,6 +647,97 @@ export interface components {
             /** @description 10–128 characters, no composition rules */
             password: string;
         };
+        AuctionPage: {
+            items: components["schemas"]["AuctionSummary"][];
+            page: number;
+            pageSize: number;
+            /** @description Matching Auctions across every page */
+            total: number;
+            totalPages: number;
+            /**
+             * Format: date-time
+             * @description The server's clock when this was read, to correct countdowns
+             */
+            serverTime: string;
+        };
+        AuctionSummary: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /**
+             * @description Computed at read time from the clock: Active from `startsAt`, Closed from `endsAt` or once closed early
+             * @enum {string}
+             */
+            status: "SCHEDULED" | "ACTIVE" | "CLOSED";
+            location: components["schemas"]["Location"];
+            /**
+             * @description Amount in pesewas (GHS 1 = 100 pesewas)
+             * @example 5000000
+             */
+            startingBid: number;
+            /**
+             * @description Amount in pesewas (GHS 1 = 100 pesewas)
+             * @example 5000000
+             */
+            buyNowPrice: number | null;
+            /**
+             * @description The highest Bid so far; null before the first Bid
+             * @example 5000000
+             */
+            currentBid: number | null;
+            bidCount: number;
+            /** Format: date-time */
+            startsAt: string;
+            /**
+             * Format: date-time
+             * @description Can move later through Extensions
+             */
+            endsAt: string;
+            /**
+             * @description Milliseconds until `endsAt` at `serverTime`; 0 once Closed
+             * @example 86400000
+             */
+            timeLeft: number;
+            /** Format: date-time */
+            createdAt: string;
+            vehicle: {
+                make: string;
+                model: string;
+                year: number;
+                mileageKm: number;
+                transmission: components["schemas"]["Transmission"];
+                fuelType: components["schemas"]["FuelType"];
+                bodyType: components["schemas"]["BodyType"];
+            };
+        };
+        Location: {
+            region: components["schemas"]["GhanaRegion"];
+            /** @example Accra */
+            city: string;
+        };
+        /**
+         * @description One of Ghana's 16 regions
+         * @enum {string}
+         */
+        GhanaRegion: "AHAFO" | "ASHANTI" | "BONO" | "BONO_EAST" | "CENTRAL" | "EASTERN" | "GREATER_ACCRA" | "NORTHERN" | "NORTH_EAST" | "OTI" | "SAVANNAH" | "UPPER_EAST" | "UPPER_WEST" | "VOLTA" | "WESTERN" | "WESTERN_NORTH";
+        /** @enum {string} */
+        Transmission: "AUTOMATIC" | "MANUAL" | "CVT";
+        /** @enum {string} */
+        FuelType: "PETROL" | "DIESEL" | "HYBRID" | "ELECTRIC" | "LPG";
+        /** @enum {string} */
+        BodyType: "SEDAN" | "HATCHBACK" | "SUV" | "PICKUP" | "VAN" | "MINIBUS" | "COUPE" | "CONVERTIBLE" | "WAGON" | "TRUCK";
+        /** @enum {string} */
+        AuctionStatus: "SCHEDULED" | "ACTIVE" | "CLOSED";
+        /**
+         * @default ENDING_SOONEST
+         * @enum {string}
+         */
+        AuctionSort: "ENDING_SOONEST" | "NEWEST" | "PRICE_ASC" | "PRICE_DESC";
+        SimilarAuctions: {
+            items: components["schemas"]["AuctionSummary"][];
+            /** Format: date-time */
+            serverTime: string;
+        };
         Auction: {
             /** Format: uuid */
             id: string;
@@ -705,23 +820,7 @@ export interface components {
             vin: string | null;
         };
         /** @enum {string} */
-        Transmission: "AUTOMATIC" | "MANUAL" | "CVT";
-        /** @enum {string} */
-        FuelType: "PETROL" | "DIESEL" | "HYBRID" | "ELECTRIC" | "LPG";
-        /** @enum {string} */
-        BodyType: "SEDAN" | "HATCHBACK" | "SUV" | "PICKUP" | "VAN" | "MINIBUS" | "COUPE" | "CONVERTIBLE" | "WAGON" | "TRUCK";
-        /** @enum {string} */
         ConditionIssue: "ACCIDENT_DAMAGE" | "FLOOD_DAMAGE" | "ENGINE_PROBLEMS" | "TRANSMISSION_PROBLEMS" | "ELECTRICAL_PROBLEMS" | "SUSPENSION_PROBLEMS" | "BRAKE_PROBLEMS" | "AIR_CONDITIONING_FAULTY" | "WARNING_LIGHTS_ON" | "RUST" | "PAINT_DAMAGE" | "INTERIOR_DAMAGE" | "TYRES_WORN";
-        Location: {
-            region: components["schemas"]["GhanaRegion"];
-            /** @example Accra */
-            city: string;
-        };
-        /**
-         * @description One of Ghana's 16 regions
-         * @enum {string}
-         */
-        GhanaRegion: "AHAFO" | "ASHANTI" | "BONO" | "BONO_EAST" | "CENTRAL" | "EASTERN" | "GREATER_ACCRA" | "NORTHERN" | "NORTH_EAST" | "OTI" | "SAVANNAH" | "UPPER_EAST" | "UPPER_WEST" | "VOLTA" | "WESTERN" | "WESTERN_NORTH";
         PublicUser: {
             /** Format: uuid */
             id: string;
@@ -1633,6 +1732,64 @@ export interface operations {
             };
         };
     };
+    browseAuctions: {
+        parameters: {
+            query?: {
+                /** @description Words to search for in the make, model, title and description (Postgres full-text search) */
+                q?: string;
+                /** @description Exact make, ignoring case */
+                make?: string;
+                /** @description Exact model, ignoring case */
+                model?: string;
+                /** @description Model year from (inclusive) */
+                yearMin?: number;
+                /** @description Model year up to (inclusive) */
+                yearMax?: number;
+                /** @description Price from, in pesewas (inclusive) */
+                priceMin?: number;
+                /** @description Price up to, in pesewas (inclusive) */
+                priceMax?: number;
+                /** @description Mileage from, in km (inclusive) */
+                mileageMin?: number;
+                /** @description Mileage up to, in km (inclusive) */
+                mileageMax?: number;
+                transmission?: components["schemas"]["Transmission"][];
+                fuelType?: components["schemas"]["FuelType"][];
+                bodyType?: components["schemas"]["BodyType"][];
+                region?: components["schemas"]["GhanaRegion"][];
+                /** @description Status at the time of the request. Omit for every status. */
+                status?: components["schemas"]["AuctionStatus"][];
+                sort?: components["schemas"]["AuctionSort"];
+                /** @description 1-based page number */
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of matching Auctions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuctionPage"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     createAuction: {
         parameters: {
             query?: never;
@@ -1682,6 +1839,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"] | components["schemas"]["PlanLimitReachedError"];
+                };
+            };
+        };
+    };
+    similarAuctions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Auction id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Similar Auctions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimilarAuctions"];
+                };
+            };
+            /** @description AUCTION_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
