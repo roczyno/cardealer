@@ -188,6 +188,12 @@ export const AuctionSchema = z
     buyNowPrice: PesewasSchema.nullable(),
     currentBid: PesewasSchema.nullable().meta({ description: "The highest Bid so far; null before the first Bid" }),
     bidCount: z.number().int().min(0),
+    minimumBid: PesewasSchema.meta({
+      description: "The lowest amount the next Bid may be: the Starting Bid, or the Current Bid plus the Minimum Increment",
+    }),
+    buyNowAvailable: z.boolean().meta({
+      description: "Whether Buy Now can be used now: Active, with a Buy Now Price above the Current Bid",
+    }),
     seller: PublicUserSchema,
     startsAt: z.iso.datetime(),
     endsAt: z.iso.datetime().meta({ description: "Can move later through Extensions" }),

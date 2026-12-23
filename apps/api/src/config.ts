@@ -51,6 +51,12 @@ const SettingsSchema = z.object({
   AUCTION_MIN_DURATION_MINUTES: z.coerce.number().int().min(1).default(60),
   /** Longest Auction allowed, from its start to its end. */
   AUCTION_MAX_DURATION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+  /** How much every Bid after the first must exceed the Current Bid, in pesewas (default GHS 100). */
+  MINIMUM_INCREMENT_PESEWAS: z.coerce.number().int().min(1).max(100_000_000).default(10_000),
+  /** A Bid accepted this close to the end time triggers an Extension. */
+  AUCTION_EXTENSION_WINDOW_MINUTES: z.coerce.number().int().min(0).max(60).default(2),
+  /** How far an Extension pushes the end time back. */
+  AUCTION_EXTENSION_MINUTES: z.coerce.number().int().min(1).max(60).default(2),
 });
 
 const ConfigSchema = SettingsSchema

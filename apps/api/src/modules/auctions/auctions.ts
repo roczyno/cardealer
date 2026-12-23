@@ -102,11 +102,11 @@ export function auctionService(deps: Dependencies) {
         },
         include: auctionViewInclude,
       });
-      return toAuctionView(row, now);
+      return toAuctionView(row, now, config);
     },
 
     async get(id: string) {
-      return toAuctionView(await load(id), clock.now());
+      return toAuctionView(await load(id), clock.now(), config);
     },
 
     /**
@@ -121,7 +121,7 @@ export function auctionService(deps: Dependencies) {
       });
       const row = await load(id);
       if (count === 0) throw whyRefused(row, userId);
-      return toAuctionView(row, now);
+      return toAuctionView(row, now, config);
     },
 
     /** The Seller deletes their Auction: only while it has no Bids and no Winner. */

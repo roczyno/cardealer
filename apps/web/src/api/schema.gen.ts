@@ -263,6 +263,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auctions/{id}/bids": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bid history
+         * @description Public. Amount, Bidder display name and time, newest first.
+         */
+        get: operations["listBids"];
+        put?: never;
+        /**
+         * Place a Bid
+         * @description Only Verified Users, never the Seller, and not while already holding the Current Bid. The Auction must be Active and before its end time (whether or not it has been closed yet). A Bid in the final minutes pushes the end time back (Extension). Bids are binding.
+         */
+        post: operations["placeBid"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auctions/{id}/buy-now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Buy Now
+         * @description Buys the Vehicle at exactly the Buy Now Price: closes the Auction at once and makes the caller its Winner. Only while the Auction is Active and its Current Bid is below the Buy Now Price. Recorded as a Bid.
+         */
+        post: operations["buyNow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -413,6 +457,13 @@ export interface components {
              */
             currentBid: number | null;
             bidCount: number;
+            /**
+             * @description The lowest amount the next Bid may be: the Starting Bid, or the Current Bid plus the Minimum Increment
+             * @example 5000000
+             */
+            minimumBid: number;
+            /** @description Whether Buy Now can be used now: Active, with a Buy Now Price above the Current Bid */
+            buyNowAvailable: boolean;
             seller: components["schemas"]["PublicUser"];
             /** Format: date-time */
             startsAt: string;
@@ -545,6 +596,103 @@ export interface components {
             conditionNotes?: string | null;
             description: string;
             vin?: string | "" | null;
+        };
+        PlaceBidResponse: {
+            bid: components["schemas"]["Bid"];
+            /** @description The Auction after the Bid, with any Extension applied to `endsAt` */
+            auction: {
+                /** Format: uuid */
+                id: string;
+                title: string;
+                /**
+                 * @description Computed at read time from the clock: Active from `startsAt`, Closed from `endsAt` or once closed early
+                 * @enum {string}
+                 */
+                status: "SCHEDULED" | "ACTIVE" | "CLOSED";
+                vehicle: components["schemas"]["Vehicle"];
+                location: components["schemas"]["Location"];
+                /**
+                 * @description Amount in pesewas (GHS 1 = 100 pesewas)
+                 * @example 5000000
+                 */
+                startingBid: number;
+                /**
+                 * @description Amount in pesewas (GHS 1 = 100 pesewas)
+                 * @example 5000000
+                 */
+                buyNowPrice: number | null;
+                /**
+                 * @description The highest Bid so far; null before the first Bid
+                 * @example 5000000
+                 */
+                currentBid: number | null;
+                bidCount: number;
+                /**
+                 * @description The lowest amount the next Bid may be: the Starting Bid, or the Current Bid plus the Minimum Increment
+                 * @example 5000000
+                 */
+                minimumBid: number;
+                /** @description Whether Buy Now can be used now: Active, with a Buy Now Price above the Current Bid */
+                buyNowAvailable: boolean;
+                seller: components["schemas"]["PublicUser"];
+                /** Format: date-time */
+                startsAt: string;
+                /**
+                 * Format: date-time
+                 * @description Can move later through Extensions
+                 */
+                endsAt: string;
+                /**
+                 * Format: date-time
+                 * @description When the Auction was finalised as Closed
+                 */
+                closedAt: string | null;
+                closeReason: components["schemas"]["AuctionCloseReason"];
+                /**
+                 * @description Set once the Auction is finalised as Closed
+                 * @enum {string|null}
+                 */
+                outcome: "WINNER" | "UNSOLD" | null;
+                /**
+                 * @description Milliseconds until `endsAt` at `serverTime`; 0 once Closed
+                 * @example 86400000
+                 */
+                timeLeft: number;
+                /**
+                 * Format: date-time
+                 * @description The server's clock when this was read, to correct countdowns
+                 */
+                serverTime: string;
+                /** Format: date-time */
+                createdAt: string;
+            };
+            /** @description Whether this Bid, in the final minutes, pushed the end time back */
+            extended: boolean;
+        };
+        Bid: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description Amount in pesewas (GHS 1 = 100 pesewas)
+             * @example 5000000
+             */
+            amount: number;
+            bidder: components["schemas"]["PublicUser"];
+            /** @description True for the Bid recorded when the Bidder used Buy Now */
+            buyNow: boolean;
+            /** Format: date-time */
+            placedAt: string;
+        };
+        PlaceBidRequest: {
+            /**
+             * @description The Bid in pesewas. The first Bid must be at least the Starting Bid; every later Bid at least the Current Bid plus the Minimum Increment (the Auction's `minimumBid`).
+             * @example 5000000
+             */
+            amount: number;
+        };
+        BidHistory: {
+            /** @description Newest first */
+            items: components["schemas"]["Bid"][];
         };
     };
     responses: never;
@@ -1141,6 +1289,208 @@ export interface operations {
             };
             /** @description AUCTION_HAS_BIDS or AUCTION_CLOSED */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listBids: {
+        parameters: {
+            query?: {
+                /** @description How many of the newest Bids to return */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Auction id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The newest Bids */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BidHistory"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description AUCTION_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    placeBid: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Auction id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PlaceBidRequest"];
+            };
+        };
+        responses: {
+            /** @description Bid accepted */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceBidResponse"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description EMAIL_NOT_VERIFIED or SELLER_CANNOT_BID */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description AUCTION_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ALREADY_HIGHEST_BIDDER, AUCTION_NOT_STARTED, AUCTION_CLOSED or BID_NOT_ACCEPTED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description BID_BELOW_STARTING_BID or BID_BELOW_MINIMUM_INCREMENT */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED: too many Bids; see Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    buyNow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Auction id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bought: the Auction is Closed with the caller as Winner */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceBidResponse"];
+                };
+            };
+            /** @description UNAUTHENTICATED: missing, invalid or expired access token, or the session ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description EMAIL_NOT_VERIFIED or SELLER_CANNOT_BID */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description AUCTION_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description BUY_NOW_UNAVAILABLE, AUCTION_NOT_STARTED, AUCTION_CLOSED or BID_NOT_ACCEPTED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED: too many Bids; see Retry-After */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
