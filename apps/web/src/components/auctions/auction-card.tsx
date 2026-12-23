@@ -1,5 +1,5 @@
 import { GHANA_REGIONS, type AuctionSummary } from "@cardealer/contracts";
-import { CarFront, Clock, MapPin } from "lucide-react";
+import { CarFront, Clock, MapPin, Star } from "lucide-react";
 import { Link } from "react-router";
 import { formatMileage, formatPesewas, formatTimeLeft } from "@/lib/format";
 import { useNow } from "@/lib/use-now";
@@ -18,14 +18,30 @@ function Countdown({ auction, clockOffset }: { auction: AuctionSummary; clockOff
   return <span className={cn(left > 0 && left < 60 * 60 * 1000 && "font-semibold text-destructive")}>{formatTimeLeft(left)} left</span>;
 }
 
+/** Marks a Featured Auction (Active, by a Premium Seller). */
+export function FeaturedBadge({ className }: { className?: string }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full bg-accent px-2.5 py-1 text-xs font-semibold text-accent-foreground shadow-xs",
+        className,
+      )}
+    >
+      <Star className="size-3.5 fill-current" aria-hidden />
+      Featured
+    </span>
+  );
+}
+
 /** An Auction as a result card: Vehicle, price, Location and time left. Links to the Auction page. */
 export function AuctionCard({ auction, clockOffset }: { auction: AuctionSummary; clockOffset: number }) {
   const { vehicle } = auction;
   const hasBids = auction.currentBid !== null;
   return (
     <article className="group relative flex h-full flex-col overflow-hidden rounded-xl border bg-card transition-shadow hover:shadow-md">
-      <div className="flex aspect-[4/3] items-center justify-center bg-secondary text-muted-foreground" aria-hidden>
-        <CarFront className="size-12" />
+      <div className="relative flex aspect-[4/3] items-center justify-center bg-secondary text-muted-foreground">
+        <CarFront className="size-12" aria-hidden />
+        {auction.featured && <FeaturedBadge className="absolute top-3 left-3" />}
       </div>
       <div className="flex flex-1 flex-col gap-3 p-4">
         <div>

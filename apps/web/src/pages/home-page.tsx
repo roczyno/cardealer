@@ -2,6 +2,7 @@ import { Gavel, ShieldCheck, Timer } from "lucide-react";
 import { Link } from "react-router";
 import { ApiStatus } from "@/components/api-status";
 import { AuctionRail } from "@/components/auctions/auction-rail";
+import { FeaturedCarousel } from "@/components/auctions/featured-carousel";
 import { Button } from "@/components/ui/button";
 
 const highlights = [
@@ -33,6 +34,7 @@ export function HomePage() {
         </div>
       </section>
 
+      <FeaturedCarousel />
       <AuctionRail
         id="ending-soon"
         title="Ending soon"
