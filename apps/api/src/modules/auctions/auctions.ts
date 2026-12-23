@@ -80,6 +80,7 @@ export function auctionService(deps: Dependencies) {
       }
 
       const { vehicle, location } = input;
+      const status = startsAt > now ? "SCHEDULED" : "ACTIVE";
       const row = await db.$transaction(async (tx) => {
         await assertCanAddAuction(tx, sellerId, now);
         const auction = await tx.auction.create({
@@ -103,7 +104,7 @@ export function auctionService(deps: Dependencies) {
             city: location.city,
             startingBid: input.startingBid,
             buyNowPrice: input.buyNowPrice,
-            status: startsAt > now ? "SCHEDULED" : "ACTIVE",
+            status,
             startsAt,
             endsAt,
             createdAt: now,
@@ -113,6 +114,7 @@ export function auctionService(deps: Dependencies) {
         await photos.attach(tx, auction.id, sellerId, input.photoIds, now);
         return tx.auction.findUniqueOrThrow({ where: { id: auction.id }, include: auctionViewInclude });
       });
+      await afterCommit(deps, { created: { id: row.id, status, startsAt, endsAt } });
       return toAuctionView(row, now, deps);
     },
 

@@ -41,8 +41,8 @@ export async function removeOrphanedPhotos(
 }
 
 /**
- * The scheduled job (ADR-0005). pg-boss arrives with #22: schedule `run` on `cron` (hourly) under `name`.
- * Until then it runs only through the test-only route POST /api/v1/__test__/jobs/remove-orphaned-photos.
+ * The scheduled job (ADR-0005), defined on the job queue in `src/jobs.ts` (hourly, at minute 17).
+ * Tests can also run it through the test-only route POST /api/v1/__test__/jobs/remove-orphaned-photos.
  */
 export const removeOrphanedPhotosJob = {
   name: "photos.remove-orphaned",
