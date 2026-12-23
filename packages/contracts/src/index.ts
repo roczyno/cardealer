@@ -20,3 +20,4 @@ export * from "./reputation.ts";
 export * from "./ratings.ts";
 export * from "./ask-about-car.ts";
 export * from "./my-lists.ts";
+export * from "./price-guidance.ts";
