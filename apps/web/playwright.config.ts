@@ -1,0 +1,58 @@
+import { existsSync } from "node:fs";
+import { defineConfig, devices } from "@playwright/test";
+
+// Ports and databases come from the repo-root .env (variables already set in the environment win).
+const rootEnv = new URL("../../.env", import.meta.url);
+if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
+
+// Playwright runs its own API and web servers, on ports next to the dev servers, so a running
+// `pnpm dev` is never reused or disturbed.
+const apiPort = Number(process.env.E2E_API_PORT ?? Number(process.env.API_PORT ?? 41000) + 2);
+const webPort = Number(process.env.E2E_WEB_PORT ?? Number(process.env.WEB_PORT ?? 41001) + 2);
+const webOrigin = `http://localhost:${webPort}`;
+
+function e2eDatabaseUrl(): string {
+  if (process.env.E2E_DATABASE_URL) return process.env.E2E_DATABASE_URL;
+  const base = process.env.DATABASE_URL;
+  if (!base) throw new Error("Set DATABASE_URL (or E2E_DATABASE_URL). Copy .env.example to .env at the repo root.");
+  const url = new URL(base);
+  url.pathname = `${url.pathname}_e2e`;
+  return url.toString();
+}
+
+export default defineConfig({
+  testDir: "./e2e",
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 1 : 0,
+  reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
+  use: {
+    baseURL: webOrigin,
+    trace: "retain-on-failure",
+  },
+  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  webServer: [
+    {
+      name: "api",
+      command: "pnpm --filter @cardealer/api db:prepare && pnpm --filter @cardealer/api start",
+      url: `http://localhost:${apiPort}/api/v1/health/ready`,
+      reuseExistingServer: false,
+      timeout: 60_000,
+      env: {
+        NODE_ENV: "test",
+        API_PORT: String(apiPort),
+        DATABASE_URL: e2eDatabaseUrl(),
+        CORS_ORIGINS: webOrigin,
+        LOG_LEVEL: "warn",
+      },
+    },
+    {
+      name: "web",
+      command: "pnpm --filter @cardealer/web dev",
+      url: webOrigin,
+      reuseExistingServer: false,
+      timeout: 60_000,
+      env: { API_PORT: String(apiPort), WEB_PORT: String(webPort) },
+    },
+  ],
+});
