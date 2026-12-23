@@ -60,6 +60,10 @@ All settings come from the environment, loaded from the untracked repo-root `.en
 | `DATABASE_URL` | API and Prisma CLI. |
 | `TEST_DATABASE_URL` | API tests. Migrated once per run as a template; each test worker gets its own copy (`<name>_w<n>`). |
 | `CORS_ORIGINS` | Comma-separated browser origins allowed to call the API. |
+| `WEB_APP_URL` | Web app origin for links in emails. Defaults to the first `CORS_ORIGINS` entry; required in production. |
+| `TRUST_PROXY` | Number of reverse proxies whose `X-Forwarded-For` is trusted, so rate limits see the real client IP (default 0). |
+| `RESEND_API_KEY`, `EMAIL_FROM` | Send email through Resend. Without a key, email is written to the log (tests record it instead). Required in production. |
+| `PASSWORD_HASH_ROUNDS` | bcrypt cost factor (default 12; tests use 4). |
 | `LOG_LEVEL`, `NODE_ENV` | Logging; `NODE_ENV=test` also enables test-only routes and the recording email outbox. |
 | `E2E_API_PORT`, `E2E_WEB_PORT`, `E2E_DATABASE_URL` | Optional overrides for Playwright's servers. |
 | `VITE_API_URL` | Web build only: absolute API origin when the web app is not served behind the `/api` proxy. |

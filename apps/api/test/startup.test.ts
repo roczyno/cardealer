@@ -57,6 +57,21 @@ describe("startup", () => {
     expect(api.output()).toMatch(/DATABASE_URL.*is required/);
   });
 
+  it("refuses to start in production without email and web app settings", async () => {
+    const api = startApi({
+      NODE_ENV: "production",
+      API_PORT: "0",
+      DATABASE_URL: "postgresql://cardealer:cardealer@localhost:5432/cardealer",
+      CORS_ORIGINS: "https://cardealer.example",
+    });
+
+    expect(await api.exited).toBe(1);
+    const output = api.output();
+    for (const variable of ["WEB_APP_URL", "RESEND_API_KEY", "EMAIL_FROM"]) {
+      expect(output).toMatch(new RegExp(`${variable}.*is required in production`));
+    }
+  });
+
   it("starts and serves requests with valid configuration", async () => {
     const api = startApi({
       NODE_ENV: "test",

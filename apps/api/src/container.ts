@@ -1,6 +1,7 @@
 import { SystemClock } from "./adapters/clock/system-clock.ts";
 import { ConsoleEmailSender } from "./adapters/email/console-email-sender.ts";
 import { RecordingEmailOutbox } from "./adapters/email/recording-email-outbox.ts";
+import { ResendEmailSender } from "./adapters/email/resend-email-sender.ts";
 import type { Config } from "./config.ts";
 import { createDatabaseClient, type Database } from "./db/client.ts";
 import { createLogger, type Logger } from "./logger.ts";
@@ -26,8 +27,14 @@ export function buildContainer(config: Config, overrides: Partial<Omit<Dependenc
     config,
     logger,
     db: overrides.db ?? createDatabaseClient(config.DATABASE_URL),
-    // Test-mode servers (e.g. for Playwright) record email so tests can read it back.
-    email: overrides.email ?? (config.NODE_ENV === "test" ? new RecordingEmailOutbox() : new ConsoleEmailSender(logger)),
+    email: overrides.email ?? emailSender(config, logger),
     clock: overrides.clock ?? new SystemClock(),
   };
+}
+
+/** Test-mode servers (e.g. for Playwright) record email so tests can read it back; Resend when configured; else the log. */
+function emailSender(config: Config, logger: Logger): EmailSender {
+  if (config.NODE_ENV === "test") return new RecordingEmailOutbox();
+  if (config.RESEND_API_KEY) return new ResendEmailSender({ apiKey: config.RESEND_API_KEY, from: config.EMAIL_FROM });
+  return new ConsoleEmailSender(logger);
 }
