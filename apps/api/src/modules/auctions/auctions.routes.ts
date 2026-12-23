@@ -1,9 +1,19 @@
-import { AuctionErrorCode, AuctionIdParamsSchema, CreateAuctionRequestSchema, type Auction } from "@cardealer/contracts";
+import {
+  AuctionErrorCode,
+  AuctionIdParamsSchema,
+  BrowseAuctionsQuerySchema,
+  CreateAuctionRequestSchema,
+  type Auction,
+  type AuctionPage,
+  type SimilarAuctions,
+} from "@cardealer/contracts";
 import { Router, type Request } from "express";
 import type { Dependencies } from "../../container.ts";
 import { AppError } from "../../http/errors.ts";
+import { queryInput } from "../../http/query.ts";
 import { authGuards, currentUser } from "../auth/authenticate.ts";
 import { auctionService } from "./auctions.ts";
+import { browseService } from "./browse.ts";
 
 /** The Auction id from the path; anything that is not a UUID names no Auction. */
 function auctionId(req: Request): string {
@@ -16,6 +26,11 @@ export function auctionRoutes(deps: Dependencies): Router {
   const router = Router();
   const auth = authGuards(deps);
   const auctions = auctionService(deps);
+  const browse = browseService(deps);
+
+  router.get("/auctions", async (req, res) => {
+    res.json((await browse.browse(queryInput(req.query, BrowseAuctionsQuerySchema))) satisfies AuctionPage);
+  });
 
   router.post("/auctions", auth.requireVerified, async (req, res) => {
     const input = CreateAuctionRequestSchema.parse(req.body);
@@ -25,6 +40,12 @@ export function auctionRoutes(deps: Dependencies): Router {
 
   router.get("/auctions/:id", async (req, res) => {
     res.json((await auctions.get(auctionId(req))) satisfies Auction);
+  });
+
+  router.get("/auctions/:id/similar", async (req, res) => {
+    const similar = await browse.similar(auctionId(req));
+    if (!similar) throw new AppError(404, AuctionErrorCode.NotFound, "There is no such Auction.");
+    res.json(similar satisfies SimilarAuctions);
   });
 
   router.post("/auctions/:id/close", auth.requireAuth, async (req, res) => {
