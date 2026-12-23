@@ -1,10 +1,12 @@
 import {
   GoogleSignInRequestSchema,
+  ForgotPasswordRequestSchema,
   LoginRequestSchema,
   REFRESH_COOKIE_NAME,
   REFRESH_PATH,
   RegisterRequestSchema,
   ResendVerificationRequestSchema,
+  ResetPasswordRequestSchema,
   VerifyEmailRequestSchema,
   type AcceptedResponse,
   type AvailableSignInMethods,
@@ -16,6 +18,7 @@ import { AppError } from "../../http/errors.ts";
 import { createRateLimiter, type RateLimitRule } from "../../http/rate-limit.ts";
 import { authGuards, currentUser } from "./authenticate.ts";
 import { googleSignInService } from "./google-sign-in.ts";
+import { passwordService } from "./passwords.ts";
 import { registrationService } from "./registration.ts";
 import { sessionExpired, sessionService, type IssuedSession } from "./sessions.ts";
 
@@ -38,6 +41,10 @@ export const authRateLimits = {
   refreshPerIp: { name: "refresh:ip", limit: 600, windowMs: HOUR },
   /** Google checks the account itself; this only stops floods of forged tokens. */
   googlePerIp: { name: "google:ip", limit: 100, windowMs: HOUR },
+  forgotPasswordPerIp: { name: "forgot-password:ip", limit: 20, windowMs: HOUR },
+  forgotPasswordPerEmail: { name: "forgot-password:email", limit: 5, windowMs: HOUR },
+  /** Reset tokens can't be guessed; this only stops floods. */
+  resetPasswordPerIp: { name: "reset-password:ip", limit: 30, windowMs: HOUR },
 } satisfies Record<string, RateLimitRule>;
 
 // Identical for every outcome, so the response never reveals whether an email is registered.
@@ -46,6 +53,9 @@ const REGISTER_ACCEPTED: AcceptedResponse = {
 };
 const RESEND_ACCEPTED: AcceptedResponse = {
   message: "If that address has an account waiting for verification, we've sent it a new link.",
+};
+const FORGOT_PASSWORD_ACCEPTED: AcceptedResponse = {
+  message: "If that address has an account, we've sent it a link to reset the password. The link expires in 30 minutes.",
 };
 
 const clientIp = (req: Request) => req.ip ?? "unknown";
@@ -64,6 +74,7 @@ export function authRoutes(deps: Dependencies): Router {
   const limiter = createRateLimiter(deps);
   const registration = registrationService(deps);
   const sessions = sessionService(deps);
+  const passwords = passwordService(deps);
   const auth = authGuards(deps);
   const googleSignIn = googleSignInService(deps);
 
@@ -103,6 +114,21 @@ export function authRoutes(deps: Dependencies): Router {
     await limiter.hit(authRateLimits.resendPerEmail, email);
     await registration.resendVerification(email);
     res.status(202).json(RESEND_ACCEPTED);
+  });
+
+  router.post("/auth/forgot-password", async (req, res) => {
+    await limiter.hit(authRateLimits.forgotPasswordPerIp, clientIp(req));
+    const { email } = ForgotPasswordRequestSchema.parse(req.body);
+    await limiter.hit(authRateLimits.forgotPasswordPerEmail, email);
+    await passwords.requestReset(email);
+    res.status(202).json(FORGOT_PASSWORD_ACCEPTED);
+  });
+
+  router.post("/auth/reset-password", async (req, res) => {
+    await limiter.hit(authRateLimits.resetPasswordPerIp, clientIp(req));
+    const { token, password } = ResetPasswordRequestSchema.parse(req.body);
+    const { userId } = await passwords.resetPassword(token, password);
+    sendSession(res, await sessions.start(userId));
   });
 
   router.post("/auth/login", async (req, res) => {

@@ -22,3 +22,6 @@ CREATE UNIQUE INDEX "external_identities_user_id_provider_key" ON "external_iden
 
 -- AddForeignKey
 ALTER TABLE "external_identities" ADD CONSTRAINT "external_identities_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AlterEnum
+ALTER TYPE "SessionRevocationReason" ADD VALUE 'UNVERIFIED_ACCOUNT_CLAIMED';

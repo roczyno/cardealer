@@ -47,3 +47,62 @@ export function signUpAttemptTemplate({
     ],
   });
 }
+
+export function passwordResetTemplate({ firstName, resetUrl }: { firstName: string; resetUrl: string }): RenderedEmail {
+  return renderEmail({
+    subject: "Reset your CarDealer password",
+    greeting: `Hi ${firstName},`,
+    blocks: [
+      { paragraph: "We received a request to reset the password for your CarDealer account." },
+      { action: "Choose a new password", url: resetUrl },
+      {
+        paragraph:
+          "This link works once and expires in 30 minutes. If you didn't ask to reset your password, you can ignore " +
+          "this email: your password stays the same.",
+      },
+    ],
+  });
+}
+
+/** How a password was changed: with a reset link, or from the account page. */
+/** How the password changed: reset with an emailed link, changed on the account page, or set (added) by a Google-only user. */
+export type PasswordChangeKind = "reset" | "changed" | "set";
+
+const passwordChangeNotices: Record<PasswordChangeKind, { subject: string; paragraph: string }> = {
+  reset: {
+    subject: "Your CarDealer password was changed",
+    paragraph:
+      "The password for your CarDealer account was just reset with a link we emailed you, and every device that was signed in has been signed out.",
+  },
+  changed: {
+    subject: "Your CarDealer password was changed",
+    paragraph: "The password for your CarDealer account was just changed from your account page, and your other devices have been signed out.",
+  },
+  set: {
+    subject: "A password was added to your CarDealer account",
+    paragraph:
+      "A password was just added to your CarDealer account from your account page. You can now log in with your email and that password, as well as with Google.",
+  },
+};
+
+export function passwordChangedTemplate({
+  firstName,
+  how,
+  forgotPasswordUrl,
+}: {
+  firstName: string;
+  how: PasswordChangeKind;
+  forgotPasswordUrl: string;
+}): RenderedEmail {
+  const notice = passwordChangeNotices[how];
+  return renderEmail({
+    subject: notice.subject,
+    greeting: `Hi ${firstName},`,
+    blocks: [
+      { paragraph: notice.paragraph },
+      { paragraph: "If this was you, there's nothing more to do." },
+      { paragraph: "If it wasn't you, reset your password straight away to lock anyone else out:" },
+      { action: "Reset my password", url: forgotPasswordUrl },
+    ],
+  });
+}

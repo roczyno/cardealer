@@ -1,2 +1,0 @@
--- AlterEnum
-ALTER TYPE "SessionRevocationReason" ADD VALUE 'UNVERIFIED_ACCOUNT_CLAIMED';

@@ -4,15 +4,22 @@ export const PASSWORD = "correct horse battery";
 
 export const uniqueEmail = (name: string) => `${name}.${Date.now()}.${Math.floor(Math.random() * 1e6)}@example.com`;
 
-/** The verification link in the last email sent to `address` (read from the test-only outbox endpoint). */
-export async function lastVerificationLink(request: APIRequestContext, address: string): Promise<string> {
+/** The link to `path` (e.g. "/verify-email") in the last email sent to `address`, from the test-only outbox endpoint. */
+async function lastEmailLink(request: APIRequestContext, address: string, path: string): Promise<string> {
   const response = await request.get("/api/v1/__test__/emails/last", { params: { to: address } });
   expect(response.ok()).toBe(true);
   const { text } = (await response.json()) as { text: string };
-  const link = text.match(/https?:\/\/\S+\/verify-email\?token=[\w-]+/)?.[0];
-  if (!link) throw new Error(`No verification link in: ${text}`);
+  const link = text.match(new RegExp(`https?://\\S+${path}\\?token=[\\w-]+`))?.[0];
+  if (!link) throw new Error(`No ${path} link in: ${text}`);
   return link;
 }
+
+/** The verification link in the last email sent to `address`. */
+export const lastVerificationLink = (request: APIRequestContext, address: string) =>
+  lastEmailLink(request, address, "/verify-email");
+
+/** The password reset link in the last email sent to `address`. */
+export const lastResetLink = (request: APIRequestContext, address: string) => lastEmailLink(request, address, "/reset-password");
 
 /** Signs up and verifies a new user through the API (for journeys that start signed out with an account). */
 export async function createVerifiedUser(request: APIRequestContext, name = "ama") {

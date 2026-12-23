@@ -394,6 +394,61 @@
         },
         "additionalProperties": false
       },
+      "ForgotPasswordRequest": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "format": "email",
+            "example": "ama.mensah@example.com"
+          }
+        },
+        "required": [
+          "email"
+        ]
+      },
+      "ResetPasswordRequest": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "description": "The token from the reset link"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 128,
+            "description": "10–128 characters, no composition rules"
+          }
+        },
+        "required": [
+          "token",
+          "password"
+        ]
+      },
+      "ChangePasswordRequest": {
+        "type": "object",
+        "properties": {
+          "currentPassword": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "newPassword": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 128,
+            "description": "10–128 characters, no composition rules"
+          }
+        },
+        "required": [
+          "currentPassword",
+          "newPassword"
+        ]
+      },
       "SetPasswordRequest": {
         "type": "object",
         "properties": {
@@ -406,6 +461,645 @@
         },
         "required": [
           "password"
+        ]
+      },
+      "Auction": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SCHEDULED",
+              "ACTIVE",
+              "CLOSED"
+            ],
+            "description": "Computed at read time from the clock: Active from `startsAt`, Closed from `endsAt` or once closed early"
+          },
+          "vehicle": {
+            "$ref": "#/components/schemas/Vehicle"
+          },
+          "location": {
+            "$ref": "#/components/schemas/Location"
+          },
+          "startingBid": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 1000000000,
+            "description": "Amount in pesewas (GHS 1 = 100 pesewas)",
+            "example": 5000000
+          },
+          "buyNowPrice": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "maximum": 1000000000,
+            "description": "Amount in pesewas (GHS 1 = 100 pesewas)",
+            "example": 5000000
+          },
+          "currentBid": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "maximum": 1000000000,
+            "description": "The highest Bid so far; null before the first Bid",
+            "example": 5000000
+          },
+          "bidCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "seller": {
+            "$ref": "#/components/schemas/PublicUser"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Can move later through Extensions"
+          },
+          "closedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the Auction was finalised as Closed"
+          },
+          "closeReason": {
+            "$ref": "#/components/schemas/AuctionCloseReason"
+          },
+          "outcome": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "WINNER",
+              "UNSOLD",
+              null
+            ],
+            "description": "Set once the Auction is finalised as Closed"
+          },
+          "timeLeft": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Milliseconds until `endsAt` at `serverTime`; 0 once Closed",
+            "example": 86400000
+          },
+          "serverTime": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The server's clock when this was read, to correct countdowns"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "status",
+          "vehicle",
+          "location",
+          "startingBid",
+          "buyNowPrice",
+          "currentBid",
+          "bidCount",
+          "seller",
+          "startsAt",
+          "endsAt",
+          "closedAt",
+          "closeReason",
+          "outcome",
+          "timeLeft",
+          "serverTime",
+          "createdAt"
+        ]
+      },
+      "Vehicle": {
+        "type": "object",
+        "properties": {
+          "make": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "year": {
+            "type": "integer"
+          },
+          "mileageKm": {
+            "type": "integer"
+          },
+          "engineSizeCc": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "colour": {
+            "type": "string"
+          },
+          "transmission": {
+            "$ref": "#/components/schemas/Transmission"
+          },
+          "fuelType": {
+            "$ref": "#/components/schemas/FuelType"
+          },
+          "bodyType": {
+            "$ref": "#/components/schemas/BodyType"
+          },
+          "conditionIssues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConditionIssue"
+            }
+          },
+          "conditionNotes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": "string"
+          },
+          "vin": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "make",
+          "model",
+          "year",
+          "mileageKm",
+          "engineSizeCc",
+          "colour",
+          "transmission",
+          "fuelType",
+          "bodyType",
+          "conditionIssues",
+          "conditionNotes",
+          "description",
+          "vin"
+        ]
+      },
+      "Transmission": {
+        "type": "string",
+        "enum": [
+          "AUTOMATIC",
+          "MANUAL",
+          "CVT"
+        ]
+      },
+      "FuelType": {
+        "type": "string",
+        "enum": [
+          "PETROL",
+          "DIESEL",
+          "HYBRID",
+          "ELECTRIC",
+          "LPG"
+        ]
+      },
+      "BodyType": {
+        "type": "string",
+        "enum": [
+          "SEDAN",
+          "HATCHBACK",
+          "SUV",
+          "PICKUP",
+          "VAN",
+          "MINIBUS",
+          "COUPE",
+          "CONVERTIBLE",
+          "WAGON",
+          "TRUCK"
+        ]
+      },
+      "ConditionIssue": {
+        "type": "string",
+        "enum": [
+          "ACCIDENT_DAMAGE",
+          "FLOOD_DAMAGE",
+          "ENGINE_PROBLEMS",
+          "TRANSMISSION_PROBLEMS",
+          "ELECTRICAL_PROBLEMS",
+          "SUSPENSION_PROBLEMS",
+          "BRAKE_PROBLEMS",
+          "AIR_CONDITIONING_FAULTY",
+          "WARNING_LIGHTS_ON",
+          "RUST",
+          "PAINT_DAMAGE",
+          "INTERIOR_DAMAGE",
+          "TYRES_WORN"
+        ]
+      },
+      "Location": {
+        "type": "object",
+        "properties": {
+          "region": {
+            "$ref": "#/components/schemas/GhanaRegion"
+          },
+          "city": {
+            "type": "string",
+            "minLength": 1,
+            "example": "Accra"
+          }
+        },
+        "required": [
+          "region",
+          "city"
+        ]
+      },
+      "GhanaRegion": {
+        "type": "string",
+        "enum": [
+          "AHAFO",
+          "ASHANTI",
+          "BONO",
+          "BONO_EAST",
+          "CENTRAL",
+          "EASTERN",
+          "GREATER_ACCRA",
+          "NORTHERN",
+          "NORTH_EAST",
+          "OTI",
+          "SAVANNAH",
+          "UPPER_EAST",
+          "UPPER_WEST",
+          "VOLTA",
+          "WESTERN",
+          "WESTERN_NORTH"
+        ],
+        "description": "One of Ghana's 16 regions"
+      },
+      "PublicUser": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string",
+            "description": "First name and last initial",
+            "example": "Ama M."
+          }
+        },
+        "required": [
+          "id",
+          "displayName"
+        ]
+      },
+      "AuctionCloseReason": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "enum": [
+          "ENDED",
+          "BUY_NOW",
+          "SELLER_CLOSED",
+          null
+        ]
+      },
+      "PlanLimitReachedError": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "example": "Route not found"
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "PLAN_LIMIT_REACHED"
+            ]
+          },
+          "details": {
+            "$ref": "#/components/schemas/PlanLimitReachedDetails"
+          }
+        },
+        "required": [
+          "message",
+          "code",
+          "details"
+        ]
+      },
+      "PlanLimitReachedDetails": {
+        "type": "object",
+        "properties": {
+          "plan": {
+            "$ref": "#/components/schemas/Plan"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "inUse": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The Seller's Scheduled and Active Auctions"
+          },
+          "upgradeTo": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Plan"
+            },
+            "description": "Plans with a higher limit, cheapest first"
+          },
+          "upgradePath": {
+            "type": "string",
+            "description": "Web app path where the Seller can upgrade",
+            "example": "/billing"
+          }
+        },
+        "required": [
+          "plan",
+          "limit",
+          "inUse",
+          "upgradeTo",
+          "upgradePath"
+        ]
+      },
+      "Plan": {
+        "type": "string",
+        "enum": [
+          "FREE",
+          "STANDARD",
+          "PREMIUM"
+        ]
+      },
+      "CreateAuctionRequest": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 120,
+            "example": "2018 Toyota Corolla LE, one owner"
+          },
+          "vehicle": {
+            "$ref": "#/components/schemas/VehicleInput"
+          },
+          "location": {
+            "$ref": "#/components/schemas/Location"
+          },
+          "startingBid": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 1000000000,
+            "description": "Amount in pesewas (GHS 1 = 100 pesewas)",
+            "example": 5000000
+          },
+          "buyNowPrice": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "maximum": 1000000000,
+            "description": "Optional; must be above the Starting Bid",
+            "example": 5000000
+          },
+          "startsAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When bidding opens. Omit to start now (Active at once); a future instant makes the Auction Scheduled. Can't be in the past."
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When bidding closes. After the start, within the configured duration limits (default 1 hour to 30 days)."
+          }
+        },
+        "required": [
+          "title",
+          "vehicle",
+          "location",
+          "startingBid",
+          "endsAt"
+        ]
+      },
+      "VehicleInput": {
+        "type": "object",
+        "properties": {
+          "make": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "example": "Toyota"
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "example": "Corolla"
+          },
+          "year": {
+            "type": "integer",
+            "minimum": 1950,
+            "description": "Model year; at most next year (checked against the server's clock)",
+            "example": 2018
+          },
+          "mileageKm": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2000000,
+            "example": 84000
+          },
+          "engineSizeCc": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 50,
+            "maximum": 10000,
+            "description": "Engine displacement in cc. Required unless the fuel type is ELECTRIC.",
+            "example": 1800
+          },
+          "colour": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "example": "Silver"
+          },
+          "transmission": {
+            "$ref": "#/components/schemas/Transmission"
+          },
+          "fuelType": {
+            "$ref": "#/components/schemas/FuelType"
+          },
+          "bodyType": {
+            "$ref": "#/components/schemas/BodyType"
+          },
+          "conditionIssues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConditionIssue"
+            },
+            "default": [],
+            "description": "Known issues from the checklist; empty when there are none"
+          },
+          "conditionNotes": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 0,
+            "maxLength": 2000
+          },
+          "description": {
+            "type": "string",
+            "minLength": 20,
+            "maxLength": 5000
+          },
+          "vin": {
+            "anyOf": [
+              {
+                "type": "string",
+                "example": "2T1BURHE5JC012345"
+              },
+              {
+                "type": "string",
+                "enum": [
+                  ""
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "make",
+          "model",
+          "year",
+          "mileageKm",
+          "colour",
+          "transmission",
+          "fuelType",
+          "bodyType",
+          "description"
+        ]
+      },
+      "PlanCatalogue": {
+        "type": "object",
+        "properties": {
+          "plans": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanOffer"
+            },
+            "description": "Free, Standard, Premium, in that order"
+          }
+        },
+        "required": [
+          "plans"
+        ]
+      },
+      "PlanOffer": {
+        "type": "object",
+        "properties": {
+          "plan": {
+            "$ref": "#/components/schemas/Plan"
+          },
+          "auctionLimit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "description": "How many of the Seller's Auctions can be Scheduled or Active at once; null = unlimited"
+          },
+          "price": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "description": "Price of one purchase in pesewas, set on the server; null for Free",
+            "example": 15000
+          },
+          "durationDays": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "description": "Days of Subscription one purchase gives; null for Free",
+            "example": 30
+          }
+        },
+        "required": [
+          "plan",
+          "auctionLimit",
+          "price",
+          "durationDays"
+        ]
+      },
+      "MyPlan": {
+        "type": "object",
+        "properties": {
+          "plan": {
+            "type": "string",
+            "enum": [
+              "FREE",
+              "STANDARD",
+              "PREMIUM"
+            ],
+            "description": "FREE unless a Subscription's paid period is running now"
+          },
+          "endsAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the paid period ends (the Plan lapses); null on Free"
+          },
+          "auctionLimit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "description": "How many of the Seller's Auctions can be Scheduled or Active at once; null = unlimited"
+          },
+          "auctionsInUse": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The user's Scheduled and Active Auctions"
+          }
+        },
+        "required": [
+          "plan",
+          "endsAt",
+          "auctionLimit",
+          "auctionsInUse"
         ]
       }
     },
@@ -1050,6 +1744,187 @@
         }
       }
     },
+    "/api/v1/auth/forgot-password": {
+      "post": {
+        "operationId": "forgotPassword",
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Email a password reset link",
+        "description": "Emails a single-use reset link, valid 30 minutes, to the account with this email, replacing earlier links. The response is identical whether or not the email is registered.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForgotPasswordRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted: check the inbox",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcceptedResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: too many attempts. Wait `Retry-After` seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/reset-password": {
+      "post": {
+        "operationId": "resetPassword",
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Set a new password with the token from a reset link",
+        "description": "Sets the password, ends every session of the account, invalidates its other reset links, emails a \"password changed\" notice, and signs the user in (like log in). Using the emailed link also verifies the email.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetPasswordRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Password reset and signed in",
+            "headers": {
+              "Set-Cookie": {
+                "schema": {
+                  "type": "string",
+                  "description": "Sets the refresh token of the new session: `cardealer_refresh=...; Path=/api/v1/auth/refresh; HttpOnly; Secure; SameSite`"
+                },
+                "required": true,
+                "description": "Sets the refresh token of the new session: `cardealer_refresh=...; Path=/api/v1/auth/refresh; HttpOnly; Secure; SameSite`"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The link cannot be used: RESET_TOKEN_INVALID, RESET_TOKEN_EXPIRED, RESET_TOKEN_USED, RESET_TOKEN_SUPERSEDED, or VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: too many attempts. Wait `Retry-After` seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/password": {
+      "post": {
+        "operationId": "changePassword",
+        "tags": [
+          "Account"
+        ],
+        "summary": "Change your password",
+        "description": "Requires the current password. Ends every other session (this one stays signed in) and emails a \"password changed\" notice.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Password changed"
+          },
+          "400": {
+            "description": "CURRENT_PASSWORD_INCORRECT or VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PASSWORD_NOT_SET: the account has no password to change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: too many attempts. Wait `Retry-After` seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/me/set-password": {
       "post": {
         "operationId": "setPassword",
@@ -1105,6 +1980,344 @@
           },
           "409": {
             "description": "PASSWORD_ALREADY_SET",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auctions": {
+      "post": {
+        "operationId": "createAuction",
+        "tags": [
+          "Auctions"
+        ],
+        "summary": "Create an Auction for one Vehicle",
+        "description": "Only Verified Users can sell. With no `startsAt` the Auction is Active at once; a future `startsAt` makes it Scheduled. Timing problems (start in the past, end not after start, duration outside the limits, year in the future) are VALIDATION_FAILED with details naming the field. The Seller's Plan limits how many of their Auctions can be Scheduled or Active at once (Free 1, Standard 5, Premium unlimited): PLAN_LIMIT_REACHED.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAuctionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string",
+                  "description": "URL of the new Auction"
+                },
+                "required": true,
+                "description": "URL of the new Auction"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Auction"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "EMAIL_NOT_VERIFIED: only Verified Users can sell; or PLAN_LIMIT_REACHED: the Seller already has as many Scheduled or Active Auctions as their Plan allows (details say the limit and which Plans allow more)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/PlanLimitReachedError"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auctions/{id}": {
+      "get": {
+        "operationId": "getAuction",
+        "tags": [
+          "Auctions"
+        ],
+        "summary": "Read an Auction",
+        "description": "Public. `status` and `timeLeft` are computed from the server's clock on every read.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Auction id"
+            },
+            "required": true,
+            "description": "Auction id",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Auction",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Auction"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AUCTION_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteAuction",
+        "tags": [
+          "Auctions"
+        ],
+        "summary": "Delete an Auction",
+        "description": "Only the Seller, and only while it has no Bids and no Winner.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Auction id"
+            },
+            "required": true,
+            "description": "Auction id",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "NOT_SELLER",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AUCTION_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "AUCTION_HAS_BIDS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auctions/{id}/close": {
+      "post": {
+        "operationId": "closeAuction",
+        "tags": [
+          "Auctions"
+        ],
+        "summary": "Close an Auction early, as Unsold",
+        "description": "Only the Seller, and only before the first Bid. Works on Scheduled and Active Auctions.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Auction id"
+            },
+            "required": true,
+            "description": "Auction id",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Closed, Unsold",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Auction"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "NOT_SELLER",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AUCTION_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "AUCTION_HAS_BIDS or AUCTION_CLOSED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/plans": {
+      "get": {
+        "operationId": "listPlans",
+        "tags": [
+          "Plans"
+        ],
+        "summary": "List the Plans",
+        "description": "Public. Each Plan's Auction limit, and the paid Plans' prices and durations, all set on the server. Bidding is free on every Plan.",
+        "responses": {
+          "200": {
+            "description": "The Plans",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanCatalogue"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/plan": {
+      "get": {
+        "operationId": "getMyPlan",
+        "tags": [
+          "Plans"
+        ],
+        "summary": "Get your current Plan",
+        "description": "Your Plan at the server's current time (a Subscription lapses at its end time, back to Free) and how many of your Auctions are Scheduled or Active against its limit. After a lapse you can be over the limit: existing Auctions run to their end, and new ones are refused until you are under it.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Your Plan",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyPlan"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: missing, invalid or expired access token, or the session ended",
             "content": {
               "application/json": {
                 "schema": {

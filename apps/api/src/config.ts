@@ -56,6 +56,16 @@ const SettingsSchema = z.object({
     .trim()
     .optional()
     .transform((value) => value || undefined),
+  /** Shortest Auction allowed, from its start to its end. */
+  AUCTION_MIN_DURATION_MINUTES: z.coerce.number().int().min(1).default(60),
+  /** Longest Auction allowed, from its start to its end. */
+  AUCTION_MAX_DURATION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+  /** Price of one Standard Plan purchase, in pesewas (default GHS 150). */
+  PLAN_STANDARD_PRICE_PESEWAS: z.coerce.number().int().positive().default(15_000),
+  /** Price of one Premium Plan purchase, in pesewas (default GHS 400). */
+  PLAN_PREMIUM_PRICE_PESEWAS: z.coerce.number().int().positive().default(40_000),
+  /** Days of Subscription one Standard or Premium purchase gives. */
+  PLAN_DURATION_DAYS: z.coerce.number().int().min(1).max(366).default(30),
 });
 
 const ConfigSchema = SettingsSchema
@@ -67,6 +77,13 @@ const ConfigSchema = SettingsSchema
       for (const variable of ["WEB_APP_URL", "RESEND_API_KEY", "EMAIL_FROM", "JWT_SECRET"] as const) {
         if (!config[variable]) ctx.addIssue({ code: "custom", path: [variable], message: "is required in production" });
       }
+    }
+    if (config.AUCTION_MIN_DURATION_MINUTES >= config.AUCTION_MAX_DURATION_DAYS * 24 * 60) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["AUCTION_MIN_DURATION_MINUTES"],
+        message: "must be shorter than AUCTION_MAX_DURATION_DAYS",
+      });
     }
   })
   .transform(({ WEB_APP_URL, EMAIL_FROM, JWT_SECRET, ...config }) => ({

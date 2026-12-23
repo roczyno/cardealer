@@ -23,7 +23,7 @@ test("a new user continues with Google, then adds a password", async ({ page }) 
   await password.getByLabel("New password").fill(PASSWORD);
   await password.getByRole("button", { name: "Set password" }).click();
   await expect(methods.getByRole("listitem").filter({ hasText: "Email and password" })).toContainText("In use");
-  await expect(password).toHaveCount(0);
+  await expect(password.getByLabel("Current password")).toBeVisible();
 
   await page.getByRole("banner").getByRole("button", { name: "Log out" }).click();
   await expect(page.getByRole("banner").getByRole("link", { name: "Efua" })).toHaveCount(0);

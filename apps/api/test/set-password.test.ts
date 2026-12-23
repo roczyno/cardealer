@@ -27,6 +27,17 @@ describe("setting a password (Google-only users)", () => {
     await app.http.get("/api/v1/me").set(efua.auth).expect(200);
   });
 
+  it("tells the owner by email that a password was added", async () => {
+    const app = createTestApp();
+    const efua = await signInGoogleOnly(app);
+
+    await app.http.post("/api/v1/me/set-password").set(efua.auth).send({ password: "a brand new password" }).expect(200);
+
+    const notice = app.outbox.lastTo("efua@gmail.com");
+    expect(notice?.subject).toBe("A password was added to your CarDealer account");
+    expect(notice?.text).toContain("/forgot-password");
+  });
+
   it("refuses a password that breaks the password policy", async () => {
     const app = createTestApp();
     const efua = await signInGoogleOnly(app);

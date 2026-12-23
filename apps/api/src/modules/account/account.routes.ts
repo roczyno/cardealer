@@ -1,5 +1,5 @@
 import {
-  AccountErrorCode,
+  ChangePasswordRequestSchema,
   SetPasswordRequestSchema,
   UpdateProfileRequestSchema,
   type Profile,
@@ -8,9 +8,14 @@ import {
 import { Router } from "express";
 import type { Dependencies } from "../../container.ts";
 import type { ExternalIdentity, User } from "../../generated/prisma/client.ts";
-import { AppError } from "../../http/errors.ts";
+import { createRateLimiter, type RateLimitRule } from "../../http/rate-limit.ts";
 import { authGuards, currentUser } from "../auth/authenticate.ts";
-import { hashPassword } from "../auth/password.ts";
+import { passwordService } from "../auth/passwords.ts";
+
+export const accountRateLimits = {
+  /** Slows guessing the current password with a stolen session. */
+  changePasswordPerUser: { name: "change-password:user", limit: 10, windowMs: 15 * 60 * 1000 },
+} satisfies Record<string, RateLimitRule>;
 
 /** A user with what the profile needs to list their sign-in methods. Load with `withIdentities`. */
 export type ProfileUser = User & { externalIdentities: Array<Pick<ExternalIdentity, "provider">> };
@@ -43,6 +48,8 @@ export function accountRoutes(deps: Dependencies): Router {
   const { db } = deps;
   const router = Router();
   const auth = authGuards(deps);
+  const limiter = createRateLimiter(deps);
+  const passwords = passwordService(deps);
 
   router.get("/me", auth.requireAuth, async (req, res) => {
     const user = await db.user.findUniqueOrThrow({ where: { id: currentUser(req).id }, include: withIdentities });
@@ -61,15 +68,18 @@ export function accountRoutes(deps: Dependencies): Router {
 
   router.post("/me/set-password", auth.requireAuth, async (req, res) => {
     const { password } = SetPasswordRequestSchema.parse(req.body);
-    const { id } = currentUser(req);
-    const passwordHash = await hashPassword(password, deps.config.PASSWORD_HASH_ROUNDS);
-    // Only ever fills an empty password: replacing one goes through change password, which checks the current one.
-    const set = await db.user.updateMany({ where: { id, passwordHash: null }, data: { passwordHash, updatedAt: deps.clock.now() } });
-    if (set.count === 0) {
-      throw new AppError(409, AccountErrorCode.PasswordAlreadySet, "You already have a password. Change it instead.");
-    }
-    const user = await db.user.findUniqueOrThrow({ where: { id }, include: withIdentities });
+    const { id: userId } = currentUser(req);
+    await passwords.setPassword({ userId, password });
+    const user = await db.user.findUniqueOrThrow({ where: { id: userId }, include: withIdentities });
     res.set("Cache-Control", "no-store").json(toProfile(user) satisfies Profile);
+  });
+
+  router.post("/me/password", auth.requireAuth, async (req, res) => {
+    const { id: userId, sessionId } = currentUser(req);
+    await limiter.hit(accountRateLimits.changePasswordPerUser, userId);
+    const { currentPassword, newPassword } = ChangePasswordRequestSchema.parse(req.body);
+    await passwords.changePassword({ userId, sessionId, currentPassword, newPassword });
+    res.status(204).end();
   });
 
   return router;

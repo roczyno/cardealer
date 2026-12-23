@@ -71,12 +71,16 @@ export function sessionService(deps: Dependencies) {
     };
   }
 
-  async function revokeFamilies(where: { id?: string; userId?: string; NOT?: { id: string } }, reason: SessionRevocationReason) {
-    await db.sessionFamily.updateMany({ where: { ...where, revokedAt: null }, data: { revokedAt: clock.now(), revokedReason: reason } });
+  async function revokeFamilies(
+    where: { id?: string; userId?: string; NOT?: { id: string } },
+    reason: SessionRevocationReason,
+    client: Transaction | typeof db = db,
+  ) {
+    await client.sessionFamily.updateMany({ where: { ...where, revokedAt: null }, data: { revokedAt: clock.now(), revokedReason: reason } });
   }
 
   const service = {
-    /** Starts a new session family for a user (log in; later also password reset and Google sign-in). */
+    /** Starts a new session family for a user (log in, password reset; later also Google sign-in). */
     async start(userId: string): Promise<IssuedSession> {
       const now = clock.now();
       const { user, familyId, refresh } = await db.$transaction(async (tx) => {
@@ -137,9 +141,16 @@ export function sessionService(deps: Dependencies) {
       return revokeFamilies({ id: sessionId }, reason);
     },
 
-    /** Ends every session family of a user, optionally keeping one (e.g. the current one on password change). */
-    revokeAll(userId: string, reason: SessionRevocationReason, options: { except?: string } = {}): Promise<void> {
-      return revokeFamilies({ userId, ...(options.except ? { NOT: { id: options.except } } : {}) }, reason);
+    /**
+     * Ends every session family of a user, optionally keeping one (e.g. the current one on password change).
+     * Pass `tx` to end them inside a transaction, together with the change that ends them.
+     */
+    revokeAll(
+      userId: string,
+      reason: SessionRevocationReason,
+      options: { except?: string; tx?: Transaction } = {},
+    ): Promise<void> {
+      return revokeFamilies({ userId, ...(options.except ? { NOT: { id: options.except } } : {}) }, reason, options.tx);
     },
 
     /** The user an access token belongs to, if the token is valid and its session is still active. */

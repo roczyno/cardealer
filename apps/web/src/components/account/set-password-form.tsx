@@ -1,4 +1,4 @@
-import { SetPasswordRequestSchema, type SetPasswordRequest } from "@cardealer/contracts";
+import { PASSWORD_MIN_LENGTH, SetPasswordRequestSchema, type SetPasswordRequest } from "@cardealer/contracts";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { useSetPassword } from "@/api/account";
@@ -6,7 +6,7 @@ import { describeError } from "@/api/auth";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
-import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 
 /**
  * For Google-only users: adds a password, so they can also log in with their email. Once saved the
@@ -30,8 +30,13 @@ export function SetPasswordForm({ email }: { email: string }) {
       </p>
       {/* Lets password managers save the new password against the right account. */}
       <input type="email" name="username" autoComplete="username" value={email} readOnly hidden />
-      <FormField id="set-password" label="New password" hint="At least 10 characters." error={errors.password?.message}>
-        {(control) => <Input {...control} type="password" autoComplete="new-password" {...form.register("password")} />}
+      <FormField
+        id="set-password"
+        label="New password"
+        hint={`At least ${PASSWORD_MIN_LENGTH} characters. A short phrase is easy to remember.`}
+        error={errors.password?.message}
+      >
+        {(control) => <PasswordInput {...control} autoComplete="new-password" {...form.register("password")} />}
       </FormField>
 
       <div aria-live="polite" className="empty:hidden">
