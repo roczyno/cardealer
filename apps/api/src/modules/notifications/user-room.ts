@@ -1,9 +1,9 @@
 import { RealtimeErrorCode } from "@cardealer/contracts";
-import type { RoomDefinition } from "../../realtime/realtime-server.ts";
+import type { RoomDefinition } from "../../ports/realtime.ts";
 
 /**
  * `user:<id>`: a user's own room (notifications, unread counts), only for that signed-in user. Their
- * sockets are disconnected when the session logs out (`RealtimeServer.disconnectSessions`).
+ * sockets are disconnected when the session logs out (`Realtime.disconnectSessions`).
  */
 export function userRoom(): RoomDefinition {
   return {

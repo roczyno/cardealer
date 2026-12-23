@@ -9,14 +9,14 @@ import {
 } from "@cardealer/contracts";
 import type { AuctionEvent, AuctionEvents } from "../../ports/auction-events.ts";
 import type { Clock } from "../../ports/clock.ts";
-import type { RealtimeServer } from "../../realtime/realtime-server.ts";
+import type { Realtime } from "../../ports/realtime.ts";
 
 /** Announces Auction changes to the Auction's Socket.IO room (`auction:<id>`), in the contract's wire format. */
 export class SocketIoAuctionEvents implements AuctionEvents {
-  readonly #realtime: Pick<RealtimeServer, "emit">;
+  readonly #realtime: Pick<Realtime, "emit">;
   readonly #clock: Clock;
 
-  constructor({ realtime, clock }: { realtime: Pick<RealtimeServer, "emit">; clock: Clock }) {
+  constructor({ realtime, clock }: { realtime: Pick<Realtime, "emit">; clock: Clock }) {
     this.#realtime = realtime;
     this.#clock = clock;
   }

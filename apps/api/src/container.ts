@@ -39,6 +39,7 @@ import type { JobQueue } from "./ports/job-queue.ts";
 import type { GoogleIdTokenVerifier } from "./ports/google-id-token-verifier.ts";
 import type { ObjectStorage } from "./ports/object-storage.ts";
 import type { PaymentGateway } from "./ports/payment-gateway.ts";
+import type { Realtime } from "./ports/realtime.ts";
 
 /**
  * Everything the app needs from the outside world. Add each new port here
@@ -61,7 +62,7 @@ export interface Dependencies {
    * Socket.IO (2.5, ADR-0003): `emit(room, event, message)` only after commit (`realtimeTransaction`).
    * `createServer` attaches it to the HTTP server; until then emits reach nobody.
    */
-  realtime: RealtimeServer;
+  realtime: Realtime;
   /**
    * The post-commit Auction hook: Bids, starts and closes, sent to the Auction's Socket.IO room (the
    * AuctionEvents adapter) and then to `auctionEventSubscribers` (Notifications, ...).

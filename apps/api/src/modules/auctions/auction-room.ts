@@ -1,7 +1,7 @@
 import { RealtimeErrorCode } from "@cardealer/contracts";
 import { z } from "zod";
 import type { Dependencies } from "../../container.ts";
-import type { RoomDefinition } from "../../realtime/realtime-server.ts";
+import type { RoomDefinition } from "../../ports/realtime.ts";
 
 const AuctionId = z.uuid();
 

@@ -9,28 +9,7 @@ import {
 import { Server, type Socket } from "socket.io";
 import type { Config } from "../config.ts";
 import type { Logger } from "../logger.ts";
-import type { AuthenticatedUser } from "../modules/auth/sessions.ts";
-
-/** Who a socket is: the user its handshake token authenticated, or null for an anonymous socket. */
-export type SocketUser = AuthenticatedUser | null;
-
-/** May `user` join the room `<kind>:<id>`? Return a refusal code, or null to let them in. */
-export type RoomAuthorizer = (
-  user: SocketUser,
-  id: string,
-) => Promise<typeof RealtimeErrorCode.RoomNotFound | typeof RealtimeErrorCode.Forbidden | null>;
-
-/** One kind of room, e.g. `auction` (public) or `conversation` (its two parties only). */
-export interface RoomDefinition {
-  kind: string;
-  authorize: RoomAuthorizer;
-}
-
-export interface RealtimeHandlers {
-  /** The user behind a handshake's access token, or undefined if the token or its session is no good. */
-  authenticate(token: string): Promise<AuthenticatedUser | undefined>;
-  rooms: RoomDefinition[];
-}
+import type { Realtime, RealtimeHandlers, RoomDefinition, SocketUser } from "../ports/realtime.ts";
 
 /** How many rooms one connection may be in at once (a detail page needs one or two). */
 export const MAX_ROOMS_PER_SOCKET = 50;
@@ -42,13 +21,13 @@ interface SocketData {
 const refusal = (code: RealtimeErrorCode, message: string): RoomAck => ({ ok: false, code, message });
 
 /**
- * The Socket.IO server (spec 2.5, ADR-0003). Created with the container so anything can `emit` from
+ * The Realtime port on Socket.IO (spec 2.5, ADR-0003). Created with the container so anything can `emit` from
  * the start (emits before `attach`, e.g. in REST-only tests, reach nobody); `attach` puts it on the
  * HTTP server with its connection rules. Sockets only receive: they send nothing but `join`/`leave`.
  *
  * Emit only after the change behind an event has committed: use `realtimeTransaction` or `afterCommit`.
  */
-export class RealtimeServer {
+export class RealtimeServer implements Realtime {
   readonly io: Server;
   readonly #logger: Logger;
 
