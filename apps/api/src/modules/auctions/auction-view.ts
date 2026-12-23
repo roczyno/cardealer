@@ -2,7 +2,9 @@ import type { Auction, AuctionSummary, PublicUser } from "@cardealer/contracts";
 import type { Config } from "../../config.ts";
 import type { Auction as AuctionRow, Photo, User } from "../../generated/prisma/client.ts";
 import type { ObjectStorage } from "../../ports/object-storage.ts";
+import type { SubscriptionPeriod } from "../plans/plans.ts";
 import { auctionStatusAt, timeLeftAt } from "./auction-status.ts";
+import { featuredAt } from "./featured.ts";
 
 /** How other users see someone: first name and last initial ("Ama M."). Never the email or full surname. */
 export function publicUser(user: Pick<User, "id" | "firstName" | "lastName">): PublicUser {
@@ -12,12 +14,20 @@ export function publicUser(user: Pick<User, "id" | "firstName" | "lastName">): P
 
 /** Include this when loading an Auction for `toAuctionView`. */
 export const auctionViewInclude = {
-  seller: { select: { id: true, firstName: true, lastName: true } },
+  seller: {
+    select: {
+      id: true,
+      firstName: true,
+      lastName: true,
+      // Featured is read from the Seller's Plan.
+      subscription: { select: { plan: true, startsAt: true, endsAt: true } },
+    },
+  },
   photos: { select: { id: true, key: true }, orderBy: { position: "asc" } },
 } as const;
 
 export type AuctionWithSeller = AuctionRow & {
-  seller: Pick<User, "id" | "firstName" | "lastName">;
+  seller: Pick<User, "id" | "firstName" | "lastName"> & { subscription: SubscriptionPeriod | null };
   photos: Array<Pick<Photo, "id" | "key">>;
 };
 
@@ -84,6 +94,7 @@ export function toAuctionView(row: AuctionWithSeller, now: Date, { config, stora
     minimumBid: minimumBidFor(row, config),
     buyNowAvailable: buyNowAvailableAt(row, now),
     seller: publicUser(row.seller),
+    featured: featuredAt(row, now),
     startsAt: row.startsAt.toISOString(),
     endsAt: row.endsAt.toISOString(),
     closedAt: row.closedAt?.toISOString() ?? null,
@@ -110,6 +121,7 @@ export function toAuctionSummary(row: AuctionWithSeller, now: Date, deps: Auctio
     buyNowPrice: view.buyNowPrice,
     currentBid: view.currentBid,
     bidCount: view.bidCount,
+    featured: view.featured,
     startsAt: view.startsAt,
     endsAt: view.endsAt,
     timeLeft: view.timeLeft,

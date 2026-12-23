@@ -1,7 +1,7 @@
 import { PlanErrorCode, type Plan, type PlanLimitReachedDetails, type PlanOffer } from "@cardealer/contracts";
 import type { Config } from "../../config.ts";
 import type { Database, Transaction } from "../../db/client.ts";
-import type { Prisma } from "../../generated/prisma/client.ts";
+import type { Prisma, Subscription } from "../../generated/prisma/client.ts";
 import { AppError } from "../../http/errors.ts";
 
 /** A Plan that is bought through a Subscription. */
@@ -56,6 +56,18 @@ export function onPlanAt(plan: PaidPlan, now: Date): Prisma.SubscriptionWhereInp
 
 function inEffectAt(now: Date) {
   return { startsAt: { lte: now }, endsAt: { gt: now } } satisfies Prisma.SubscriptionWhereInput;
+}
+
+/** The parts of a Subscription that say which Plan it gives and when. */
+export type SubscriptionPeriod = Pick<Subscription, "plan" | "startsAt" | "endsAt">;
+
+/**
+ * The Plan a loaded Subscription (or none) puts its user on at `now`: the same rule as `currentPlan`
+ * and `onPlanAt`, for rows already in hand (e.g. the Seller's Subscription included with an Auction).
+ */
+export function planAt(subscription: SubscriptionPeriod | null, now: Date): Plan {
+  if (!subscription || subscription.startsAt > now || subscription.endsAt <= now) return "FREE";
+  return subscription.plan;
 }
 
 /**

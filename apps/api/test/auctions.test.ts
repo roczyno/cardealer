@@ -60,6 +60,7 @@ describe("creating an Auction", () => {
       minimumBid: 5_000_000,
       buyNowAvailable: true,
       seller: { id: ama.user.id, displayName: "Ama M." },
+      featured: false, // Ama is on the Free Plan
       startsAt: "2026-01-01T09:00:00.000Z",
       endsAt: "2026-01-02T09:00:00.000Z",
       closedAt: null,

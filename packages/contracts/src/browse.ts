@@ -80,6 +80,7 @@ export const AuctionSummarySchema = AuctionSchema.pick({
   buyNowPrice: true,
   currentBid: true,
   bidCount: true,
+  featured: true,
   startsAt: true,
   endsAt: true,
   timeLeft: true,
@@ -120,6 +121,17 @@ export const SimilarAuctionsSchema = z
   .meta({ id: "SimilarAuctions" });
 export type SimilarAuctions = z.infer<typeof SimilarAuctionsSchema>;
 
+/** The most Featured Auctions the home-page carousel gets at once. */
+export const FEATURED_CAROUSEL_SIZE = 12;
+
+export const FeaturedAuctionsSchema = z
+  .object({
+    items: z.array(AuctionSummarySchema),
+    serverTime: z.iso.datetime(),
+  })
+  .meta({ id: "FeaturedAuctions" });
+export type FeaturedAuctions = z.infer<typeof FeaturedAuctionsSchema>;
+
 export function registerBrowsePaths(registry: OpenAPIRegistry) {
   registry.registerPath({
     method: "get",
@@ -135,6 +147,21 @@ export function registerBrowsePaths(registry: OpenAPIRegistry) {
     responses: {
       200: jsonContent(AuctionPageSchema, "A page of matching Auctions"),
       400: jsonContent(ErrorResponseSchema, "VALIDATION_FAILED"),
+    },
+  });
+
+  registry.registerPath({
+    method: "get",
+    path: "/api/v1/auctions/featured",
+    operationId: "featuredAuctions",
+    tags: ["Auctions"],
+    summary: "Featured Auctions for the home-page carousel",
+    description:
+      `Public. Up to ${FEATURED_CAROUSEL_SIZE} Featured Auctions (Active, by a Seller on Premium now), ending soonest ` +
+      "first. Featured is read from the Seller's current Plan, so an Auction leaves this list as soon as it closes " +
+      "or its Seller's Premium lapses.",
+    responses: {
+      200: jsonContent(FeaturedAuctionsSchema, "Featured Auctions"),
     },
   });
 
