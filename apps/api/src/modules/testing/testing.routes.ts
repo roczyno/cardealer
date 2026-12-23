@@ -33,7 +33,7 @@ const AiProbeBody = z.object({
 const AiProbeAnswer = z.object({ answer: z.string(), confidence: z.number().min(0).max(1) });
 /** One scripted step for the fake AI client: a reply (any JSON), a refusal, a failure, or forget everything. */
 const AiScriptBody = z.union([
-  z.object({ reply: z.unknown().refine((value) => value !== undefined, "required") }),
+  z.object({ reply: z.unknown().refine((value) => value !== undefined, "required"), feature: AiFeatureSchema.optional() }),
   z.object({ refuse: z.literal(true), category: z.string().optional() }),
   z.object({ fail: z.literal(true) }),
   z.object({ reset: z.literal(true) }),
@@ -87,7 +87,7 @@ export function testingRoutes(deps: Dependencies): Router {
     const step = AiScriptBody.parse(req.body);
     const fake = deps.ai;
     if (!(fake instanceof FakeAiClient)) throw new AppError(404, CommonErrorCode.NotFound, "AI is not faked");
-    if ("reply" in step) fake.replyWith(step.reply);
+    if ("reply" in step) fake.replyWith(step.reply, { feature: step.feature });
     else if ("refuse" in step) fake.refuse(step.category ?? null);
     else if ("fail" in step) fake.fail();
     else fake.reset();
