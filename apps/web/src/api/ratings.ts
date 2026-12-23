@@ -1,7 +1,7 @@
 import type { RateSaleRequest, Sale } from "@cardealer/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./client";
-import { auctionKeys } from "./auctions";
+import { auctionKeys, withClockOffset } from "./auctions";
 import { saleKeys } from "./sales";
 
 export const profileKeys = {
@@ -18,7 +18,7 @@ export function usePublicProfile(userId: string) {
     queryKey: profileKeys.detail(userId),
     queryFn: async () => {
       const profile = await unwrap(api.GET("/api/v1/users/{id}/profile", { params: { path: { id: userId } } }));
-      return { ...profile, clockOffset: Date.parse(profile.serverTime) - Date.now() };
+      return withClockOffset(profile);
     },
     retry: false,
   });

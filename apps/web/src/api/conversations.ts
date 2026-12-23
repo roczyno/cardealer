@@ -5,6 +5,8 @@ import { api, unwrap } from "./client";
 
 export const conversationKeys = {
   all: ["conversations"] as const,
+  /** Every inbox query, whatever its Auction filter. */
+  inboxes: ["conversations", "inbox"] as const,
   inbox: (auctionId?: string) => ["conversations", "inbox", auctionId ?? "all"] as const,
   unread: ["conversations", "unread"] as const,
   detail: (id: string) => ["conversations", "detail", id] as const,
@@ -93,7 +95,7 @@ export function useSendMessage(id: string) {
     onSuccess: (message) => {
       addMessage(queryClient, message);
       void queryClient.invalidateQueries({ queryKey: conversationKeys.detail(id), exact: true });
-      void queryClient.invalidateQueries({ queryKey: ["conversations", "inbox"] });
+      void queryClient.invalidateQueries({ queryKey: conversationKeys.inboxes });
     },
   });
 }
@@ -106,7 +108,7 @@ export function useMarkConversationRead(id: string) {
     onSuccess: (conversation: Conversation) => {
       queryClient.setQueryData(conversationKeys.detail(id), conversation);
       void queryClient.invalidateQueries({ queryKey: conversationKeys.unread });
-      void queryClient.invalidateQueries({ queryKey: ["conversations", "inbox"] });
+      void queryClient.invalidateQueries({ queryKey: conversationKeys.inboxes });
     },
   });
 }

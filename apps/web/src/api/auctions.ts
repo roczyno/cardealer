@@ -35,6 +35,8 @@ export const auctionKeys = {
   all: ["auctions"] as const,
   detail: (id: string) => ["auctions", id] as const,
   bids: (id: string) => ["auctions", id, "bids"] as const,
+  /** Every browse query, whatever its filters. */
+  browseAll: ["auctions", "browse"] as const,
   browse: (query: BrowseAuctionsQuery) => ["auctions", "browse", query] as const,
   featured: ["auctions", "featured"] as const,
   similar: (id: string) => ["auctions", id, "similar"] as const,
@@ -123,7 +125,7 @@ export function useCreateAuction() {
     onSuccess: (auction) => {
       queryClient.setQueryData(auctionKeys.detail(auction.id), withClockOffset(auction));
       void queryClient.invalidateQueries({ queryKey: auctionKeys.mine });
-      void queryClient.invalidateQueries({ queryKey: ["auctions", "browse"] });
+      void queryClient.invalidateQueries({ queryKey: auctionKeys.browseAll });
     },
   });
 }

@@ -43,7 +43,7 @@ export function useUserLive(): void {
     };
     const onMessagesUnread = ({ unreadTotal }: MessagesUnreadMessage) => {
       queryClient.setQueryData(conversationKeys.unread, unreadTotal);
-      void queryClient.invalidateQueries({ queryKey: ["conversations", "inbox"] });
+      void queryClient.invalidateQueries({ queryKey: conversationKeys.inboxes });
     };
     socket.on(UserRealtimeEvent.Notification, onNotification);
     socket.on(UserRealtimeEvent.NotificationsRead, onRead);

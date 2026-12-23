@@ -39,7 +39,7 @@ export function useConversationLive(conversationId: string): ConversationLiveSta
       addMessage(queryClient, message);
       // Unread counts and the preview changed.
       void queryClient.invalidateQueries({ queryKey: conversationKeys.detail(conversationId), exact: true });
-      void queryClient.invalidateQueries({ queryKey: ["conversations", "inbox"] });
+      void queryClient.invalidateQueries({ queryKey: conversationKeys.inboxes });
       void queryClient.invalidateQueries({ queryKey: conversationKeys.unread });
     };
     const onRead = (message: ConversationReadMessage) => {
