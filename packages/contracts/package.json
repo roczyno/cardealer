@@ -1,0 +1,27 @@
+{
+  "name": "@cardealer/contracts",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./openapi": "./src/openapi.ts",
+    "./openapi.json": "./openapi.json"
+  },
+  "scripts": {
+    "generate": "node scripts/generate-openapi.ts",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@asteasolutions/zod-to-openapi": "9.3.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@cardealer/eslint-config": "workspace:*",
+    "@cardealer/tsconfig": "workspace:*",
+    "@types/node": "26.6.12",
+    "eslint": "10.17.0",
+    "typescript": "6.0.3"
+  }
+}

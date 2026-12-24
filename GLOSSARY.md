@@ -28,11 +28,15 @@ The state of an Auction that no longer accepts Bids, because its end time passed
 _Avoid_: Ended, finished, expired
 
 **Removed**:
-The state of an Auction taken down by an Admin; it has no Winner and no Sale, whatever Bids it had.
+The state of an Auction taken down by an Admin, or because its Seller was Suspended; it has no Winner and no Sale, whatever Bids it had, and is hidden from every public list.
 _Avoid_: Deleted, banned
 
 **Location**:
 Where a Vehicle can be inspected, given as one of Ghana's regions plus a city or town.
+
+**Cover Photo**:
+The first of an Auction's 1 to 20 photos, shown wherever the Auction appears in a list. The Seller chooses it by ordering the photos.
+_Avoid_: Thumbnail, main image
 
 **Unsold**:
 A Closed Auction that received no Bids and therefore has no Winner.
@@ -100,14 +104,28 @@ A user's standing as shown to others: their average Rating and their Completion 
 **Completion Rate**:
 The share of a user's Sales that reached Completed rather than Fell Through.
 
+**Sell-through Rate**:
+The share of a Seller's Closed Auctions that ended with a Winner (Unsold ones count against it; Removed ones not at all).
+
+**View**:
+One viewer opening an Auction's page, counted at most once per viewer per day. The Seller's own visits are not Views.
+_Avoid_: Hit, impression
+
 ## Selling Plans
 
 **Plan**:
-The tier a Seller is on, setting how many Auctions they may have Active at once: Free, Standard or Premium.
+The tier a Seller is on, setting how many of their Auctions may be Scheduled or Active at once: Free (1), Standard (5) or Premium (unlimited), and their daily AI Quota. A Seller without a running Subscription is on Free.
 _Avoid_: Subscription tier, package
 
 **Subscription**:
-A Seller's paid period on a Plan other than Free, starting from a verified payment.
+A Seller's paid period on a Plan other than Free, starting from a verified payment. It **lapses** when the period ends: the Seller is back on Free, their existing Auctions run to their end, and only new ones are held to the Free limit.
+
+**Payment**:
+One purchase of a paid Plan through Paystack, for the price set on the server. It is **Pending** until Paystack's signed webhook (or the server's own verify call) settles it as **Paid** or **Failed**; only a Paid one creates, renews or upgrades the Subscription, once. A Failed Payment the payer retries on the same checkout still becomes Paid when Paystack confirms the charge (unless the account was deleted). A Paid Payment is also its receipt.
+_Avoid_: Order, transaction (Paystack's word for its side of it)
+
+**Renewal**:
+Buying the Plan you are already on while it runs: the new days are added to the current end. Buying a higher Plan is an **upgrade**: a new period starts at once, with no proration.
 
 **Featured**:
 An Active Auction by a Premium Seller, eligible for prominent placement on the home page.
@@ -118,9 +136,21 @@ _Avoid_: Promoted, sponsored
 **Verified User**:
 A user whose email address has been confirmed; only Verified Users can bid or sell.
 
+**Sign-in Method**:
+A way a user can log in to their account: email and password, or Google. An account has at least one, and may have both.
+_Avoid_: Provider, login type
+
+**Deleted user**:
+What everyone sees in place of a user who deleted their account. The account is anonymised, not erased, so the Bids, Sales, Ratings and messages it took part in stay as they were.
+_Avoid_: Removed user, former user, anonymous
+
 **Conversation**:
 A private message thread about one Auction between its Seller and one other user.
 _Avoid_: Chat, thread, DM
+
+**Enquirer**:
+The user other than the Seller in a Conversation: whoever asked the Seller about the Auction, or its Winner once a Sale opens the Conversation.
+_Avoid_: Buyer, customer
 
 **Watchlist**:
 The set of Auctions a user has chosen to follow, so they are notified as each one nears its end and closes.
@@ -134,9 +164,21 @@ _Avoid_: Flag, complaint
 A platform operator who can suspend users and remove Auctions.
 _Avoid_: Moderator, staff
 
+**Suspended**:
+The state of a user an Admin has locked out: they can't log in, their Scheduled and Active Auctions are Removed and their Bids on Active Auctions are Voided Bids. Unsuspending restores access only.
+_Avoid_: Banned, blocked
+
+**Audit log**:
+The permanent record of every admin action (dismissing a Report, removing an Auction, suspending or unsuspending a user), with who did it, why and what followed.
+_Avoid_: Activity log, history
+
 **Suggestion**:
 AI-generated content (Vehicle details, description, prices, search filters) shown to a user, which takes effect only once that user accepts it.
 _Avoid_: Auto-fill, prediction
+
+**AI Quota**:
+How many AI requests (all AI features together) a user may make per day, set by their Plan: Free 10, Standard 50, Premium 200. It resets at midnight Ghana time (UTC); requests that fail because AI is unavailable don't count.
+_Avoid_: Credits, tokens
 
 ## Money
 

@@ -1,0 +1,1 @@
+-- Baseline migration: the schema starts empty. Later migrations add the tables.

@@ -1,0 +1,27 @@
+# One Postgres shared by every checkout and worktree of this repo.
+# The fixed project and container names make `docker compose up` a no-op when it is
+# already running, whichever directory it is started from. Each worktree uses its own
+# databases inside it (see .env.example).
+name: cardealer
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: cardealer-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: cardealer
+      POSTGRES_PASSWORD: cardealer
+      POSTGRES_DB: cardealer
+    ports:
+      - "54329:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cardealer -d cardealer"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  pgdata:

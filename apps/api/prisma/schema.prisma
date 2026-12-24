@@ -1,0 +1,885 @@
+// Change the schema only through migrations: edit this file, then run
+// `pnpm --filter @cardealer/api db:migrate --name <change>`.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "ts"
+  previewFeatures     = ["partialIndexes"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Conventions: tables and columns are snake_case (@@map/@map); ids are UUIDv7; every instant is timestamptz.
+
+enum Role {
+  USER
+  ADMIN
+}
+
+model User {
+  id               String    @id @default(uuid(7)) @db.Uuid
+  firstName        String    @map("first_name")
+  lastName         String    @map("last_name")
+  /// Always stored lower-cased (enforced by a check constraint).
+  email            String    @unique
+  /// Null for accounts that only sign in with Google.
+  passwordHash     String?   @map("password_hash")
+  phone            String?
+  role             Role      @default(USER)
+  /// Set when the user becomes a Verified User.
+  emailVerifiedAt  DateTime? @map("email_verified_at") @db.Timestamptz(3)
+  /// Set while an Admin has suspended the account (6.1): no log in, no sessions. Cleared by unsuspending.
+  suspendedAt      DateTime? @map("suspended_at") @db.Timestamptz(3)
+  /// The Admin's reason, kept with the suspension (shown to Admins only).
+  suspensionReason String?   @map("suspension_reason")
+  /// Set when the user deleted their account. The row stays (Bids, Sales, Ratings and Messages point at it)
+  /// but is anonymised: name "Deleted user", a placeholder email, no password, phone or sign-in identities.
+  deletedAt        DateTime? @map("deleted_at") @db.Timestamptz(3)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  oneTimeTokens           OneTimeToken[]
+  sessionFamilies         SessionFamily[]
+  auctionsSelling         Auction[]                @relation("AuctionSeller")
+  auctionsLeading         Auction[]                @relation("AuctionHighBidder")
+  auctionsWon             Auction[]                @relation("AuctionWinner")
+  bids                    Bid[]
+  subscription            Subscription?
+  externalIdentities      ExternalIdentity[]
+  photoUploads            Photo[]
+  aiCalls                 AiCall[]
+  salesAsSeller           Sale[]                   @relation("SaleSeller")
+  salesAsWinner           Sale[]                   @relation("SaleWinner")
+  conversationsAsSeller   Conversation[]           @relation("ConversationSeller")
+  conversationsAsEnquirer    Conversation[]           @relation("ConversationEnquirer")
+  messagesSent            Message[]
+  ratingsGiven            Rating[]                 @relation("RatingRater")
+  ratingsReceived         Rating[]                 @relation("RatingRatee")
+  notifications           Notification[]
+  notificationPreferences NotificationPreference[]
+  reportsMade             Report[]                 @relation("ReportReporter")
+  reportsResolved         Report[]                 @relation("ReportResolver")
+  auditLogEntries         AuditLogEntry[]
+  payments                Payment[]
+  watchlistEntries        WatchlistEntry[]
+
+  @@map("users")
+}
+
+/// A Sign-in Method other than email and password, held as an external identity.
+enum ExternalSignInMethod {
+  GOOGLE
+}
+
+/// A sign-in identity outside CarDealer (e.g. a Google account), linked to one user.
+/// A user has at most one identity per Sign-in Method.
+model ExternalIdentity {
+  id         String               @id @default(uuid(7)) @db.Uuid
+  userId     String               @map("user_id") @db.Uuid
+  method     ExternalSignInMethod
+  /// The stable id of the account at Google (its `sub`), never the email, which can change.
+  subject    String
+  /// The email Google reported when the identity was linked or last used.
+  email      String
+  createdAt  DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastUsedAt DateTime             @default(now()) @map("last_used_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([method, subject])
+  @@unique([userId, method])
+  @@map("external_identities")
+}
+
+/// What a one-time token lets its holder do. Add a value per new kind of emailed link.
+enum TokenPurpose {
+  EMAIL_VERIFICATION
+  /// Valid 30 minutes; using it sets a new password.
+  PASSWORD_RESET
+}
+
+/// A single-use token sent by email. Only its SHA-256 hash is stored.
+model OneTimeToken {
+  id           String       @id @default(uuid(7)) @db.Uuid
+  userId       String       @map("user_id") @db.Uuid
+  purpose      TokenPurpose
+  tokenHash    String       @unique @map("token_hash")
+  expiresAt    DateTime     @map("expires_at") @db.Timestamptz(3)
+  usedAt       DateTime?    @map("used_at") @db.Timestamptz(3)
+  /// Set when a newer token of the same purpose is issued, or the purpose is fulfilled by another token.
+  supersededAt DateTime?    @map("superseded_at") @db.Timestamptz(3)
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
+  @@map("one_time_tokens")
+}
+
+/// Fixed-window request counters for rate limiting, keyed by e.g. "register:ip:203.0.113.7".
+model RateLimitBucket {
+  key     String   @id
+  hits    Int
+  resetAt DateTime @map("reset_at") @db.Timestamptz(3)
+
+  @@map("rate_limit_buckets")
+}
+
+/// Why a session family was ended. Add a value per new way of ending sessions.
+enum SessionRevocationReason {
+  LOGOUT
+  LOGOUT_EVERYWHERE
+  /// A refresh token that had already been rotated was presented again: assume it was stolen.
+  TOKEN_REUSE
+  /// The password was reset with an emailed link: every session ends.
+  PASSWORD_RESET
+  /// The signed-in user changed their password: every other session ends.
+  PASSWORD_CHANGED
+  /**
+   * The verified owner of the email signed in with Google and took over an account that had never been
+   * verified: whoever created it (and set its password) may not own the email.
+   */
+  UNVERIFIED_ACCOUNT_CLAIMED
+  /// An Admin suspended the account: every session ends.
+  SUSPENDED
+  /// The user deleted their account.
+  ACCOUNT_DELETED
+}
+
+/// One signed-in device: the chain of refresh tokens that started with one log in.
+model SessionFamily {
+  id            String                   @id @default(uuid(7)) @db.Uuid
+  userId        String                   @map("user_id") @db.Uuid
+  createdAt     DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// When the family last issued a refresh token (log in or refresh).
+  lastUsedAt    DateTime                 @default(now()) @map("last_used_at") @db.Timestamptz(3)
+  revokedAt     DateTime?                @map("revoked_at") @db.Timestamptz(3)
+  revokedReason SessionRevocationReason? @map("revoked_reason")
+
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  refreshTokens RefreshToken[]
+
+  @@index([userId])
+  @@map("session_families")
+}
+
+/// A refresh token in a session family. Only its SHA-256 hash is stored. Each is used once: refreshing
+/// rotates it (sets rotatedAt) and issues the next one in the same family.
+model RefreshToken {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  familyId  String    @map("family_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  rotatedAt DateTime? @map("rotated_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  family SessionFamily @relation(fields: [familyId], references: [id], onDelete: Cascade)
+
+  @@index([familyId])
+  @@map("refresh_tokens")
+}
+
+// ---------------------------------------------------------------------------
+// Auctions. An Auction sells exactly one Vehicle; the Vehicle's fields live on the same row
+// (the API nests them under `vehicle`) so full-text search and filters need no join.
+// Check constraints (see the migration): starting_bid > 0, buy_now_price > starting_bid,
+// ends_at > starts_at, bid_count >= 0.
+
+enum Transmission {
+  AUTOMATIC
+  MANUAL
+  CVT
+}
+
+enum FuelType {
+  PETROL
+  DIESEL
+  HYBRID
+  ELECTRIC
+  LPG
+}
+
+enum BodyType {
+  SEDAN
+  HATCHBACK
+  SUV
+  PICKUP
+  VAN
+  MINIBUS
+  COUPE
+  CONVERTIBLE
+  WAGON
+  TRUCK
+}
+
+/// The condition checklist (known issues). Keep in step with ConditionIssueSchema in contracts.
+enum ConditionIssue {
+  ACCIDENT_DAMAGE
+  FLOOD_DAMAGE
+  ENGINE_PROBLEMS
+  TRANSMISSION_PROBLEMS
+  ELECTRICAL_PROBLEMS
+  SUSPENSION_PROBLEMS
+  BRAKE_PROBLEMS
+  AIR_CONDITIONING_FAULTY
+  WARNING_LIGHTS_ON
+  RUST
+  PAINT_DAMAGE
+  INTERIOR_DAMAGE
+  TYRES_WORN
+}
+
+enum GhanaRegion {
+  AHAFO
+  ASHANTI
+  BONO
+  BONO_EAST
+  CENTRAL
+  EASTERN
+  GREATER_ACCRA
+  NORTHERN
+  NORTH_EAST
+  OTI
+  SAVANNAH
+  UPPER_EAST
+  UPPER_WEST
+  VOLTA
+  WESTERN
+  WESTERN_NORTH
+}
+
+/// Stored lifecycle state, moved by the lifecycle jobs (auction-jobs.ts). Between a due time and its
+/// job running, SCHEDULED rows past starts_at and non-CLOSED rows past ends_at are *read* as Active /
+/// Closed (see auctionStatusAt).
+enum AuctionStatus {
+  SCHEDULED
+  ACTIVE
+  CLOSED
+  /// Taken down by an Admin (6.1), or because its Seller was suspended: final, no Winner, no Sale, hidden from lists.
+  REMOVED
+}
+
+enum AuctionCloseReason {
+  /// The end time passed (close job).
+  END_TIME_PASSED
+  BUY_NOW
+  /// The Seller closed it before any Bid: Unsold.
+  SELLER_CLOSED
+}
+
+model Auction {
+  id       String @id @default(uuid(7)) @db.Uuid
+  sellerId String @map("seller_id") @db.Uuid
+  title    String
+
+  // The Vehicle
+  make            String
+  model           String
+  year            Int
+  mileageKm       Int              @map("mileage_km")
+  /// Null only for electric vehicles.
+  engineSizeCc    Int?             @map("engine_size_cc")
+  colour          String
+  transmission    Transmission
+  fuelType        FuelType         @map("fuel_type")
+  bodyType        BodyType         @map("body_type")
+  conditionIssues ConditionIssue[] @map("condition_issues")
+  conditionNotes  String?          @map("condition_notes")
+  description     String
+  vin             String?
+
+  // Location
+  region GhanaRegion
+  city   String
+
+  // Pricing, in pesewas
+  startingBid  Int     @map("starting_bid")
+  buyNowPrice  Int?    @map("buy_now_price")
+  /// The highest Bid so far; null before the first Bid. Bids update it atomically (ADR-0004).
+  currentBid   Int?    @map("current_bid")
+  bidCount     Int     @default(0) @map("bid_count")
+  /// Generated by Postgres: the Current Bid, or the Starting Bid before the first Bid. Browse filters and sorts on it. Never written.
+  price        Int?    @default(dbgenerated("COALESCE(current_bid, starting_bid)"))
+  /// Who holds the Current Bid.
+  highBidderId String? @map("high_bidder_id") @db.Uuid
+
+  // Lifecycle
+  status        AuctionStatus
+  startsAt      DateTime            @map("starts_at") @db.Timestamptz(3)
+  /// Moves later with each Extension.
+  endsAt        DateTime            @map("ends_at") @db.Timestamptz(3)
+  closedAt      DateTime?           @map("closed_at") @db.Timestamptz(3)
+  closeReason   AuctionCloseReason? @map("close_reason")
+  /// Set on close when there is a Winner (highest Bidder, or whoever used Buy Now); null when Unsold.
+  winnerId      String?             @map("winner_id") @db.Uuid
+  /// Set with status REMOVED.
+  removedAt     DateTime?           @map("removed_at") @db.Timestamptz(3)
+  /// Why it was removed, as its Seller and Bidders are told.
+  removalReason String?             @map("removal_reason")
+
+  /// Generated by Postgres from make, model, title and description, for full-text search. Never written.
+  searchVector Unsupported("tsvector")? @default(dbgenerated("((setweight(to_tsvector('english'::regconfig, ((COALESCE(make, ''::text) || ' '::text) || COALESCE(model, ''::text))), 'A'::\"char\") || setweight(to_tsvector('english'::regconfig, COALESCE(title, ''::text)), 'B'::\"char\")) || setweight(to_tsvector('english'::regconfig, COALESCE(description, ''::text)), 'C'::\"char\"))")) @map("search_vector")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  seller        User             @relation("AuctionSeller", fields: [sellerId], references: [id])
+  highBidder    User?            @relation("AuctionHighBidder", fields: [highBidderId], references: [id])
+  winner        User?            @relation("AuctionWinner", fields: [winnerId], references: [id])
+  photos        Photo[]
+  bids          Bid[]
+  sale          Sale?
+  conversations Conversation[]
+  reports       Report[]
+  watchers      WatchlistEntry[]
+  views         AuctionView[]
+
+  @@index([sellerId])
+  @@index([status, endsAt])
+  @@index([status, startsAt])
+  @@index([searchVector], type: Gin)
+  @@index([price])
+  @@map("auctions")
+}
+
+/// A photo uploaded straight to object storage through a presigned URL; the API keeps only its key.
+/// Unattached (auctionId null) until an Auction is created with it; uploads never attached are removed
+/// by the orphaned-photo cleanup. Deleting an Auction detaches its photos, which the cleanup then removes.
+model Photo {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  /// Object key in storage, e.g. "photos/<uuid>.jpg".
+  key         String   @unique
+  uploaderId  String   @map("uploader_id") @db.Uuid
+  /// The type and size the upload URL was signed for.
+  contentType String   @map("content_type")
+  sizeBytes   Int      @map("size_bytes")
+  auctionId   String?  @map("auction_id") @db.Uuid
+  /// Display order within the Auction, from 0; position 0 is the Cover Photo. Meaningless once detached.
+  position    Int?
+  createdAt   DateTime @map("created_at") @db.Timestamptz(3)
+
+  uploader User     @relation(fields: [uploaderId], references: [id])
+  auction  Auction? @relation(fields: [auctionId], references: [id], onDelete: SetNull)
+
+  @@unique([auctionId, position])
+  @@index([auctionId, createdAt])
+  @@index([uploaderId])
+  @@map("photos")
+}
+
+/// A binding offer on an Auction. Inserted only when the Auction's conditional update matched exactly
+/// one row (ADR-0004), so each accepted Bid is above the previous one. Buy Now is recorded as a Bid too.
+model Bid {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  auctionId String    @map("auction_id") @db.Uuid
+  bidderId  String    @map("bidder_id") @db.Uuid
+  /// In pesewas.
+  amount    Int
+  /// True for the Bid recorded when the Bidder used Buy Now (at exactly the Buy Now Price).
+  buyNow    Boolean   @default(false) @map("buy_now")
+  placedAt  DateTime  @map("placed_at") @db.Timestamptz(3)
+  /// Set when the Bid was voided because its Bidder was suspended (6.1). Voided Bids no longer count:
+  /// the Current Bid, Bid count and history are the valid Bids'.
+  voidedAt  DateTime? @map("voided_at") @db.Timestamptz(3)
+
+  auction Auction @relation(fields: [auctionId], references: [id], onDelete: Restrict)
+  bidder  User    @relation(fields: [bidderId], references: [id], onDelete: Restrict)
+
+  /// Valid Bids strictly increase, so no two share an amount: a backstop for the conditional update.
+  /// Voided Bids are left out, so a new Bid may repeat a voided amount.
+  @@unique([auctionId, amount], where: raw("voided_at IS NULL"))
+  @@index([auctionId, placedAt(sort: Desc)])
+  @@index([bidderId])
+  @@map("bids")
+}
+
+// ---------------------------------------------------------------------------
+// Sales (ADR-0006): the agreement between the Winner and the Seller of a Closed Auction, settled
+// off-platform. Created by the after-close job (or the Sales sweep); one per Auction.
+// ---------------------------------------------------------------------------
+
+/// PENDING until resolved; COMPLETED and FELL_THROUGH are final.
+enum SaleStatus {
+  PENDING
+  COMPLETED
+  FELL_THROUGH
+}
+
+/// Which party of a Sale did something.
+enum SaleParty {
+  SELLER
+  WINNER
+}
+
+model Sale {
+  id        String     @id @default(uuid(7)) @db.Uuid
+  auctionId String     @unique @map("auction_id") @db.Uuid
+  sellerId  String     @map("seller_id") @db.Uuid
+  winnerId  String     @map("winner_id") @db.Uuid
+  /// The winning amount in pesewas (final Current Bid or Buy Now Price).
+  amount    Int
+  status    SaleStatus @default(PENDING)
+
+  sellerConfirmedAt DateTime?  @map("seller_confirmed_at") @db.Timestamptz(3)
+  winnerConfirmedAt DateTime?  @map("winner_confirmed_at") @db.Timestamptz(3)
+  /// Set with FELL_THROUGH.
+  fellThroughBy     SaleParty? @map("fell_through_by")
+  fellThroughReason String?    @map("fell_through_reason")
+  /// When it became COMPLETED or FELL_THROUGH.
+  resolvedAt        DateTime?  @map("resolved_at") @db.Timestamptz(3)
+  /// How many "still unresolved" reminders went out: 1 after 7 days, 2 after 14 (claimed before sending).
+  remindersSent     Int        @default(0) @map("reminders_sent")
+
+  /// From the app clock, so reminders follow the injected clock.
+  createdAt DateTime @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  auction Auction @relation(fields: [auctionId], references: [id], onDelete: Restrict)
+  seller  User    @relation("SaleSeller", fields: [sellerId], references: [id], onDelete: Restrict)
+  winner  User    @relation("SaleWinner", fields: [winnerId], references: [id], onDelete: Restrict)
+
+  systemMessages Message[]
+  ratings        Rating[]
+
+  @@index([sellerId, createdAt(sort: Desc)])
+  @@index([winnerId, createdAt(sort: Desc)])
+  @@index([status, createdAt])
+  @@map("sales")
+}
+
+// ---------------------------------------------------------------------------
+// Conversations: private messages about one Auction between its Seller and one other user (the
+// Enquirer: someone who asked, or the Winner). One per Auction per Enquirer. Check (migration): seller <> enquirer.
+// ---------------------------------------------------------------------------
+
+/// One party of a Completed Sale rating the other (3.5): 1-5 with a comment. One per party per Sale,
+/// given within 30 days of completion, editable for 24 hours after it was given.
+model Rating {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  saleId    String    @map("sale_id") @db.Uuid
+  raterId   String    @map("rater_id") @db.Uuid
+  /// The other party of the Sale.
+  rateeId   String    @map("ratee_id") @db.Uuid
+  /// The rater's side of the Sale.
+  raterRole SaleParty @map("rater_role")
+  /// 1 to 5 (check constraint).
+  score     Int
+  comment   String
+
+  /// From the app clock: the 24-hour edit window runs from here.
+  createdAt DateTime @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @map("updated_at") @db.Timestamptz(3)
+
+  sale  Sale @relation(fields: [saleId], references: [id], onDelete: Restrict)
+  rater User @relation("RatingRater", fields: [raterId], references: [id], onDelete: Restrict)
+  ratee User @relation("RatingRatee", fields: [rateeId], references: [id], onDelete: Restrict)
+
+  @@unique([saleId, raterId])
+  @@index([rateeId, createdAt(sort: Desc)])
+  @@map("ratings")
+}
+
+model Conversation {
+  id        String @id @default(uuid(7)) @db.Uuid
+  auctionId String @map("auction_id") @db.Uuid
+  /// Copied from the Auction (never changes), so access checks and inbox queries need no join.
+  sellerId  String @map("seller_id") @db.Uuid
+  /// The other participant.
+  enquirerId   String @map("enquirer_id") @db.Uuid
+
+  /// Read state per participant: the time they last read, and the last message they had read then
+  /// (its `seq`, 0 for none). Unread = messages from others with a higher `seq`.
+  sellerLastReadAt  DateTime? @map("seller_last_read_at") @db.Timestamptz(3)
+  sellerLastReadSeq Int       @default(0) @map("seller_last_read_seq")
+  enquirerLastReadAt   DateTime? @map("enquirer_last_read_at") @db.Timestamptz(3)
+  enquirerLastReadSeq  Int       @default(0) @map("enquirer_last_read_seq")
+
+  /// The latest message's time (inbox order); null until the first message.
+  lastMessageAt DateTime? @map("last_message_at") @db.Timestamptz(3)
+
+  /// From the app clock.
+  createdAt DateTime @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  auction  Auction   @relation(fields: [auctionId], references: [id], onDelete: Restrict)
+  seller   User      @relation("ConversationSeller", fields: [sellerId], references: [id], onDelete: Restrict)
+  enquirer User      @relation("ConversationEnquirer", fields: [enquirerId], references: [id], onDelete: Restrict)
+  messages Message[]
+
+  @@unique([auctionId, enquirerId])
+  @@index([sellerId, lastMessageAt(sort: Desc)])
+  @@index([enquirerId, lastMessageAt(sort: Desc)])
+  @@map("conversations")
+}
+
+enum MessageKind {
+  /// Written by a participant (`senderId`).
+  USER
+  /// Written by CarDealer, e.g. the Sale summary when a Sale is created (no sender).
+  SYSTEM
+}
+
+model Message {
+  id             String      @id @default(uuid(7)) @db.Uuid
+  /// Insertion order across all messages (ids and times can tie): orders a Conversation and tracks reads.
+  seq            Int         @unique @default(autoincrement())
+  conversationId String      @map("conversation_id") @db.Uuid
+  kind           MessageKind
+  /// Always the authenticated user for USER messages; null for SYSTEM (check constraint).
+  senderId       String?     @map("sender_id") @db.Uuid
+  body           String
+  /// The Sale a SYSTEM message announces: unique, so the Sale summary is posted at most once.
+  saleId         String?     @unique @map("sale_id") @db.Uuid
+  /// From the app clock.
+  createdAt      DateTime    @map("created_at") @db.Timestamptz(3)
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User?        @relation(fields: [senderId], references: [id], onDelete: Restrict)
+  sale         Sale?        @relation(fields: [saleId], references: [id], onDelete: Restrict)
+
+  @@index([conversationId, seq])
+  @@map("messages")
+}
+
+/// The tier a Seller is on. FREE is the default and has no Subscription row.
+enum Plan {
+  FREE
+  STANDARD
+  PREMIUM
+}
+
+/// A Seller's paid period on STANDARD or PREMIUM (never FREE: check constraint). One row per user,
+/// extended or replaced by each purchase. The Plan applies while starts_at <= now < ends_at;
+/// once ends_at passes the Subscription has lapsed and the Seller is on FREE (read with the clock,
+/// no job needed). Read it through `currentPlan` / `onPlanAt` in src/modules/plans/plans.ts.
+model Subscription {
+  id       String   @id @default(uuid(7)) @db.Uuid
+  userId   String   @unique @map("user_id") @db.Uuid
+  plan     Plan
+  startsAt DateTime @map("starts_at") @db.Timestamptz(3)
+  endsAt   DateTime @map("ends_at") @db.Timestamptz(3)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([plan, endsAt])
+  @@map("subscriptions")
+}
+
+// ---------------------------------------------------------------------------
+// AI platform: one row per AI call. The usage log, the daily quota and the monthly budget all read it.
+// ---------------------------------------------------------------------------
+
+/// What became of a Payment: PENDING until Paystack's webhook (or the server's verify call) settles it.
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+}
+
+/// One purchase of a paid Plan through Paystack: the payment history and receipts. Its reference is
+/// Paystack's transaction reference; it is applied to the user's Subscription at most once.
+model Payment {
+  id             String        @id @default(uuid(7)) @db.Uuid
+  reference      String        @unique
+  userId         String        @map("user_id") @db.Uuid
+  /// Never FREE (check constraint).
+  plan           Plan
+  /// In pesewas: the configured price when checkout started. Paystack's amount must match it.
+  amount         Int
+  /// Always the Platform Currency, GHS (check constraint).
+  currency       String
+  status         PaymentStatus @default(PENDING)
+  failureReason  String?       @map("failure_reason")
+  /// How it was paid, as Paystack reports it (card, mobile_money, ...).
+  channel        String?
+  paidAt         DateTime?     @map("paid_at") @db.Timestamptz(3)
+  /// The days this purchase paid for (a renewal starts where the previous period ended).
+  periodStartsAt DateTime?     @map("period_starts_at") @db.Timestamptz(3)
+  periodEndsAt   DateTime?     @map("period_ends_at") @db.Timestamptz(3)
+
+  createdAt DateTime @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("payments")
+}
+
+enum AiFeature {
+  LISTING_ASSISTANT
+  NATURAL_LANGUAGE_SEARCH
+  PRICE_GUIDANCE
+  ASK_ABOUT_CAR
+}
+
+/// PENDING while the model is working. FAILED (AI unreachable) is the only outcome that does not use quota.
+enum AiCallOutcome {
+  PENDING
+  SUCCEEDED
+  REFUSED
+  INVALID_OUTPUT
+  FAILED
+}
+
+model AiCall {
+  id                       String        @id @default(uuid(7)) @db.Uuid
+  /// Null once the user's account is gone; the spend stays counted.
+  userId                   String?       @map("user_id") @db.Uuid
+  feature                  AiFeature
+  outcome                  AiCallOutcome @default(PENDING)
+  effort                   String
+  /// The model that answered (a fallback model after a refusal); null until it answers.
+  model                    String?
+  inputTokens              Int           @default(0) @map("input_tokens")
+  outputTokens             Int           @default(0) @map("output_tokens")
+  cacheReadInputTokens     Int           @default(0) @map("cache_read_input_tokens")
+  cacheCreationInputTokens Int           @default(0) @map("cache_creation_input_tokens")
+  /// Cost in millionths of a US dollar, rounded up.
+  costMicroUsd             Int           @default(0) @map("cost_micro_usd")
+  latencyMs                Int?          @map("latency_ms")
+  refusalCategory          String?       @map("refusal_category")
+  /// Set from the app clock (not the database) so quotas follow the injected clock.
+  startedAt                DateTime      @map("started_at") @db.Timestamptz(3)
+  finishedAt               DateTime?     @map("finished_at") @db.Timestamptz(3)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, startedAt])
+  @@index([startedAt])
+  @@map("ai_calls")
+}
+
+/// The monthly AI budget alarm, raised at most once per calendar month (UTC).
+model AiBudgetAlarm {
+  /// "YYYY-MM"
+  month          String   @id
+  spentMicroUsd  Int      @map("spent_micro_usd")
+  budgetMicroUsd Int      @map("budget_micro_usd")
+  raisedAt       DateTime @map("raised_at") @db.Timestamptz(3)
+
+  @@map("ai_budget_alarms")
+}
+
+// ---------------------------------------------------------------------------
+// Notifications: the in-app notification centre, with email copies the user can switch off per type.
+// ---------------------------------------------------------------------------
+
+/// What a notification is about. Email preferences are per type.
+enum NotificationType {
+  /// Someone outbid you (repeats on one Auction within a minute are merged).
+  OUTBID
+  /// An Auction on your Watchlist ends in 1 hour.
+  WATCHED_AUCTION_ENDING
+  /// An Auction on your Watchlist closed.
+  WATCHED_AUCTION_CLOSED
+  /// You won an Auction.
+  AUCTION_WON
+  /// Your Auction sold, or went Unsold.
+  AUCTION_CLOSED
+  /// A new message in one of your Conversations (merged per Conversation while unread).
+  NEW_MESSAGE
+  /// A Sale changed state or needs your action.
+  SALE_UPDATE
+  /// Someone rated you.
+  RATING_RECEIVED
+  /// An Admin removed an Auction you sell or bid on, and why (6.1).
+  AUCTION_REMOVED
+  /// A suspended Bidder's Bids on an Auction you sell or bid on were voided; the Current Bid changed (6.1).
+  BIDS_VOIDED
+  /// Your paid Plan ends in 3 days.
+  PLAN_EXPIRING
+  /// Your paid Plan ended: you are back on Free.
+  PLAN_LAPSED
+}
+
+model Notification {
+  id        String           @id @default(uuid(7)) @db.Uuid
+  userId    String           @map("user_id") @db.Uuid
+  type      NotificationType
+  /// Rendered once, when created (or merged): what the notification centre and the email show.
+  title     String
+  body      String
+  /// Where it leads in the web app, a path such as `/auctions/<id>`.
+  link      String
+  /// How many events it stands for: more than 1 once repeats were merged into it.
+  count     Int              @default(1)
+  /// Makes a notification idempotent: at most one per user per key (e.g. `won:<auctionId>`).
+  dedupeKey String?          @map("dedupe_key")
+  /// Repeats with the same key (e.g. `outbid:<auctionId>`) merge into the latest unread one while it is recent.
+  groupKey  String?          @map("group_key")
+  readAt    DateTime?        @map("read_at") @db.Timestamptz(3)
+  /// Claimed by the email job before it sends, so the copy goes out at most once.
+  emailedAt DateTime?        @map("emailed_at") @db.Timestamptz(3)
+  /// From the app clock. `updatedAt` is the latest event merged into it (list order).
+  createdAt DateTime         @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime         @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, updatedAt(sort: Desc), id(sort: Desc)])
+  @@index([userId, groupKey, createdAt])
+  @@map("notifications")
+}
+
+/// A user's email choice for one notification type. No row = the default (email on).
+model NotificationPreference {
+  userId String           @map("user_id") @db.Uuid
+  type   NotificationType
+  email  Boolean
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, type])
+  @@map("notification_preferences")
+}
+
+// ---------------------------------------------------------------------------
+// Moderation (spec 6.1): Reports from users, and the audit log of every admin action.
+// ---------------------------------------------------------------------------
+
+/**
+ * Why a user reported an Auction.
+ */
+enum ReportCategory {
+  FRAUD_OR_SCAM
+  MISLEADING_DESCRIPTION
+  STOLEN_OR_PROHIBITED_VEHICLE
+  DUPLICATE_LISTING
+  OFFENSIVE_CONTENT
+  OTHER
+}
+
+/**
+ * OPEN in the Admin queue until dismissed, or resolved by removing the Auction.
+ */
+enum ReportStatus {
+  OPEN
+  DISMISSED
+  AUCTION_REMOVED
+}
+
+/**
+ * A user's Report of an Auction. One per user per Auction.
+ */
+model Report {
+  id             String         @id @default(uuid(7)) @db.Uuid
+  auctionId      String         @map("auction_id") @db.Uuid
+  reporterId     String         @map("reporter_id") @db.Uuid
+  category       ReportCategory
+  details        String
+  status         ReportStatus   @default(OPEN)
+  /// The Admin who dismissed it or removed the Auction, and when.
+  resolvedById   String?        @map("resolved_by_id") @db.Uuid
+  resolvedAt     DateTime?      @map("resolved_at") @db.Timestamptz(3)
+  /// The Admin's note when dismissing, or the removal reason.
+  resolutionNote String?        @map("resolution_note")
+  /// From the app clock.
+  createdAt      DateTime       @map("created_at") @db.Timestamptz(3)
+
+  /// A Seller may delete an Auction only with no open Report (ADR-0010); dismissed ones go with it.
+  auction    Auction @relation(fields: [auctionId], references: [id], onDelete: Cascade)
+  reporter   User    @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Restrict)
+  resolvedBy User?   @relation("ReportResolver", fields: [resolvedById], references: [id], onDelete: Restrict)
+
+  @@unique([auctionId, reporterId])
+  @@index([status, createdAt])
+  @@map("reports")
+}
+
+/**
+ * What an Admin did.
+ */
+enum AdminAction {
+  REPORT_DISMISSED
+  AUCTION_REMOVED
+  USER_SUSPENDED
+  USER_UNSUSPENDED
+}
+
+/**
+ * What an admin action was done to.
+ */
+enum AuditTargetType {
+  AUCTION
+  USER
+  REPORT
+}
+
+/**
+ * The audit log: one row per admin action, written in the action's transaction. Never updated or
+ * deleted. The target is kept by id and label (no foreign key), so the entry outlives it.
+ */
+model AuditLogEntry {
+  id          String          @id @default(uuid(7)) @db.Uuid
+  adminId     String          @map("admin_id") @db.Uuid
+  action      AdminAction
+  targetType  AuditTargetType @map("target_type")
+  targetId    String          @map("target_id") @db.Uuid
+  /// The Auction's title or the user's email when the action was taken.
+  targetLabel String          @map("target_label")
+  /// The reason or note the Admin gave.
+  reason      String?
+  /// Consequences, e.g. which Auctions were removed and how many Bids were voided.
+  details     Json            @default("{}")
+  /// From the app clock.
+  createdAt   DateTime        @map("created_at") @db.Timestamptz(3)
+
+  admin User @relation(fields: [adminId], references: [id], onDelete: Restrict)
+
+  @@index([createdAt(sort: Desc)])
+  @@index([targetType, targetId])
+  @@map("audit_log")
+}
+
+/// An Auction on a user's Watchlist. Bidding adds one automatically. Watching drives the
+/// "ends in 1 hour" and "closed" notifications.
+model WatchlistEntry {
+  userId           String    @map("user_id") @db.Uuid
+  auctionId        String    @map("auction_id") @db.Uuid
+  /// When the user started watching (app clock). Only those watching at the 1-hour mark get "ends in 1 hour".
+  createdAt        DateTime  @map("created_at") @db.Timestamptz(3)
+  /// Set once "ends in 1 hour" went to this watcher, so the minute sweep skips them.
+  endingNotifiedAt DateTime? @map("ending_notified_at") @db.Timestamptz(3)
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  auction Auction @relation(fields: [auctionId], references: [id], onDelete: Cascade)
+
+  @@id([userId, auctionId])
+  @@index([auctionId])
+  @@map("watchlist_entries")
+}
+
+/// One viewer of an Auction on one UTC day (spec 6.2): a view is counted once per viewer per day. The viewer
+/// is stored only as `viewer_key`, a SHA-256 of that day's random salt (`auction_view_salts`) and either the
+/// signed-in user's id or, for a visitor, their IP address and User-Agent. Salts are deleted once their day
+/// is over, so a key cannot be traced back to a person or linked to the same viewer on another day.
+model AuctionView {
+  auctionId String   @map("auction_id") @db.Uuid
+  /// UTC calendar day of the view (app clock).
+  day       DateTime @db.Date
+  /// Hex SHA-256 of salt + viewer identity; never the identity itself.
+  viewerKey String   @map("viewer_key")
+
+  auction Auction @relation(fields: [auctionId], references: [id], onDelete: Cascade)
+
+  @@id([auctionId, day, viewerKey])
+  @@map("auction_views")
+}
+
+/// The random salt that makes `AuctionView.viewerKey` for one UTC day. Only today's (and, briefly,
+/// yesterday's) are kept: once a day's salt is gone its view keys are anonymous for good.
+model AuctionViewSalt {
+  day  DateTime @id @db.Date
+  salt Bytes
+
+  @@map("auction_view_salts")
+}

@@ -1,0 +1,119 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  API_PORT: "41000"
+  WEB_PORT: "41001"
+  DATABASE_URL: postgresql://cardealer:cardealer@localhost:5432/cardealer_ci
+  TEST_DATABASE_URL: postgresql://cardealer:cardealer@localhost:5432/cardealer_ci_test
+  CORS_ORIGINS: http://localhost:41001
+
+jobs:
+  checks:
+    name: Lint, typecheck, generated files, build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - name: Contracts, OpenAPI document and client are up to date
+        run: pnpm generate:check
+      - run: pnpm build
+
+  api-tests:
+    name: API tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: cardealer
+          POSTGRES_PASSWORD: cardealer
+          POSTGRES_DB: cardealer
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U cardealer -d cardealer"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+
+  lighthouse:
+    name: Lighthouse budgets
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build the web app
+        run: pnpm --filter @cardealer/web build
+      # Performance and accessibility budgets (apps/web/lighthouserc.json) against the built app, served
+      # statically (the public pages render their shell without the API). Uses the runner's Chrome.
+      - name: Check Lighthouse budgets
+        run: pnpm --filter @cardealer/web lighthouse
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lighthouse-report
+          path: apps/web/lighthouse-report/
+          retention-days: 7
+
+  e2e:
+    name: Playwright
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: cardealer
+          POSTGRES_PASSWORD: cardealer
+          POSTGRES_DB: cardealer
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U cardealer -d cardealer"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @cardealer/web exec playwright install --with-deps chromium
+      - run: pnpm e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: apps/web/playwright-report/
+          retention-days: 7
